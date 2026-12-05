@@ -9887,7 +9887,33 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     const isVnLoc = loc => /^(vietnam|vn)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("việt nam");
     const isUsLoc = loc => /^(usa|us)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("united states");
 
-    
+    function resolveTodayJpGradient(typeRaw) {
+        const t = String(typeRaw || "").trim().toLowerCase();
+        if (TODAY_JP_GRADIENTS[t]) return TODAY_JP_GRADIENTS[t];
+        if (t === "public holiday") return TODAY_JP_GRADIENTS.holiday;
+        if (t === "pto" || t === "birthday") return TODAY_JP_GRADIENTS.event;
+        return null;
+    }
+
+    function syncTodayJpStyle() {
+        const el = document.getElementById("today-jp");
+        if (!el) return;
+        const todayList = holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || [];
+        let matched = null;
+        for (const it of todayList) {
+            matched = resolveTodayJpGradient(it?.type);
+            if (matched) break;
+        }
+        const theme = matched || DEFAULT_TODAY_JP_GRADIENT;
+        if (theme.bg) el.style.setProperty("background", theme.bg, "important");
+        else el.style.removeProperty("background");
+
+        if (theme.border) el.style.setProperty("border-color", theme.border, "important");
+        else el.style.removeProperty("border-color");
+
+        if (theme.color) el.style.setProperty("color", theme.color, "important");
+        else el.style.removeProperty("color");
+    }
 
     function getLocationIconUrl(loc) {
         if (!String(loc || "").trim()) return "";
@@ -10036,7 +10062,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             .jp-single-date-btn:hover { border-color: #00bfa5; background: #00bfa5; color: #061412; }
             .jp-inline-dd-row { display: flex; align-items: center; gap: 0px; }
             .jp-inline-icon-slot { margin-left: 20px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-            .jp-badge-icon { width: px; height: 17px; object-fit: cover; border: 1px solid rgba(255,255,255,0.22); background: #0f172a; }
+            .jp-badge-icon { width: 17px; height: 17px; object-fit: cover; border: 1px solid rgba(255,255,255,0.22); background: #0f172a; }
             .jp-badge-pto-dot { width: 11px; height: 11px; border-radius: 50%; background: #facc15; border: 1px solid rgba(254, 240, 138, 0.95); box-shadow: 0 0 5px rgba(250, 204, 21, 0.75); display: inline-block; }
             .jp-crud-form { display: flex; flex-direction: column; gap: 13px; }
             .jp-crud-field { position: relative; }
@@ -10258,6 +10284,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                         return vals;
                     });
                     indexHolidayRows(rawHolidayRows);
+                } else {
+                    syncTodayJpStyle();
                 }
                 holidaysLoaded = true;
                 setActiveMonthUI(currentAbsMonth);
@@ -10265,6 +10293,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             })
             .catch(err => {
                 console.error("Holiday calendar load error:", err);
+                syncTodayJpStyle();
                 if (detailEl) detailEl.innerHTML = `<div class="jp-cal-detail-meta">Holiday load error: ${err.message}</div>`;
             });
     }
@@ -10457,6 +10486,17 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 typeIconEl.src = tVis.iconUrl; typeIconEl.style.display = tVis.iconUrl ? "inline-block" : "none";
             };
 
+            const applyEconomicDefaultLocation = () => {
+                if (editingId) return;
+                const isEconomic = String(typeInput.value || "").trim().toLowerCase() === "economic";
+                if (!isEconomic) return;
+                if (String(locInput.value || "").trim().toLowerCase() !== "usa") {
+                    locInput.value = "USA";
+                    syncBadges();
+                    syncClearButtons();
+                }
+            };
+
             const syncDateRangeState = () => {
                 const ref = dpStart || new Date(y, m, d);
                 const sStr = fmtDMY(ref.getFullYear(), ref.getMonth(), ref.getDate());
@@ -10514,7 +10554,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
 
             box.addEventListener("click", e => { if (!e.target.closest("#jp-dp-popover") && !e.target.closest("#jp-single-date-btn")) dpPop.classList.remove("open"); });
             nameInput.addEventListener("input", () => { if (nameInput.value.trim().toLowerCase() === "pto") { typeInput.value = "PTO"; syncBadges(); } });
-            typeInput.addEventListener("input", syncBadges);
+            typeInput.addEventListener("input", () => { applyEconomicDefaultLocation(); syncBadges(); });
+            typeInput.addEventListener("change", () => { applyEconomicDefaultLocation(); syncBadges(); });
             locInput.addEventListener("input", syncBadges);
             imgInput.addEventListener("input", syncAvatarPreview);
 
@@ -10546,6 +10587,9 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 const data = Object.fromEntries(new FormData(e.target).entries());
                 data.name = String(nameInput.value || data.name || "").trim();
                 data.type = String(typeInput.value || data.type || "").trim();
+                if (!editingId && data.type.toLowerCase() === "economic") {
+                    locInput.value = "USA";
+                }
                 data.location = String(locInput.value || data.location || "").trim();
                 data.dateRangeText = String(currentDateRangeText || dateStr).trim();
                 if (data.name.toLowerCase() === "pto") data.type = "PTO";
@@ -10617,34 +10661,6 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     function syncPickerAndDetailWithScroll() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; const blocks = Array.from(sa.querySelectorAll(".jp-month-block")); if (!blocks.length) return; const viewTop = sa.scrollTop, viewBottom = viewTop + sa.clientHeight; let activeBlock = blocks[0]; for (const b of blocks) if (getTop(b, sa) <= viewTop + Math.min(80, 0.25 * sa.clientHeight)) activeBlock = b; const absM = parseInt(activeBlock.dataset.absMonth, 10); setActiveMonthUI(absM); if (holidaysLoaded && !userHoveredDetail) { let visibleHoliday = null; for (const cell of sa.querySelectorAll(".jp-cal-cell.is-holiday")) { const cardEl = cell.closest(".jp-month-block"), cTop = (cardEl ? getTop(cardEl, sa) : 0) + cell.offsetTop; if (cTop + cell.offsetHeight >= viewTop + 8 && cTop <= viewBottom - 8) { const cellAbsM = cardEl ? parseInt(cardEl.dataset.absMonth, 10) : absM, { y, m } = splitM(cellAbsM), dayNum = parseInt(cell.querySelector(".jp-cal-daynum")?.textContent || "0", 10), list = holidaysByDate[dKey(y, m, dayNum)]; if (list?.length) { visibleHoliday = { holidays: list, absM: cellAbsM }; break; } } } renderDetailBox(visibleHoliday ? visibleHoliday.holidays : findHolidayInAbsMonth(absM), visibleHoliday ? visibleHoliday.absM : absM); } }
     function openPopup() { ensurePopup().classList.add("open"); syncTodayJpStyle(); if (!loadedAbsMonths.length) loadedAbsMonths = [currentAbsMonth, currentAbsMonth + 1]; setActiveMonthUI(loadedAbsMonths[0]); refreshRenderedMonths(); if (!holidaysLoaded) fetchHolidayCSV(); }
     function closePopup() { if (modalEl) modalEl.classList.remove("open"); }
-    
-    function resolveTodayJpGradient(typeRaw) {
-        const t = String(typeRaw || "").trim().toLowerCase();
-        if (TODAY_JP_GRADIENTS[t]) return TODAY_JP_GRADIENTS[t];
-        if (t === "public holiday") return TODAY_JP_GRADIENTS.holiday;
-        if (t === "pto" || t === "birthday") return TODAY_JP_GRADIENTS.event;
-        return null;
-    }
-
-    function syncTodayJpStyle() {
-        const el = document.getElementById("today-jp");
-        if (!el) return;
-        const todayList = holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || [];
-        let matched = null;
-        for (const it of todayList) {
-            matched = resolveTodayJpGradient(it?.type);
-            if (matched) break;
-        }
-        const theme = matched || DEFAULT_TODAY_JP_GRADIENT;
-        if (theme.bg) el.style.setProperty("background", theme.bg, "important");
-        else el.style.removeProperty("background");
-
-        if (theme.border) el.style.setProperty("border-color", theme.border, "important");
-        else el.style.removeProperty("border-color");
-
-        if (theme.color) el.style.setProperty("color", theme.color, "important");
-        else el.style.removeProperty("color");
-    }
 
     function initTodayJpWidget() {
         ensurePopup();
