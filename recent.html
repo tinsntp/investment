@@ -9845,19 +9845,19 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
 
     const TODAY_JP_GRADIENTS = {
         economic: {
-            bg: "linear-gradient(135deg, rgba(239, 68, 68, .28) 0%, rgba(185, 28, 28, .12) 100%)",
-            border: "rgba(248, 113, 113, .38)",
-            color: "#fecaca"
+            bg: "linear-gradient(135deg, rgba(251, 113, 133, .52) 0%, rgba(225, 29, 72, .26) 100%)",
+            border: "rgba(253, 164, 175, .72)",
+            color: "#fff1f2"
         },
         holiday: {
-            bg: "linear-gradient(135deg, rgba(0, 191, 165, .30) 0%, rgba(13, 148, 136, .12) 100%)",
-            border: "rgba(94, 234, 212, .38)",
-            color: "#99f6e4"
+            bg: "linear-gradient(135deg, rgba(45, 212, 191, .52) 0%, rgba(13, 148, 136, .26) 100%)",
+            border: "rgba(153, 246, 228, .72)",
+            color: "#f0fdfa"
         },
         event: {
-            bg: "linear-gradient(135deg, rgba(245, 158, 11, .30) 0%, rgba(234, 88, 12, .12) 100%)",
-            border: "rgba(251, 191, 36, .38)",
-            color: "#fde68a"
+            bg: "linear-gradient(135deg, rgba(253, 224, 71, .50) 0%, rgba(217, 119, 6, .26) 100%)",
+            border: "rgba(254, 240, 138, .75)",
+            color: "#fefce8"
         }
     };
 
@@ -9887,22 +9887,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     const isVnLoc = loc => /^(vietnam|vn)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("việt nam");
     const isUsLoc = loc => /^(usa|us)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("united states");
 
-    function syncTodayJpStyle() {
-        const el = document.getElementById("today-jp");
-        if (!el) return;
-        const todayList = holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || [];
-        let matched = null;
-        for (const it of todayList) {
-            const t = String(it?.type || "").trim().toLowerCase();
-            if (TODAY_JP_GRADIENTS[t]) { matched = TODAY_JP_GRADIENTS[t]; break; }
-        }
-        const theme = matched || DEFAULT_TODAY_JP_GRADIENT;
-        el.style.background = theme.bg;
-        if (theme.border) el.style.borderColor = theme.border;
-        else el.style.removeProperty("border-color");
-        if (theme.color) el.style.color = theme.color;
-        else el.style.removeProperty("color");
-    }
+    
 
     function getLocationIconUrl(loc) {
         if (!String(loc || "").trim()) return "";
@@ -10632,13 +10617,56 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     function syncPickerAndDetailWithScroll() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; const blocks = Array.from(sa.querySelectorAll(".jp-month-block")); if (!blocks.length) return; const viewTop = sa.scrollTop, viewBottom = viewTop + sa.clientHeight; let activeBlock = blocks[0]; for (const b of blocks) if (getTop(b, sa) <= viewTop + Math.min(80, 0.25 * sa.clientHeight)) activeBlock = b; const absM = parseInt(activeBlock.dataset.absMonth, 10); setActiveMonthUI(absM); if (holidaysLoaded && !userHoveredDetail) { let visibleHoliday = null; for (const cell of sa.querySelectorAll(".jp-cal-cell.is-holiday")) { const cardEl = cell.closest(".jp-month-block"), cTop = (cardEl ? getTop(cardEl, sa) : 0) + cell.offsetTop; if (cTop + cell.offsetHeight >= viewTop + 8 && cTop <= viewBottom - 8) { const cellAbsM = cardEl ? parseInt(cardEl.dataset.absMonth, 10) : absM, { y, m } = splitM(cellAbsM), dayNum = parseInt(cell.querySelector(".jp-cal-daynum")?.textContent || "0", 10), list = holidaysByDate[dKey(y, m, dayNum)]; if (list?.length) { visibleHoliday = { holidays: list, absM: cellAbsM }; break; } } } renderDetailBox(visibleHoliday ? visibleHoliday.holidays : findHolidayInAbsMonth(absM), visibleHoliday ? visibleHoliday.absM : absM); } }
     function openPopup() { ensurePopup().classList.add("open"); syncTodayJpStyle(); if (!loadedAbsMonths.length) loadedAbsMonths = [currentAbsMonth, currentAbsMonth + 1]; setActiveMonthUI(loadedAbsMonths[0]); refreshRenderedMonths(); if (!holidaysLoaded) fetchHolidayCSV(); }
     function closePopup() { if (modalEl) modalEl.classList.remove("open"); }
+    
+    function resolveTodayJpGradient(typeRaw) {
+        const t = String(typeRaw || "").trim().toLowerCase();
+        if (TODAY_JP_GRADIENTS[t]) return TODAY_JP_GRADIENTS[t];
+        if (t === "public holiday") return TODAY_JP_GRADIENTS.holiday;
+        if (t === "pto" || t === "birthday") return TODAY_JP_GRADIENTS.event;
+        return null;
+    }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    function syncTodayJpStyle() {
+        const el = document.getElementById("today-jp");
+        if (!el) return;
+        const todayList = holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || [];
+        let matched = null;
+        for (const it of todayList) {
+            matched = resolveTodayJpGradient(it?.type);
+            if (matched) break;
+        }
+        const theme = matched || DEFAULT_TODAY_JP_GRADIENT;
+        if (theme.bg) el.style.setProperty("background", theme.bg, "important");
+        else el.style.removeProperty("background");
+
+        if (theme.border) el.style.setProperty("border-color", theme.border, "important");
+        else el.style.removeProperty("border-color");
+
+        if (theme.color) el.style.setProperty("color", theme.color, "important");
+        else el.style.removeProperty("color");
+    }
+
+    function initTodayJpWidget() {
         ensurePopup();
         syncTodayJpStyle();
         const trigger = document.getElementById("today-jp");
-        if (trigger) { trigger.style.cursor = "pointer"; trigger.addEventListener("click", e => { e.stopPropagation(); openPopup(); }); }
-    });
+        if (trigger) {
+            trigger.style.cursor = "pointer";
+            trigger.addEventListener("click", e => {
+                e.stopPropagation();
+                openPopup();
+            });
+        }
+        if (!holidaysLoaded) {
+            fetchHolidayCSV();
+        }
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initTodayJpWidget, { once: true });
+    } else {
+        initTodayJpWidget();
+    }
 })();
 
     function renderWorldMarketWidget() {
