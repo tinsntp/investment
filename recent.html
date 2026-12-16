@@ -6223,454 +6223,1442 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     document.addEventListener("click",function(){document.querySelectorAll(".col-menu").forEach(function(m){m.classList.remove("open")})});
     document.addEventListener("click",function(e){var item=e.target.closest(".col-menu-item");if(item){e.stopPropagation();var filterType=item.getAttribute("data-filter-type"),filterValue=item.getAttribute("data-filter-value");portfolioFilters[filterType]=filterValue;var menu=item.closest(".col-menu");menu.querySelectorAll(".col-menu-item").forEach(function(el){el.classList.remove("selected")}),item.classList.add("selected");var icon=document.getElementById(filterType+"-filter-icon");if(icon){var isDefault="date"!==filterType&&"all"===filterValue;icon.classList.toggle("active-filter",!isDefault)}menu.classList.remove("open"),applyPortfolioFiltersAndRender()}});
     function getForexDisplaySymbol(symbol){return{BTCUSD:"BTC",XAUUSD:"XAU"}[symbol]||symbol}
-    function renderAccordion(portfolioGroups){
-        const tbody=document.getElementById("portfolio-tbody");
-        if(tbody) tbody.innerHTML="";
-        let totalPnlVnd=0,totalMarketValVnd=0,totalCostVnd=0,activeMarketValVnd=0,activePositions=0;
-        const activeIcons=[],now=new Date();let lastRenderedCategory=null;
-        const hasForexInView=portfolioGroups.some(function(g){return"forex"===(g.accountType||"").toLowerCase()});
-        var ACCOUNT_TYPE_ICONS={Stock:"https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",Saving:"https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",Crypto:"https://cdn-icons-png.flaticon.com/512/5968/5968260.png",Forex:"https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"};
-        const categoryPnlTotals={},categoryValueTotals={},categoryIconMap={};
-        
-        portfolioGroups.forEach(group=>{
-            const records=group.records||[],isStock="stock"===group.accountType.toLowerCase(),isCrypto="crypto"===group.accountType.toLowerCase(),isForex="forex"===group.accountType.toLowerCase(),isSaving="saving"===group.accountType.toLowerCase(),mainRec=(isStock||isCrypto||isForex||isSaving)&&group.mainRecord?group.mainRecord:null,sumPnl=mainRec?mainRec.actualPnl:records.reduce((acc,r)=>acc+r.actualPnl,0)+(group.mainRecord?group.mainRecord.actualPnl:0),sumValue=mainRec?mainRec.marketValue:records.reduce((acc,r)=>acc+r.marketValue,0)+(group.mainRecord?group.mainRecord.marketValue:0),cat=group.accountType||"Other";
-            categoryPnlTotals[cat]=(categoryPnlTotals[cat]||0)+sumPnl,categoryValueTotals[cat]=(categoryValueTotals[cat]||0)+sumValue,categoryIconMap[cat]||(categoryIconMap[cat]=ACCOUNT_TYPE_ICONS[cat]||"")
-        });
+    // ============================================================
+// INJECT COMPACT & HIERARCHICAL SUMMARY SUB-ROW STYLES
+// ============================================================
+(function injectForexSubRowStyles() {
+    if (document.getElementById("forex-subrow-enhance-style")) return;
+    const style = document.createElement("style");
+    style.id = "forex-subrow-enhance-style";
+    style.textContent = `
+        tr.log-row td {
+            padding-top: 5px !important;
+            padding-bottom: 5px !important;
+            vertical-align: middle !important;
+        }
+        tr.year-summary-row {
+            background-color: rgba(255, 255, 255, 0.065) !important;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        tr.year-summary-row:hover {
+            background-color: rgba(255, 255, 255, 0.1) !important;
+        }
+        tr.month-summary-row {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        tr.month-summary-row:hover {
+            background-color: rgba(255, 255, 255, 0.085) !important;
+        }
+        tr.week-summary-row {
+            background-color: rgba(255, 255, 255, 0.035) !important;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        tr.week-summary-row:hover {
+            background-color: rgba(255, 255, 255, 0.07) !important;
+        }
+        tr.day-summary-row {
+            background-color: rgba(255, 255, 255, 0.022) !important;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        tr.day-summary-row:hover {
+            background-color: rgba(255, 255, 255, 0.055) !important;
+        }
+        tr.summary-sub-row .sum-chevron {
+            display: inline-flex;
+            transition: transform 0.2s ease;
+            color: var(--text-secondary);
+            font-size: 11px;
+        }
+        tr.summary-sub-row.expanded .sum-chevron {
+            transform: rotate(90deg);
+            color: var(--teal-primary);
+        }
+    `;
+    document.head.appendChild(style);
+})();
 
-        window.navFullCategoryValueTotals=Object.assign({},categoryValueTotals);
-        window.navFullCategoryPnlTotals=Object.assign({},categoryPnlTotals);
-        window.navFullCategoryIconMap=Object.assign({},categoryIconMap);
-        window.navFullTotalValue=Object.values(categoryValueTotals).reduce(function(s,v){return s+v},0);
+// ============================================================
+// FOREX HIERARCHY & LAZY-LOAD HELPERS
+// ============================================================
+window.forexLazyStore = window.forexLazyStore || {};
+window.forexHierarchyStore = window.forexHierarchyStore || {};
 
-        // Render Active Card/Chart Mode Visuals
-        renderActiveChartCards(portfolioGroups);
+function getForexOrderDateObj(r) {
+    return parseDate(r.exitDate) || parseDate(r.entryDate);
+}
 
-        portfolioGroups.forEach((group,index)=>{
-            const records=group.records||[],
-                isSaving="saving"===group.accountType.toLowerCase(),
-                isStock="stock"===group.accountType.toLowerCase(),
-                isCrypto="crypto"===group.accountType.toLowerCase(),
-                isForex="forex"===group.accountType.toLowerCase();
+function getForexYearKey(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return "unknown";
+    return String(dateObj.getFullYear());
+}
 
-            function forexPrice(v){return "$"+Math.round(Number(v||0)).toLocaleString()}
+function getForexQuarterKey(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return "unknown";
+    const q = Math.floor(dateObj.getMonth() / 3) + 1;
+    return `${dateObj.getFullYear()}-Q${q}`;
+}
 
-            const categoryLabel=group.accountType||"Other",
-                categoryKey=categoryLabel.toLowerCase().replace(/\s+/g,"-");
+function getForexMonthKey(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return "unknown";
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    return `${y}-${m}`;
+}
 
-            if(categoryLabel!==lastRenderedCategory && tbody){
-                lastRenderedCategory=categoryLabel;
-                const headerTr=document.createElement("tr");
-                headerTr.className="portfolio-group-hdr-row",
-                headerTr.setAttribute("data-category-key",categoryKey),
-                headerTr.setAttribute("onclick",`toggleCategoryGroup('${categoryKey}', this)`),
-                headerTr.innerHTML=`
-                            <td class="portfolio-group-hdr" colspan="5">
-                                <div class="portfolio-group-hdr-inner">
-                                    <span class="portfolio-group-hdr-label">
-                                        ${categoryLabel}
-                                    </span>
-                                    <span class="portfolio-group-hdr-chevron"><i class="bi bi-chevron-down"></i></span>
-                                </div>
-                            </td>
-                        `,
-                tbody.appendChild(headerTr)
+function formatForexMonthLabel(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return "-";
+    return dateObj.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+}
+
+function getForexWeekInMonth(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return { key: "w0", label: "W?", sortVal: 0 };
+
+    const day = dateObj.getDate();
+    const jsDay = dateObj.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+    const mondayOffset = jsDay === 0 ? 6 : jsDay - 1;
+    const weekMondayDate = day - mondayOffset;
+    const weekNum = Math.floor((weekMondayDate - 1) / 7) + 2;
+    const safeWeekNum = Math.max(1, weekNum);
+
+    const monthKey = getForexMonthKey(dateObj);
+    return {
+        key: `${monthKey}-W${safeWeekNum}`,
+        label: `W${safeWeekNum}`,
+        sortVal: safeWeekNum
+    };
+}
+
+function getForexDayKey(dateObj) {
+    if (!dateObj || isNaN(dateObj)) return "unknown";
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+}
+
+function calcAvgVolume(recs) {
+    if (!recs || recs.length === 0) return 0;
+    const sum = recs.reduce((acc, r) => acc + (Number(r.volume) || 0), 0);
+    return Number((sum / recs.length).toFixed(2));
+}
+
+function getPnlColor(val) {
+    if (val === 0) return "var(--text-secondary)";
+    return val > 0 ? "var(--teal-primary)" : "var(--pink-primary)";
+}
+
+// Chỉ tạo dòng "Loading more..." khi nhóm lệnh chi tiết thực sự có > 20 records
+function createLeafSentinelIfNeeded({ tbody, leafId, records, chainClass }) {
+    if (!tbody || !records || records.length <= 20) return;
+    const sentinelTr = document.createElement("tr");
+    sentinelTr.id = `sentinel-${leafId}`;
+    sentinelTr.className = `log-row ${chainClass} ${leafId}-sentinel`;
+    sentinelTr.style.display = "none";
+    sentinelTr.innerHTML = `
+        <td colspan="5" style="text-align: center; padding: 6px !important; font-size: 11px; color: var(--text-muted); cursor: pointer;"
+            onclick="appendNextForexBatch('${leafId}')">
+            <span class="lazy-status-text">Scroll to load more (20/${records.length})...</span>
+        </td>
+    `;
+    tbody.appendChild(sentinelTr);
+}
+
+function buildForexSubRowHTML(r, group, rowClassName, categoryKey, isLastRow, indentPx) {
+    const logTr = document.createElement("tr");
+    logTr.className = `log-row ${rowClassName}`;
+    logTr.setAttribute("data-category-key", categoryKey);
+    logTr.style.backgroundColor = "rgba(0, 0, 0, 0.22)";
+
+    logTr.onmouseover = () => {
+        logTr.style.backgroundColor = "rgba(255, 255, 255, 0.05)";
+    };
+    logTr.onmouseout = () => {
+        logTr.style.backgroundColor = "rgba(0, 0, 0, 0.22)";
+    };
+
+    const subBorder = isLastRow
+        ? "1px solid rgba(255, 255, 255, 0.12)"
+        : "1px dashed rgba(255, 255, 255, 0.08)";
+
+    const subPnlPct = r.colCPnlPct || 0;
+    const pnlColor = getPnlColor(Number(r.actualPnl) || 0);
+
+    const displayDateObj = getForexOrderDateObj(r);
+    const subDateStr = displayDateObj ? formatNoYearDate(displayDateObj) : "-";
+
+    const cleanedDetailNote = cleanNoteText(r.note, r.status);
+    const normalizedLabel = (cleanedDetailNote || "").trim().toLowerCase();
+    const badgeHtml = orderTypeBadge(
+        normalizedLabel === "sell"
+            ? "Short"
+            : normalizedLabel === "buy"
+            ? "Long"
+            : cleanedDetailNote
+    );
+
+    logTr.innerHTML = `
+        <td class="sub-indent" style="padding-left: ${indentPx}px;">
+            <div class="asset-cell" style="gap: 6px;">
+                <span style="color: var(--text-muted); font-size: 10px;"><i class="bi bi-arrow-return-right"></i></span>
+                ${badgeHtml}
+            </div>
+        </td>
+        <td><div class="val-primary" style="font-size: 12px;">${subDateStr}</div></td>
+        <td><div class="val-secondary" style="font-size: 12px;">${Number(r.volume || 0).toLocaleString()}</div></td>
+        <td>
+            <div class="val-secondary" style="color: ${pnlColor}; font-weight: 700; font-size: 12px;">
+                ${r.actualPnl ? formatPnlValue(r.actualPnl) : "0"}
+            </div>
+        </td>
+        <td>
+            <div class="val-secondary" style="color: ${pnlColor}; font-weight: 600; font-size: 12px;">
+                ${subPnlPct ? formatPnlPct(subPnlPct) : "0.00%"}
+            </div>
+        </td>
+    `;
+
+    logTr.querySelectorAll("td").forEach(td => {
+        td.style.setProperty("border-bottom", subBorder, "important");
+    });
+
+    return logTr;
+}
+
+function appendNextForexBatch(leafId) {
+    const store = window.forexLazyStore[leafId];
+    if (!store || store.renderedCount >= store.records.length) return;
+
+    const batchSize = 20;
+    const nextSlice = store.records.slice(store.renderedCount, store.renderedCount + batchSize);
+    const sentinel = document.getElementById(`sentinel-${leafId}`);
+    const anchorRow = sentinel || document.querySelector(`tr[data-node-id="${leafId}"]`);
+    if (!anchorRow || !anchorRow.parentNode) return;
+
+    const frag = document.createDocumentFragment();
+    nextSlice.forEach((r, idx) => {
+        const globalIdx = store.renderedCount + idx;
+        const isLast = globalIdx === store.records.length - 1;
+        const tr = buildForexSubRowHTML(
+            r,
+            store.group,
+            `forex-detail-row ${store.parentChainClass} ${leafId}-details`,
+            store.categoryKey,
+            isLast,
+            store.indentPx || 54
+        );
+        tr.style.display = store.isExpanded ? "table-row" : "none";
+        frag.appendChild(tr);
+    });
+
+    if (sentinel) {
+        sentinel.parentNode.insertBefore(frag, sentinel);
+    } else {
+        anchorRow.parentNode.insertBefore(frag, anchorRow.nextSibling);
+    }
+
+    store.renderedCount += nextSlice.length;
+
+    if (sentinel) {
+        if (store.renderedCount >= store.records.length) {
+            sentinel.remove();
+        } else {
+            const label = sentinel.querySelector(".lazy-status-text");
+            if (label) {
+                label.textContent = `Scroll to load more (${store.renderedCount}/${store.records.length})...`;
             }
+        }
+    }
+}
 
-            function splitRecordsIntoCycles(recs,liveMainRecord){const result=[];let bucket=[];return recs.forEach(r=>{bucket.push(r);const noteUp=(r.note||"").toUpperCase(),statusUp=(r.status||"").toUpperCase();(-1!==noteUp.indexOf("CLOSE")||-1!==statusUp.indexOf("CLOSE"))&&(result.push({records:bucket,mainRecord:r,isOpen:!1}),bucket=[])}),bucket.length>0&&result.push({records:bucket,mainRecord:liveMainRecord||null,isOpen:!0}),0===result.length&&result.push({records:recs,mainRecord:liveMainRecord||null,isOpen:!0}),result}
+function collapseForexSubtree(nodeId) {
+    const hStore = window.forexHierarchyStore[nodeId];
+    if (hStore) {
+        hStore.isExpanded = false;
+        const rowEl = document.querySelector(`tr[data-node-id="${nodeId}"]`);
+        if (rowEl) rowEl.classList.remove("expanded");
+        (hStore.childIds || []).forEach(childId => {
+            collapseForexSubtree(childId);
+        });
+    }
+    const lStore = window.forexLazyStore[nodeId];
+    if (lStore) {
+        lStore.isExpanded = false;
+    }
+    document.querySelectorAll(`tr.${nodeId}-child, tr.${nodeId}-details, #sentinel-${nodeId}`).forEach(tr => {
+        tr.style.display = "none";
+    });
+}
 
-            const cycles=(isStock||isCrypto)?splitRecordsIntoCycles(records,group.mainRecord).reverse():[{records:records,mainRecord:(isForex||isSaving)&&group.mainRecord?group.mainRecord:null,isOpen:!0}];
+function toggleForexLeaf(leafId, rowEl) {
+    const lStore = window.forexLazyStore[leafId];
+    if (!lStore) return;
 
-            cycles.forEach((cycle,cycleIdx)=>{
-                const groupGroupId=`group-${index}-${cycleIdx}`,
-                    cycleRecords=cycle.records||[],
-                    visibleRecords=isForex?cycleRecords.filter(r=>""!==(r.status||"").toLowerCase()):cycleRecords;
+    lStore.isExpanded = !lStore.isExpanded;
+    if (rowEl) rowEl.classList.toggle("expanded", lStore.isExpanded);
 
-                const mainRec=cycle.mainRecord,
-                    sumMarketValue=mainRec?mainRec.marketValue:cycleRecords.reduce((acc,r)=>acc+r.marketValue,0),
-                    sumCost=mainRec?mainRec.costValue:cycleRecords.reduce((acc,r)=>acc+r.costValue,0),
-                    sumPnl=mainRec?mainRec.actualPnl:cycleRecords.reduce((acc,r)=>acc+r.actualPnl,0);
+    if (lStore.isExpanded && lStore.renderedCount === 0) {
+        appendNextForexBatch(leafId);
+    }
 
-                let overallPnlPct=0;
-                overallPnlPct=mainRec?mainRec.colCPnlPct:(isSaving&&cycleRecords.length>0?cycleRecords[0].colCPnlPct:(sumCost>0?sumPnl/sumCost*100:0)),
-                totalPnlVnd+=sumPnl,totalMarketValVnd+=sumMarketValue,totalCostVnd+=sumCost;
+    document.querySelectorAll(`tr.${leafId}-details`).forEach(tr => {
+        tr.style.display = lStore.isExpanded ? "table-row" : "none";
+    });
 
-                // -------------------------------------------------------------
-                // SAVING MATURITY DATE & YEAR COMPARISON & LIVE STATUS FIX
-                // -------------------------------------------------------------
-                let activeSavingSubrowsCount=0;
-                isSaving&&cycleRecords.forEach(r=>{
-                    const sDate=parseDate(r.entryDate);
-                    let eDate=null;
-                    if(sDate && r.volume > 0){
+    const sentinel = document.getElementById(`sentinel-${leafId}`);
+    if (sentinel) {
+        sentinel.style.display = lStore.isExpanded ? "table-row" : "none";
+    }
+}
+
+window.toggleForexYear = function (yearId, yearTr) {
+    const yStore = window.forexHierarchyStore[yearId];
+    if (!yStore) return;
+
+    yStore.isExpanded = !yStore.isExpanded;
+    if (yearTr) yearTr.classList.toggle("expanded", yStore.isExpanded);
+
+    if (yStore.isExpanded) {
+        document.querySelectorAll(`tr.${yearId}-child`).forEach(tr => {
+            tr.style.display = "table-row";
+        });
+    } else {
+        (yStore.childIds || []).forEach(childId => collapseForexSubtree(childId));
+    }
+};
+
+window.toggleForexMonth = function (monthId, monthTr) {
+    const mStore = window.forexHierarchyStore[monthId];
+    if (mStore) {
+        mStore.isExpanded = !mStore.isExpanded;
+        if (monthTr) monthTr.classList.toggle("expanded", mStore.isExpanded);
+
+        if (mStore.isExpanded) {
+            document.querySelectorAll(`tr.${monthId}-child`).forEach(tr => {
+                tr.style.display = "table-row";
+            });
+        } else {
+            (mStore.childIds || []).forEach(childId => collapseForexSubtree(childId));
+        }
+        return;
+    }
+
+    toggleForexLeaf(monthId, monthTr);
+};
+
+window.toggleForexWeek = function (weekId, weekTr) {
+    const hStore = window.forexHierarchyStore[weekId];
+    if (hStore) {
+        hStore.isExpanded = !hStore.isExpanded;
+        if (weekTr) weekTr.classList.toggle("expanded", hStore.isExpanded);
+
+        if (hStore.isExpanded) {
+            document.querySelectorAll(`tr.${weekId}-child`).forEach(tr => {
+                tr.style.display = "table-row";
+            });
+        } else {
+            (hStore.childIds || []).forEach(childId => collapseForexSubtree(childId));
+        }
+        return;
+    }
+
+    toggleForexLeaf(weekId, weekTr);
+};
+
+window.toggleForexDay = function (dayId, dayTr) {
+    toggleForexLeaf(dayId, dayTr);
+};
+
+(function initForexInfiniteScroll() {
+    if (window._fxScrollBound) return;
+    window._fxScrollBound = true;
+
+    const checkSentinels = () => {
+        Object.keys(window.forexLazyStore || {}).forEach(leafId => {
+            const store = window.forexLazyStore[leafId];
+            if (!store || !store.isExpanded || store.renderedCount >= store.records.length) return;
+            const sentinel = document.getElementById(`sentinel-${leafId}`);
+            if (!sentinel) return;
+            const rect = sentinel.getBoundingClientRect();
+            if (rect.top <= window.innerHeight + 250) {
+                appendNextForexBatch(leafId);
+            }
+        });
+    };
+
+    window.addEventListener("scroll", checkSentinels, { passive: true, capture: true });
+})();
+
+// ============================================================
+// HELPER RENDER CÁC DÒNG TUẦN (WEEKLY SUM) TRONG THÁNG HIỆN TẠI
+// ============================================================
+// ============================================================
+// HELPER RENDER CÁC DÒNG TUẦN (WEEKLY SUM) TRONG THÁNG HIỆN TẠI
+// ============================================================
+function renderForexWeeklyRowsInMonth({
+    tbody,
+    records,
+    group,
+    groupGroupId,
+    categoryKey,
+    parentChainClass,
+    indentPx,
+    expandCurrentWeekToDay,
+    currentWeekKey,
+    monthLabel
+}) {
+    const weekMap = new Map();
+    records.forEach(r => {
+        const dObj = getForexOrderDateObj(r);
+        const wInfo = getForexWeekInMonth(dObj);
+        if (!weekMap.has(wInfo.key)) {
+            weekMap.set(wInfo.key, {
+                weekKey: wInfo.key,
+                label: wInfo.label,
+                sortVal: wInfo.sortVal,
+                records: []
+            });
+        }
+        weekMap.get(wInfo.key).records.push(r);
+    });
+
+    const weekBuckets = Array.from(weekMap.values()).sort((a, b) => b.sortVal - a.sortVal);
+
+    weekBuckets.forEach((wBucket, wIdx) => {
+        const weekId = `${parentChainClass.replace(/\s+/g, "-")}-w-${wIdx}`;
+        const wRecords = wBucket.records;
+        const wPnl = wRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
+        const wPnlPct = wRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
+        const wAvgVol = calcAvgVolume(wRecords);
+        const wColor = getPnlColor(wPnl);
+
+        const isCurrentWeek = expandCurrentWeekToDay && wBucket.weekKey === currentWeekKey;
+        const weekChainClass = `${groupGroupId} ${parentChainClass} ${weekId}-child`;
+
+        const weekTr = document.createElement("tr");
+        weekTr.className = `log-row summary-sub-row week-summary-row ${groupGroupId} ${parentChainClass} ${isCurrentWeek ? "expanded" : ""}`;
+        weekTr.setAttribute("data-category-key", categoryKey);
+        weekTr.setAttribute("data-node-id", weekId);
+        weekTr.setAttribute("onclick", `toggleForexWeek('${weekId}', this)`);
+
+        weekTr.innerHTML = `
+            <td class="sub-indent" style="padding-left: ${indentPx}px;">
+                <div class="asset-cell" style="gap: 6px;">
+                    <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                    <span style="font-size: 11px; font-weight: 600; color: var(--text-primary);">
+                        ${wBucket.label}
+                    </span>
+                    <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,0.07); color: var(--text-secondary);">
+                        ${wRecords.length}
+                    </span>
+                </div>
+            </td>
+            <td><div class="val-secondary" style="font-size: 11px;">${isCurrentWeek ? "Current Wk" : monthLabel}</div></td>
+            <td><div class="val-secondary" style="font-size: 12px;">${wAvgVol.toLocaleString()}</div></td>
+            <td>
+                <div class="val-secondary" style="color: ${wColor}; font-weight: 700; font-size: 12px;">
+                    ${formatPnlValue(wPnl)}
+                </div>
+            </td>
+            <td>
+                <div class="val-secondary" style="color: ${wColor}; font-weight: 700; font-size: 12px;">
+                    ${formatPnlPct(wPnlPct)}
+                </div>
+            </td>
+        `;
+        weekTr.querySelectorAll("td").forEach(td => {
+            td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.08)", "important");
+        });
+        tbody.appendChild(weekTr);
+
+        if (isCurrentWeek) {
+    // Current week: đánh dấu isExpanded = true, nhưng lúc mới render thì ẩn chờ main-row mở
+    window.forexLazyStore[weekId] = {
+        records: wRecords,
+        renderedCount: wRecords.length,
+        isExpanded: true,
+        group: group,
+        categoryKey: categoryKey,
+        parentChainClass: weekChainClass,
+        indentPx: indentPx + 16
+    };
+
+    const frag = document.createDocumentFragment();
+    wRecords.forEach((r, idx) => {
+        const detailTr = buildForexSubRowHTML(
+            r,
+            group,
+            `forex-detail-row ${weekChainClass} ${weekId}-details`,
+            categoryKey,
+            idx === wRecords.length - 1,
+            indentPx + 16
+        );
+        detailTr.style.display = "none";
+        frag.appendChild(detailTr);
+    });
+    tbody.appendChild(frag);
+} else {
+            // Các tuần khác: thu gọn, click mới bung & lazy-load
+            window.forexLazyStore[weekId] = {
+                records: wRecords,
+                renderedCount: 0,
+                isExpanded: false,
+                group: group,
+                categoryKey: categoryKey,
+                parentChainClass: weekChainClass,
+                indentPx: indentPx + 16
+            };
+
+            createLeafSentinelIfNeeded({
+                tbody,
+                leafId: weekId,
+                records: wRecords,
+                chainClass: weekChainClass
+            });
+        }
+    });
+}
+
+// ============================================================
+// MAIN RENDER ACCORDION
+// ============================================================
+function renderAccordion(portfolioGroups) {
+    const tbody = document.getElementById("portfolio-tbody");
+    if (tbody) tbody.innerHTML = "";
+    window.forexLazyStore = {};
+    window.forexHierarchyStore = {};
+
+    let totalPnlVnd = 0,
+        totalMarketValVnd = 0,
+        totalCostVnd = 0,
+        activeMarketValVnd = 0,
+        activePositions = 0;
+    const activeIcons = [],
+        now = new Date();
+    const currentYearKey = getForexYearKey(now);
+    const currentQuarterKey = getForexQuarterKey(now);
+    const currentMonthKey = getForexMonthKey(now);
+    const currentWeekKey = getForexWeekInMonth(now).key;
+
+    let lastRenderedCategory = null;
+    const hasForexInView = portfolioGroups.some(function (g) {
+        return "forex" === (g.accountType || "").toLowerCase();
+    });
+    var ACCOUNT_TYPE_ICONS = {
+        Stock: "https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",
+        Saving: "https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",
+        Crypto: "https://cdn-icons-png.flaticon.com/512/5968/5968260.png",
+        Forex: "https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"
+    };
+    const categoryPnlTotals = {},
+        categoryValueTotals = {},
+        categoryIconMap = {};
+
+    portfolioGroups.forEach(group => {
+        const records = group.records || [],
+            isStock = "stock" === group.accountType.toLowerCase(),
+            isCrypto = "crypto" === group.accountType.toLowerCase(),
+            isForex = "forex" === group.accountType.toLowerCase(),
+            isSaving = "saving" === group.accountType.toLowerCase(),
+            mainRec = (isStock || isCrypto || isForex || isSaving) && group.mainRecord ? group.mainRecord : null,
+            sumPnl = mainRec
+                ? mainRec.actualPnl
+                : records.reduce((acc, r) => acc + r.actualPnl, 0) + (group.mainRecord ? group.mainRecord.actualPnl : 0),
+            sumValue = mainRec
+                ? mainRec.marketValue
+                : records.reduce((acc, r) => acc + r.marketValue, 0) + (group.mainRecord ? group.mainRecord.marketValue : 0),
+            cat = group.accountType || "Other";
+        categoryPnlTotals[cat] = (categoryPnlTotals[cat] || 0) + sumPnl;
+        categoryValueTotals[cat] = (categoryValueTotals[cat] || 0) + sumValue;
+        if (!categoryIconMap[cat]) categoryIconMap[cat] = ACCOUNT_TYPE_ICONS[cat] || "";
+    });
+
+    window.navFullCategoryValueTotals = Object.assign({}, categoryValueTotals);
+    window.navFullCategoryPnlTotals = Object.assign({}, categoryPnlTotals);
+    window.navFullCategoryIconMap = Object.assign({}, categoryIconMap);
+    window.navFullTotalValue = Object.values(categoryValueTotals).reduce(function (s, v) {
+        return s + v;
+    }, 0);
+
+    renderActiveChartCards(portfolioGroups);
+
+    portfolioGroups.forEach((group, index) => {
+        const records = group.records || [],
+            isSaving = "saving" === group.accountType.toLowerCase(),
+            isStock = "stock" === group.accountType.toLowerCase(),
+            isCrypto = "crypto" === group.accountType.toLowerCase(),
+            isForex = "forex" === group.accountType.toLowerCase();
+
+        function forexPrice(v) {
+            return "$" + Math.round(Number(v || 0)).toLocaleString();
+        }
+
+        const categoryLabel = group.accountType || "Other",
+            categoryKey = categoryLabel.toLowerCase().replace(/\s+/g, "-");
+
+        if (categoryLabel !== lastRenderedCategory && tbody) {
+            lastRenderedCategory = categoryLabel;
+            const headerTr = document.createElement("tr");
+            headerTr.className = "portfolio-group-hdr-row";
+            headerTr.setAttribute("data-category-key", categoryKey);
+            headerTr.setAttribute("onclick", `toggleCategoryGroup('${categoryKey}', this)`);
+            headerTr.innerHTML = `
+                <td class="portfolio-group-hdr" colspan="5">
+                    <div class="portfolio-group-hdr-inner">
+                        <span class="portfolio-group-hdr-label">
+                            ${categoryLabel}
+                        </span>
+                        <span class="portfolio-group-hdr-chevron"><i class="bi bi-chevron-down"></i></span>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(headerTr);
+        }
+
+        function splitRecordsIntoCycles(recs, liveMainRecord) {
+            const result = [];
+            let bucket = [];
+            recs.forEach(r => {
+                bucket.push(r);
+                const noteUp = (r.note || "").toUpperCase(),
+                    statusUp = (r.status || "").toUpperCase();
+                if (-1 !== noteUp.indexOf("CLOSE") || -1 !== statusUp.indexOf("CLOSE")) {
+                    result.push({ records: bucket, mainRecord: r, isOpen: !1 });
+                    bucket = [];
+                }
+            });
+            if (bucket.length > 0) result.push({ records: bucket, mainRecord: liveMainRecord || null, isOpen: !0 });
+            if (0 === result.length) result.push({ records: recs, mainRecord: liveMainRecord || null, isOpen: !0 });
+            return result;
+        }
+
+        const cycles =
+            isStock || isCrypto
+                ? splitRecordsIntoCycles(records, group.mainRecord).reverse()
+                : [{ records: records, mainRecord: (isForex || isSaving) && group.mainRecord ? group.mainRecord : null, isOpen: !0 }];
+
+        cycles.forEach((cycle, cycleIdx) => {
+            const groupGroupId = `group-${index}-${cycleIdx}`,
+                cycleRecords = cycle.records || [],
+                visibleRecords = isForex
+                    ? cycleRecords.filter(r => "" !== (r.status || "").toLowerCase())
+                    : cycleRecords;
+
+            const mainRec = cycle.mainRecord,
+                sumMarketValue = mainRec ? mainRec.marketValue : cycleRecords.reduce((acc, r) => acc + r.marketValue, 0),
+                sumCost = mainRec ? mainRec.costValue : cycleRecords.reduce((acc, r) => acc + r.costValue, 0),
+                sumPnl = mainRec ? mainRec.actualPnl : cycleRecords.reduce((acc, r) => acc + r.actualPnl, 0);
+
+            let overallPnlPct = 0;
+            overallPnlPct = mainRec
+                ? mainRec.colCPnlPct
+                : isSaving && cycleRecords.length > 0
+                ? cycleRecords[0].colCPnlPct
+                : sumCost > 0
+                ? (sumPnl / sumCost) * 100
+                : 0;
+            totalPnlVnd += sumPnl;
+            totalMarketValVnd += sumMarketValue;
+            totalCostVnd += sumCost;
+
+            let activeSavingSubrowsCount = 0;
+            if (isSaving) {
+                cycleRecords.forEach(r => {
+                    const sDate = parseDate(r.entryDate);
+                    let eDate = null;
+                    if (sDate && r.volume > 0) {
                         eDate = new Date(sDate.getFullYear(), sDate.getMonth() + parseInt(r.volume, 10), sDate.getDate());
-                    } else if(r.exitDate){
+                    } else if (r.exitDate) {
                         eDate = parseDate(r.exitDate);
                     }
                     const isMatured = eDate && eDate.getTime() < now.getTime();
-                    if(!isMatured){
+                    if (!isMatured) {
                         activeSavingSubrowsCount++;
                     }
                 });
+            }
 
-                const isOngoing=!!cycle.isOpen&&(group.status.toLowerCase().includes("on-going")||activeSavingSubrowsCount>0);
-                if(isOngoing){
-                    isForex||(activeMarketValVnd+=sumMarketValue),activePositions++;
-                    const hasIconUrlForStack=group.iconUrl&&group.iconUrl.trim().startsWith("http");
-                    activeIcons.push({iconUrl:hasIconUrlForStack?group.iconUrl:null,symbol:group.symbol||"?"})
-                }
+            const isOngoing = !!cycle.isOpen && (group.status.toLowerCase().includes("on-going") || activeSavingSubrowsCount > 0);
+            if (isOngoing) {
+                if (!isForex) activeMarketValVnd += sumMarketValue;
+                activePositions++;
+                const hasIconUrlForStack = group.iconUrl && group.iconUrl.trim().startsWith("http");
+                activeIcons.push({ iconUrl: hasIconUrlForStack ? group.iconUrl : null, symbol: group.symbol || "?" });
+            }
 
-                const dotClass=isOngoing?"ongoing":"close",
-                    pnlColorStyle=0===sumPnl?"var(--text-secondary)":sumPnl>0?"var(--teal-primary)":"var(--pink-primary)",
-                    hasIconUrl=group.iconUrl&&group.iconUrl.trim().startsWith("http"),
-                    iconStyle=hasIconUrl?`background-image: url('${group.iconUrl}');`:"background-color: #21262D;",
-                    iconText=hasIconUrl?"":group.symbol.slice(0,4);
+            const dotClass = isOngoing ? "ongoing" : "close",
+                pnlColorStyle = 0 === sumPnl ? "var(--text-secondary)" : sumPnl > 0 ? "var(--teal-primary)" : "var(--pink-primary)",
+                hasIconUrl = group.iconUrl && group.iconUrl.trim().startsWith("http"),
+                iconStyle = hasIconUrl ? `background-image: url('${group.iconUrl}');` : "background-color: #21262D;",
+                iconText = hasIconUrl ? "" : group.symbol.slice(0, 4);
 
-                let displayAccountTitle=group.accountType;
-                if(isSaving&&cycleRecords.length>0){
-                    const maxRec=cycleRecords.reduce((max,r)=>r.costValue>max.costValue?r:max,cycleRecords[0]);
-                    maxRec&&maxRec.accountType&&(displayAccountTitle=maxRec.accountType)
-                }
+            let displayAccountTitle = group.accountType;
+            if (isSaving && cycleRecords.length > 0) {
+                const maxRec = cycleRecords.reduce((max, r) => (r.costValue > max.costValue ? r : max), cycleRecords[0]);
+                if (maxRec && maxRec.accountType) displayAccountTitle = maxRec.accountType;
+            }
 
-                const rawLive=mainRec?mainRec.livePrice:group.livePrice;
-                let volumePriceHTML="";
-                if(isSaving){
-                    const isSavingOngoing = activeSavingSubrowsCount > 0;
-                    volumePriceHTML=`<div class="val-primary">${activeSavingSubrowsCount}/${cycleRecords.length}</div><div class="val-secondary" style="text-transform: lowercase;">${isSavingOngoing?"on-going":"closed"}</div>`;
-                }
-                else if(isCrypto){
-                    const rawEntry=mainRec?mainRec.entryPrice||mainRec.execPrice:cycleRecords[0]?.entryPrice||cycleRecords[0]?.execPrice||0;
-                    volumePriceHTML=`<div class="val-primary">${"$"+formatCryptoPrice(rawEntry)}</div><div class="val-secondary" style="color: ${pnlColorStyle}; font-weight: 600;">${isOngoing?"$"+formatCryptoPrice(rawLive):"-"}</div>`
-                }else if(isStock){
-                    const displayVol=mainRec?mainRec.volume:cycleRecords.reduce((acc,r)=>acc+r.volume,0),
-                        rawEntry=mainRec?mainRec.entryPrice||mainRec.execPrice:cycleRecords[0]?.entryPrice||0,
-                        strEntry=formatStockPrice(rawEntry),
-                        strLive=isOngoing?formatStockPrice(rawLive):"",
-                        displayPriceCombined=isOngoing?`${strEntry}/<span style="color: ${pnlColorStyle}; font-weight: 600;">${strLive}</span>`:strEntry;
-                    volumePriceHTML=`<div class="val-primary">${displayVol.toLocaleString()}</div><div class="val-secondary">${displayPriceCombined}</div>`
-                }else if(isForex)
-                    volumePriceHTML=`<div class="val-primary"></div><div class="val-secondary"></div>`;
-                else{
-                    const totalVol=cycleRecords.reduce((acc,r)=>acc+r.volume,0),
-                        avgPrice=cycleRecords[0]?.entryPrice||cycleRecords[0]?.execPrice||0;
-                    volumePriceHTML=`<div class="val-primary">${totalVol.toLocaleString()}</div><div class="val-secondary">${avgPrice.toLocaleString()}</div>`
-                }
+            const rawLive = mainRec ? mainRec.livePrice : group.livePrice;
+            let volumePriceHTML = "";
+            if (isSaving) {
+                const isSavingOngoing = activeSavingSubrowsCount > 0;
+                volumePriceHTML = `<div class="val-primary">${activeSavingSubrowsCount}/${cycleRecords.length}</div><div class="val-secondary" style="text-transform: lowercase;">${isSavingOngoing ? "on-going" : "closed"}</div>`;
+            } else if (isCrypto) {
+                const rawEntry = mainRec ? mainRec.entryPrice || mainRec.execPrice : cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0;
+                volumePriceHTML = `<div class="val-primary">${"$" + formatCryptoPrice(rawEntry)}</div><div class="val-secondary" style="color: ${pnlColorStyle}; font-weight: 600;">${isOngoing ? "$" + formatCryptoPrice(rawLive) : "-"}</div>`;
+            } else if (isStock) {
+                const displayVol = mainRec ? mainRec.volume : cycleRecords.reduce((acc, r) => acc + r.volume, 0),
+                    rawEntry = mainRec ? mainRec.entryPrice || mainRec.execPrice : cycleRecords[0]?.entryPrice || 0,
+                    strEntry = formatStockPrice(rawEntry),
+                    strLive = isOngoing ? formatStockPrice(rawLive) : "",
+                    displayPriceCombined = isOngoing ? `${strEntry}/<span style="color: ${pnlColorStyle}; font-weight: 600;">${strLive}</span>` : strEntry;
+                volumePriceHTML = `<div class="val-primary">${displayVol.toLocaleString()}</div><div class="val-secondary">${displayPriceCombined}</div>`;
+            } else if (isForex) {
+                volumePriceHTML = `<div class="val-primary"></div><div class="val-secondary"></div>`;
+            } else {
+                const totalVol = cycleRecords.reduce((acc, r) => acc + r.volume, 0),
+                    avgPrice = cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0;
+                volumePriceHTML = `<div class="val-primary">${totalVol.toLocaleString()}</div><div class="val-secondary">${avgPrice.toLocaleString()}</div>`;
+            }
 
-                if(tbody){
-                    const mainTr=document.createElement("tr");
-                    mainTr.className="main-row",
-                    mainTr.setAttribute("onclick",`toggleGroup('${groupGroupId}', this)`),
-                    mainTr.setAttribute("data-category-key",categoryKey);
-                    mainTr.setAttribute("data-group-id",groupGroupId);
+            if (tbody) {
+                const mainTr = document.createElement("tr");
+                mainTr.className = "main-row";
+                mainTr.setAttribute("onclick", `toggleGroup('${groupGroupId}', this)`);
+                mainTr.setAttribute("data-category-key", categoryKey);
+                mainTr.setAttribute("data-group-id", groupGroupId);
 
-                    const firstRec=cycleRecords[0],
-                        lastRec=mainRec||cycleRecords[cycleRecords.length-1],
-                        startDate=firstRec?.entryDate,
-                        endDate=cycle.isOpen?lastRec?.exitDate:(lastRec?.exitDate||lastRec?.entryDate),
-                        durationHTML=formatDateRangeTwoLinesNoYear(startDate,endDate,isSaving,lastRec?.volume);
+                const firstRec = cycleRecords[0],
+                    lastRec = mainRec || cycleRecords[cycleRecords.length - 1],
+                    startDate = firstRec?.entryDate,
+                    endDate = cycle.isOpen ? lastRec?.exitDate : lastRec?.exitDate || lastRec?.entryDate,
+                    durationHTML = formatDateRangeTwoLinesNoYear(startDate, endDate, isSaving, lastRec?.volume);
 
-                    // ============================================================
-                    // VOL/PRICE + VALUE cho main row
-                    // ============================================================
-                    const isClosedCycle = !cycle.isOpen;
+                const isClosedCycle = !cycle.isOpen;
+                const totalVol = cycleRecords.reduce((a, r) => a + (parseFloat(r.volume) || 0), 0);
+                const priceRec = mainRec || lastRec || {};
+                const wavgEntry = parseFloat(priceRec.entryPrice) || 0;
+                const execPrice = parseFloat(priceRec.execPrice) || 0;
 
-                    // Tổng volume của cycle
-                    const totalVol = cycleRecords.reduce((a, r) => a + (parseFloat(r.volume) || 0), 0);
+                const modeVolume = (() => {
+                    const freq = {};
+                    cycleRecords.forEach(r => {
+                        const v = parseFloat(r.volume);
+                        if (!v || isNaN(v)) return;
+                        freq[v] = (freq[v] || 0) + 1;
+                    });
+                    const keys = Object.keys(freq);
+                    if (keys.length === 0) return null;
+                    return parseFloat(keys.sort((a, b) => freq[b] - freq[a] || parseFloat(b) - parseFloat(a))[0]);
+                })();
 
-                    // WAVG Entry Price (cột G) và Execution Price (cột F) đã được parse sẵn,
-                    // lấy thẳng từ record chốt của cycle, không tự tính lại
-                    const priceRec = mainRec || lastRec || {};
-                    const wavgEntry = parseFloat(priceRec.entryPrice) || 0;
-                    const execPrice = parseFloat(priceRec.execPrice) || 0;
+                const tradeStats = (() => {
+                    const closed = cycleRecords.filter(r => r.actualPnl !== undefined && r.actualPnl !== null && r.actualPnl !== 0);
+                    const wins = closed.filter(r => r.actualPnl > 0).length;
+                    const winRate = closed.length > 0 ? (wins / closed.length) * 100 : null;
 
-                    // Volume xuất hiện nhiều lần nhất (mode) - dùng cho Forex
-                    const modeVolume = (() => {
-                        const freq = {};
-                        cycleRecords.forEach(r => {
-                            const v = parseFloat(r.volume);
-                            if (!v || isNaN(v)) return;
-                            freq[v] = (freq[v] || 0) + 1;
-                        });
-                        const keys = Object.keys(freq);
-                        if (keys.length === 0) return null;
-                        return parseFloat(keys.sort((a, b) => freq[b] - freq[a] || parseFloat(b) - parseFloat(a))[0]);
-                    })();
-
-                    // Win rate + số ngày trade TB/tháng - dùng cho cột VALUE của Forex
-                    const tradeStats = (() => {
-                        const closed = cycleRecords.filter(r => r.actualPnl !== undefined && r.actualPnl !== null && r.actualPnl !== 0);
-                        const wins = closed.filter(r => r.actualPnl > 0).length;
-                        const winRate = closed.length > 0 ? (wins / closed.length) * 100 : null;
-
-                        const dayKeys = new Set();
-                        let minT = null, maxT = null;
-                        cycleRecords.forEach(r => {
-                            const d = parseDate(r.entryDate);
-                            if (!d || isNaN(d)) return;
-                            dayKeys.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
-                            const t = d.getTime();
-                            if (minT === null || t < minT) minT = t;
-                            if (maxT === null || t > maxT) maxT = t;
-                        });
-                        let daysPerMonth = null;
-                        if (dayKeys.size > 0 && minT !== null) {
-                            const spanMonths = Math.max(1, (maxT - minT) / 86400000 / 30.44);
-                            daysPerMonth = dayKeys.size / spanMonths;
-                        }
-                        return { winRate, daysPerMonth, tradeCount: closed.length };
-                    })();
-
-                    // --- Cột VOL / PRICE ---
-                    let mainVolPriceHTML = volumePriceHTML;
-
-                    if (isStock) {
-                        // Stock: dòng 1 volume, dòng 2 là WAVG entry (thêm / exec price khi đã CLOSE)
-                        const entryStr = wavgEntry > 0 ? formatStockPrice(wavgEntry) : "";
-                        const execStr = (isClosedCycle && execPrice > 0) ? formatStockPrice(execPrice) : "";
-                        const priceLine = execStr
-                            ? `${entryStr}<span style="color: var(--text-muted);">/</span>${execStr}`
-                            : entryStr;
-                        mainVolPriceHTML = `
-                            <div class="val-primary">${totalVol.toLocaleString()}</div>
-                            <div class="val-secondary">${priceLine}</div>
-                        `;
-                    } else if (isForex) {
-                        // Forex: volume hay dùng nhất + live price chuyển từ cột VALUE qua
-                        const fxLivePrice = (mainRec || group.mainRecord || {}).livePrice;
-                        mainVolPriceHTML = `
-                            <div class="val-primary">${modeVolume !== null ? modeVolume.toLocaleString() : ""}</div>
-                            <div class="val-secondary">${fxLivePrice ? forexPrice(fxLivePrice) : ""}</div>
-                        `;
+                    const dayKeys = new Set();
+                    let minT = null,
+                        maxT = null;
+                    cycleRecords.forEach(r => {
+                        const d = parseDate(r.entryDate);
+                        if (!d || isNaN(d)) return;
+                        dayKeys.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+                        const t = d.getTime();
+                        if (minT === null || t < minT) minT = t;
+                        if (maxT === null || t > maxT) maxT = t;
+                    });
+                    let daysPerMonth = null;
+                    if (dayKeys.size > 0 && minT !== null) {
+                        const spanMonths = Math.max(1, (maxT - minT) / 86400000 / 30.44);
+                        daysPerMonth = dayKeys.size / spanMonths;
                     }
+                    return { winRate, daysPerMonth, tradeCount: closed.length };
+                })();
 
-                    // --- % P/L hiển thị ---
-                    // Forex không có cost cố định -> quy chiếu theo balance trung bình
-                    const FOREX_AVG_BALANCE = (typeof window !== "undefined" && window.forexAvgBalance) || 20000000;
-                    const displayPnlPct = isForex
-                        ? (FOREX_AVG_BALANCE > 0 ? (sumPnl / FOREX_AVG_BALANCE) * 100 : 0)
-                        : overallPnlPct;
-
-                    // --- Cột VALUE ---
-                    let mainValueHTML;
-                    if (isForex) {
-                        // Live price đã dời sang cột VOL/PRICE -> hiện thống kê giao dịch
-                        const wr = tradeStats.winRate;
-                        const wrColor = wr === null ? "var(--text-secondary)" : (wr >= 50 ? "var(--teal-primary)" : "var(--pink-primary)");
-                        mainValueHTML = `
-                            <div class="val-primary" style="color: ${wrColor};">${wr !== null ? `${wr.toFixed(0)}% WR` : ""}</div>
-                            <div class="val-secondary">${tradeStats.daysPerMonth !== null ? `${tradeStats.daysPerMonth.toFixed(1)}d/mo` : ""}</div>
-                        `;
-                    } else {
-                        mainValueHTML = `
-                            <div class="val-primary">${formatShortNumber(sumCost)}</div>
-                            <div class="val-secondary">${formatShortNumber(sumMarketValue)}</div>
-                        `;
-                    }
-
-                    mainTr.innerHTML=`
-                        <td>
-                            <div class="asset-cell">
-                                <span class="chevron-icon">
-                                    ${visibleRecords.length>0?'<i class="bi bi-chevron-right"></i>':'<i class="bi bi-dot"></i>'}
-                                </span>
-                                <div class="asset-icon-wrapper">
-                                    <div class="asset-icon" style="${iconStyle}">${iconText}</div>
-                                    <span class="status-dot ${dotClass}" title="${isOngoing?group.status:"Closed"}"></span>
-                                </div>
-                                <div style="overflow: hidden;">
-                                    <div class="val-primary">${isForex?getForexDisplaySymbol(group.symbol):group.symbol}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>${durationHTML}</td>
-                        <td>${mainVolPriceHTML}</td>
-                        <td>
-                            <div class="val-primary" style="color: ${pnlColorStyle};">${formatPnlValue(sumPnl)}</div>
-                            <div style="margin-top: 2px;"><span class="badge-pill ${displayPnlPct >= 0 ? "badge-teal" : "badge-pink"}">${formatPnlPct(displayPnlPct)}</span></div>
-                        </td>
-                        <td>${mainValueHTML}</td>
+                let mainVolPriceHTML = volumePriceHTML;
+                if (isStock) {
+                    const entryStr = wavgEntry > 0 ? formatStockPrice(wavgEntry) : "";
+                    const execStr = isClosedCycle && execPrice > 0 ? formatStockPrice(execPrice) : "";
+                    const priceLine = execStr ? `${entryStr}<span style="color: var(--text-muted);">/</span>${execStr}` : entryStr;
+                    mainVolPriceHTML = `
+                        <div class="val-primary">${totalVol.toLocaleString()}</div>
+                        <div class="val-secondary">${priceLine}</div>
                     `;
-                    // Mốc thời gian dùng để sort main row:
-                    // đã đóng -> ngày close, còn open -> ngày entry
-                    const sortDateObj = cycle.isOpen
-                        ? parseDate(firstRec?.entryDate)
-                        : (parseDate(lastRec?.exitDate) || parseDate(lastRec?.entryDate));
-                    mainTr.setAttribute("data-sort-ts", (sortDateObj && !isNaN(sortDateObj)) ? sortDateObj.getTime() : 0);
+                } else if (isForex) {
+                    const fxLivePrice = (mainRec || group.mainRecord || {}).livePrice;
+                    mainVolPriceHTML = `
+                        <div class="val-primary">${modeVolume !== null ? modeVolume.toLocaleString() : ""}</div>
+                        <div class="val-secondary">${fxLivePrice ? forexPrice(fxLivePrice) : ""}</div>
+                    `;
+                }
 
-                    tbody.appendChild(mainTr);
+                const FOREX_AVG_BALANCE = (typeof window !== "undefined" && window.forexAvgBalance) || 20000000;
+                const displayPnlPct = isForex
+                    ? FOREX_AVG_BALANCE > 0
+                        ? (sumPnl / FOREX_AVG_BALANCE) * 100
+                        : 0
+                    : overallPnlPct;
 
-                    // Force visible solid bottom border on every td in main row
-                    mainTr.querySelectorAll('td').forEach(td => {
-                        td.style.setProperty('border-bottom', '1px solid rgba(255, 255, 255, 0.1)', 'important');
-                    });
+                let mainValueHTML;
+                if (isForex) {
+                    const wr = tradeStats.winRate;
+                    const wrColor = wr === null ? "var(--text-secondary)" : wr >= 50 ? "var(--teal-primary)" : "var(--pink-primary)";
+                    mainValueHTML = `
+                        <div class="val-primary" style="color: ${wrColor};">${wr !== null ? `${wr.toFixed(0)}% WR` : ""}</div>
+                        <div class="val-secondary">${tradeStats.daysPerMonth !== null ? `${tradeStats.daysPerMonth.toFixed(1)}d/mo` : ""}</div>
+                    `;
+                } else {
+                    mainValueHTML = `
+                        <div class="val-primary">${formatShortNumber(sumCost)}</div>
+                        <div class="val-secondary">${formatShortNumber(sumMarketValue)}</div>
+                    `;
+                }
 
-                    visibleRecords.length > 0 && visibleRecords.forEach((r, subIdx) => {
-                        const logTr = document.createElement("tr");
-                        logTr.className = `log-row ${groupGroupId}`;
-                        logTr.setAttribute("data-category-key", categoryKey);
-                        
-                        logTr.style.backgroundColor = "rgba(0, 0, 0, 0.2)";
-                        
-                        // Add smooth hover effect via JS so it lights up when hovered
-                        logTr.onmouseover = () => {
-                            logTr.style.backgroundColor = "rgba(255, 255, 255, 0.05)";
-                        };
-                        logTr.onmouseout = () => {
-                            logTr.style.backgroundColor = "rgba(0, 0, 0, 0.2)";
-                        };
-                        const subBorder = (subIdx < visibleRecords.length - 1) 
-                            ? "1px dashed rgba(255, 255, 255, 0.1)" 
-                            : "1px solid rgba(255, 255, 255, 0.12)";
+                mainTr.innerHTML = `
+                    <td>
+                        <div class="asset-cell">
+                            <span class="chevron-icon">
+                                ${visibleRecords.length > 0 ? '<i class="bi bi-chevron-right"></i>' : '<i class="bi bi-dot"></i>'}
+                            </span>
+                            <div class="asset-icon-wrapper">
+                                <div class="asset-icon" style="${iconStyle}">${iconText}</div>
+                                <span class="status-dot ${dotClass}" title="${isOngoing ? group.status : "Closed"}"></span>
+                            </div>
+                            <div style="overflow: hidden;">
+                                <div class="val-primary">${isForex ? getForexDisplaySymbol(group.symbol) : group.symbol}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${durationHTML}</td>
+                    <td>${mainVolPriceHTML}</td>
+                    <td>
+                        <div class="val-primary" style="color: ${pnlColorStyle};">${formatPnlValue(sumPnl)}</div>
+                        <div style="margin-top: 2px;"><span class="badge-pill ${displayPnlPct >= 0 ? "badge-teal" : "badge-pink"}">${formatPnlPct(displayPnlPct)}</span></div>
+                    </td>
+                    <td>${mainValueHTML}</td>
+                `;
 
-                        const subPnlPct = isSaving || isStock || isCrypto || isForex ? r.colCPnlPct : (r.costValue > 0 ? r.actualPnl / r.costValue * 100 : 0),
-                            isSubPositive = r.actualPnl > 0,
-                            isSubZero = 0 === r.actualPnl,
-                            execDateObj = parseDate(r.entryDate),
-                            subExecDateStr = execDateObj ? formatNoYearDate(execDateObj) : "-",
-                            cleanedDetailNote = cleanNoteText(r.note, r.status),
-                            shortKeyword = getShortLogKeyword(cleanedDetailNote),
-                            subAssetLabel = isSaving ? r.symbol : cleanedDetailNote;
+                const sortDateObj = cycle.isOpen
+                    ? parseDate(firstRec?.entryDate)
+                    : parseDate(lastRec?.exitDate) || parseDate(lastRec?.entryDate);
+                mainTr.setAttribute("data-sort-ts", sortDateObj && !isNaN(sortDateObj) ? sortDateObj.getTime() : 0);
 
-                        let subVolumePriceHTML = "";
-                        if (isSaving)
-                            subVolumePriceHTML = `<div class="val-primary">${r.volume} Mos</div>`;
-                        else if (isForex)
-                            subVolumePriceHTML = `<div class="val-secondary">${r.volume.toLocaleString()}</div>`;
-                        else {
-                            const rawPrice = r.execPrice || r.entryPrice || 0,
-                                subPriceDisplay = isCrypto ? "$" + formatCryptoPrice(rawPrice) : isStock ? formatStockPrice(rawPrice) : rawPrice.toLocaleString();
-                            subVolumePriceHTML = `<div class="val-primary">${r.volume.toLocaleString()}</div><div class="val-secondary">${subPriceDisplay}</div>`;
-                        }
+                tbody.appendChild(mainTr);
 
-                        // SAVING: hiện ngày đáo hạn ở dòng 2
-                        let subEndDateHTML = "";
-                        if (isSaving) {
-                            let subEndObj = null;
-                            const termMos = parseInt(r.volume, 10);
-                            if (execDateObj && termMos > 0) {
-                                subEndObj = new Date(execDateObj.getFullYear(), execDateObj.getMonth() + termMos, execDateObj.getDate());
-                            } else if (r.exitDate) {
-                                subEndObj = parseDate(r.exitDate);
-                            }
-                            if (subEndObj && !isNaN(subEndObj)) {
-                                subEndDateHTML = `<div class="val-secondary">${formatNoYearDate(subEndObj)}</div>`;
-                            }
-                        }
+                mainTr.querySelectorAll("td").forEach(td => {
+                    td.style.setProperty("border-bottom", "1px solid rgba(255, 255, 255, 0.1)", "important");
+                });
 
-                        // Số pip của lệnh Forex, cần đủ cả entryPrice (cột F) và execPrice (cột G)
-                        let subPipHTML = "";
-                        if (isForex) {
-                            const entryP = parseFloat(r.entryPrice) || 0,
-                                  execP = parseFloat(r.execPrice) || 0;
-                            if (entryP > 0 && execP > 0) {
-                                const sym = (group.symbol || "").toUpperCase();
-                                // Kích thước 1 pip theo từng nhóm cặp
-                                let pipSize = 0.0001;
-                                if (sym.includes("XAU") || sym.includes("GOLD")) pipSize = 0.1;
-                                else if (sym.includes("XAG") || sym.includes("SILVER")) pipSize = 0.01;
-                                else if (sym.includes("JPY")) pipSize = 0.01;
-                                else if (sym.includes("BTC") || sym.includes("ETH")) pipSize = 1;
-
-                                const isShort = (subAssetLabel || "").trim().toLowerCase() === "sell";
-                                const pips = ((isShort ? entryP - execP : execP - entryP) / pipSize);
-                                const pipColor = pips > 0 ? "var(--teal-primary)" : pips < 0 ? "var(--pink-primary)" : "var(--text-secondary)";
-                                subPipHTML = `<div class="val-secondary" style="font-weight: 700; color: ${pipColor};">${pips > 0 ? "+" : ""}${pips.toFixed(0)}pips</div>`;
-                            }
-                        }
-
-                        const assetBadgeText = isForex ? subAssetLabel : isSaving ? r.symbol : shortKeyword,
-                            normalizedLabel = (subAssetLabel || "").trim().toLowerCase(),
-                            badgeHtml = isForex ? orderTypeBadge("sell" === normalizedLabel ? "Short" : "buy" === normalizedLabel ? "Long" : subAssetLabel) + " " : orderTypeBadge(assetBadgeText) + " ";
-
-                        logTr.innerHTML = `
-                            <td class="sub-indent" style="padding-left: 28px;">
-                                <div class="asset-cell">
-                                    <span style="color: var(--text-muted); flex-shrink: 0;"><i class="bi bi-arrow-return-right"></i></span>
-                                    <span class="val-primary" style="font-size: 11px; display: flex; align-items: center; gap: 6px;">
-                                        ${badgeHtml}
-                                        ${isStock ? `<span class="sub-symbol" style="font-weight:600; color: var(--text-primary);">${group.symbol}</span>` : ""}
-                                        <span class="full-log-text">${subAssetLabel}</span>
-                                    </span>
-                                </div>
-                            </td>
-                            <td><div class="val-primary">${subExecDateStr}</div>${subEndDateHTML}</td>
-                            <td>${subVolumePriceHTML}</td>
-                            <td>
-                                <div class="val-secondary" style="color: ${isSubZero ? "var(--text-secondary)" : isSubPositive ? "var(--teal-primary)" : "var(--pink-primary)"}; font-weight: 700;">${r.actualPnl ? formatPnlValue(r.actualPnl) : ""}</div>
-                                <div class="val-secondary" style="color: ${isSubZero ? "var(--text-secondary)" : isSubPositive ? "var(--teal-primary)" : "var(--pink-primary)"};">${subPnlPct ? formatPnlPct(subPnlPct) : ""}</div>
-                            </td>
-                            <td>
-                                ${isForex ? subPipHTML : `<div class="val-secondary" style="font-weight: 700; color: var(--text-primary);">${r.costValue ? formatShortNumber(r.costValue) : ""}</div><div class="val-secondary">${r.marketValue ? formatShortNumber(r.marketValue) : ""}</div>`}
-                            </td>
-                        `;
-                        tbody.appendChild(logTr);
-
-                        // 2. Force apply the border-bottom directly to every cell in this sub-row
-                        logTr.querySelectorAll('td').forEach(td => {
-                            td.style.setProperty('border-bottom', subBorder, 'important');
+                // ============================================================
+                // SUB-ROWS RENDERING
+                // ============================================================
+                if (visibleRecords.length > 0) {
+                    if (isForex) {
+                        const sortedForexRecords = [...visibleRecords].sort((a, b) => {
+                            const dA = getForexOrderDateObj(a);
+                            const dB = getForexOrderDateObj(b);
+                            const tA = dA && !isNaN(dA) ? dA.getTime() : 0;
+                            const tB = dB && !isNaN(dB) ? dB.getTime() : 0;
+                            return tB - tA;
                         });
-                    });
+
+                        if (sortedForexRecords.length > 5) {
+                            const currentYearRecs = [];
+                            const pastYearMap = new Map();
+
+                            sortedForexRecords.forEach(r => {
+                                const dObj = getForexOrderDateObj(r);
+                                const yKey = getForexYearKey(dObj);
+                                if (yKey === currentYearKey) {
+                                    currentYearRecs.push(r);
+                                } else {
+                                    if (!pastYearMap.has(yKey)) {
+                                        pastYearMap.set(yKey, { yearKey: yKey, records: [] });
+                                    }
+                                    pastYearMap.get(yKey).records.push(r);
+                                }
+                            });
+
+                            // 1. NĂM HIỆN TẠI
+                            if (currentYearRecs.length > 0) {
+                                const currMonthMap = new Map();
+                                currentYearRecs.forEach(r => {
+                                    const dObj = getForexOrderDateObj(r);
+                                    const mKey = getForexMonthKey(dObj);
+                                    if (!currMonthMap.has(mKey)) {
+                                        currMonthMap.set(mKey, {
+                                            monthKey: mKey,
+                                            quarterKey: getForexQuarterKey(dObj),
+                                            dateObj: dObj,
+                                            records: []
+                                        });
+                                    }
+                                    currMonthMap.get(mKey).records.push(r);
+                                });
+
+                                const currMonthBuckets = Array.from(currMonthMap.values()).sort((a, b) => {
+                                    const tA = a.dateObj && !isNaN(a.dateObj) ? a.dateObj.getTime() : 0;
+                                    const tB = b.dateObj && !isNaN(b.dateObj) ? b.dateObj.getTime() : 0;
+                                    return tB - tA;
+                                });
+
+                                currMonthBuckets.forEach((mBucket, mIdx) => {
+                                    const mRecords = mBucket.records;
+                                    const mLabel = formatForexMonthLabel(mBucket.dateObj);
+                                    const mPnl = mRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
+                                    const mPnlPct = mRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
+                                    const mAvgVol = calcAvgVolume(mRecords);
+                                    const mColor = getPnlColor(mPnl);
+
+                                    if (mBucket.monthKey === currentMonthKey) {
+                                        // Tháng hiện tại: hiện sum theo weekly, tuần hiện tại show detail theo ngày
+                                        renderForexWeeklyRowsInMonth({
+                                            tbody,
+                                            records: mRecords,
+                                            group,
+                                            groupGroupId,
+                                            categoryKey,
+                                            parentChainClass: `${groupGroupId}-curr-mo-${mIdx}`,
+                                            indentPx: 28,
+                                            expandCurrentWeekToDay: true,
+                                            currentWeekKey,
+                                            monthLabel: mLabel
+                                        });
+                                    } else {
+                                        // Các tháng còn lại của năm hiện tại
+                                        const monthId = `${groupGroupId}-m-${mIdx}`;
+                                        const isCurrentQuarter = mBucket.quarterKey === currentQuarterKey;
+
+                                        const monthTr = document.createElement("tr");
+                                        monthTr.className = `log-row summary-sub-row month-summary-row ${groupGroupId}`;
+                                        monthTr.setAttribute("data-category-key", categoryKey);
+                                        monthTr.setAttribute("data-node-id", monthId);
+                                        monthTr.setAttribute("onclick", `toggleForexMonth('${monthId}', this)`);
+
+                                        monthTr.innerHTML = `
+                                            <td class="sub-indent" style="padding-left: 26px;">
+                                                <div class="asset-cell" style="gap: 6px;">
+                                                    <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                                                    <span style="font-size: 11px; font-weight: 700; color: var(--text-primary);">
+                                                        ${mLabel}
+                                                    </span>
+                                                    <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,0.08); color: var(--text-secondary);">
+                                                        ${mRecords.length}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td><div class="val-secondary" style="font-size: 11px;">${mBucket.quarterKey.split("-")[1] || "Month"}</div></td>
+                                            <td><div class="val-secondary" style="font-size: 12px;">${mAvgVol.toLocaleString()}</div></td>
+                                            <td>
+                                                <div class="val-secondary" style="color: ${mColor}; font-weight: 700; font-size: 12px;">
+                                                    ${formatPnlValue(mPnl)}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="val-secondary" style="color: ${mColor}; font-weight: 700; font-size: 12px;">
+                                                    ${formatPnlPct(mPnlPct)}
+                                                </div>
+                                            </td>
+                                        `;
+                                        monthTr.querySelectorAll("td").forEach(td => {
+                                            td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.1)", "important");
+                                        });
+                                        tbody.appendChild(monthTr);
+
+                                        if (isCurrentQuarter) {
+                                            // Quý hiện tại: expand theo weekly
+                                            const weekMap = new Map();
+                                            mRecords.forEach(r => {
+                                                const dObj = getForexOrderDateObj(r);
+                                                const wInfo = getForexWeekInMonth(dObj);
+                                                if (!weekMap.has(wInfo.key)) {
+                                                    weekMap.set(wInfo.key, {
+                                                        weekKey: wInfo.key,
+                                                        label: wInfo.label,
+                                                        sortVal: wInfo.sortVal,
+                                                        records: []
+                                                    });
+                                                }
+                                                weekMap.get(wInfo.key).records.push(r);
+                                            });
+
+                                            const weekBuckets = Array.from(weekMap.values()).sort((a, b) => b.sortVal - a.sortVal);
+                                            const childIds = [];
+                                            window.forexHierarchyStore[monthId] = {
+                                                isExpanded: false,
+                                                childIds: childIds
+                                            };
+
+                                            weekBuckets.forEach((wBucket, wIdx) => {
+                                                const weekId = `${monthId}-w-${wIdx}`;
+                                                childIds.push(weekId);
+                                                const wRecords = wBucket.records;
+                                                const wPnl = wRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
+                                                const wPnlPct = wRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
+                                                const wAvgVol = calcAvgVolume(wRecords);
+                                                const wColor = getPnlColor(wPnl);
+                                                const weekChainClass = `${groupGroupId} ${monthId}-child ${weekId}-child`;
+
+                                                window.forexLazyStore[weekId] = {
+                                                    records: wRecords,
+                                                    renderedCount: 0,
+                                                    isExpanded: false,
+                                                    group: group,
+                                                    categoryKey: categoryKey,
+                                                    parentChainClass: weekChainClass,
+                                                    indentPx: 54
+                                                };
+
+                                                const weekTr = document.createElement("tr");
+                                                weekTr.className = `log-row summary-sub-row week-summary-row ${groupGroupId} ${monthId}-child`;
+                                                weekTr.setAttribute("data-category-key", categoryKey);
+                                                weekTr.setAttribute("data-node-id", weekId);
+                                                weekTr.setAttribute("onclick", `toggleForexWeek('${weekId}', this)`);
+                                                weekTr.style.display = "none";
+
+                                                weekTr.innerHTML = `
+                                                    <td class="sub-indent" style="padding-left: 40px;">
+                                                        <div class="asset-cell" style="gap: 6px;">
+                                                            <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                                                            <span style="font-size: 11px; font-weight: 600; color: var(--text-primary);">
+                                                                ${wBucket.label}
+                                                            </span>
+                                                            <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,0.07); color: var(--text-secondary);">
+                                                                ${wRecords.length}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td><div class="val-secondary" style="font-size: 11px;">${mLabel}</div></td>
+                                                    <td><div class="val-secondary" style="font-size: 12px;">${wAvgVol.toLocaleString()}</div></td>
+                                                    <td>
+                                                        <div class="val-secondary" style="color: ${wColor}; font-weight: 700; font-size: 12px;">
+                                                            ${formatPnlValue(wPnl)}
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="val-secondary" style="color: ${wColor}; font-weight: 700; font-size: 12px;">
+                                                            ${formatPnlPct(wPnlPct)}
+                                                        </div>
+                                                    </td>
+                                                `;
+                                                weekTr.querySelectorAll("td").forEach(td => {
+                                                    td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.08)", "important");
+                                                });
+                                                tbody.appendChild(weekTr);
+
+                                                createLeafSentinelIfNeeded({
+                                                    tbody,
+                                                    leafId: weekId,
+                                                    records: wRecords,
+                                                    chainClass: weekChainClass
+                                                });
+                                            });
+                                        } else {
+                                            // Các quý còn lại trong năm hiện tại: chỉ show expand theo monthly
+                                            window.forexLazyStore[monthId] = {
+                                                records: mRecords,
+                                                renderedCount: 0,
+                                                isExpanded: false,
+                                                group: group,
+                                                categoryKey: categoryKey,
+                                                parentChainClass: `${groupGroupId} ${monthId}-child`,
+                                                indentPx: 42
+                                            };
+
+                                            createLeafSentinelIfNeeded({
+                                                tbody,
+                                                leafId: monthId,
+                                                records: mRecords,
+                                                chainClass: `${groupGroupId} ${monthId}-child`
+                                            });
+                                        }
+                                    }
+                                });
+                            }
+
+                            // 2. CÁC NĂM TRƯỚC ĐÓ: show expand theo yearly
+                            const pastYearBuckets = Array.from(pastYearMap.values()).sort(
+                                (a, b) => (parseInt(b.yearKey, 10) || 0) - (parseInt(a.yearKey, 10) || 0)
+                            );
+
+                            pastYearBuckets.forEach((yBucket, yIdx) => {
+                                const yearId = `${groupGroupId}-y-${yIdx}`;
+                                const yRecords = yBucket.records;
+                                const yPnl = yRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
+                                const yPnlPct = yRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
+                                const yAvgVol = calcAvgVolume(yRecords);
+                                const yColor = getPnlColor(yPnl);
+
+                                const yearTr = document.createElement("tr");
+                                yearTr.className = `log-row summary-sub-row year-summary-row ${groupGroupId}`;
+                                yearTr.setAttribute("data-category-key", categoryKey);
+                                yearTr.setAttribute("data-node-id", yearId);
+                                yearTr.setAttribute("onclick", `toggleForexYear('${yearId}', this)`);
+
+                                yearTr.innerHTML = `
+                                    <td class="sub-indent" style="padding-left: 26px;">
+                                        <div class="asset-cell" style="gap: 6px;">
+                                            <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                                            <span style="font-size: 11px; font-weight: 700; color: var(--text-primary);">
+                                                ${yBucket.yearKey}
+                                            </span>
+                                            <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,0.08); color: var(--text-secondary);">
+                                                ${yRecords.length}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td><div class="val-secondary" style="font-size: 11px;">Year</div></td>
+                                    <td><div class="val-secondary" style="font-size: 12px;">${yAvgVol.toLocaleString()}</div></td>
+                                    <td>
+                                        <div class="val-secondary" style="color: ${yColor}; font-weight: 700; font-size: 12px;">
+                                            ${formatPnlValue(yPnl)}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="val-secondary" style="color: ${yColor}; font-weight: 700; font-size: 12px;">
+                                            ${formatPnlPct(yPnlPct)}
+                                        </div>
+                                    </td>
+                                `;
+                                yearTr.querySelectorAll("td").forEach(td => {
+                                    td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.12)", "important");
+                                });
+                                tbody.appendChild(yearTr);
+
+                                const pMonthMap = new Map();
+                                yRecords.forEach(r => {
+                                    const dObj = getForexOrderDateObj(r);
+                                    const mKey = getForexMonthKey(dObj);
+                                    if (!pMonthMap.has(mKey)) {
+                                        pMonthMap.set(mKey, { monthKey: mKey, dateObj: dObj, records: [] });
+                                    }
+                                    pMonthMap.get(mKey).records.push(r);
+                                });
+
+                                const pMonthBuckets = Array.from(pMonthMap.values()).sort((a, b) => {
+                                    const tA = a.dateObj && !isNaN(a.dateObj) ? a.dateObj.getTime() : 0;
+                                    const tB = b.dateObj && !isNaN(b.dateObj) ? b.dateObj.getTime() : 0;
+                                    return tB - tA;
+                                });
+
+                                const yChildIds = [];
+                                window.forexHierarchyStore[yearId] = {
+                                    isExpanded: false,
+                                    childIds: yChildIds
+                                };
+
+                                pMonthBuckets.forEach((pmBucket, pmIdx) => {
+                                    const pMonthId = `${yearId}-m-${pmIdx}`;
+                                    yChildIds.push(pMonthId);
+                                    const pmRecords = pmBucket.records;
+                                    const pmPnl = pmRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
+                                    const pmPnlPct = pmRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
+                                    const pmAvgVol = calcAvgVolume(pmRecords);
+                                    const pmColor = getPnlColor(pmPnl);
+                                    const pmLabel = formatForexMonthLabel(pmBucket.dateObj);
+                                    const pmChainClass = `${groupGroupId} ${yearId}-child ${pMonthId}-child`;
+
+                                    window.forexLazyStore[pMonthId] = {
+                                        records: pmRecords,
+                                        renderedCount: 0,
+                                        isExpanded: false,
+                                        group: group,
+                                        categoryKey: categoryKey,
+                                        parentChainClass: pmChainClass,
+                                        indentPx: 54
+                                    };
+
+                                    const pmTr = document.createElement("tr");
+                                    pmTr.className = `log-row summary-sub-row month-summary-row ${groupGroupId} ${yearId}-child`;
+                                    pmTr.setAttribute("data-category-key", categoryKey);
+                                    pmTr.setAttribute("data-node-id", pMonthId);
+                                    pmTr.setAttribute("onclick", `toggleForexMonth('${pMonthId}', this)`);
+                                    pmTr.style.display = "none";
+
+                                    pmTr.innerHTML = `
+                                        <td class="sub-indent" style="padding-left: 40px;">
+                                            <div class="asset-cell" style="gap: 6px;">
+                                                <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                                                <span style="font-size: 11px; font-weight: 600; color: var(--text-primary);">
+                                                    ${pmLabel}
+                                                </span>
+                                                <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,0.07); color: var(--text-secondary);">
+                                                    ${pmRecords.length}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td><div class="val-secondary" style="font-size: 11px;">Month</div></td>
+                                        <td><div class="val-secondary" style="font-size: 12px;">${pmAvgVol.toLocaleString()}</div></td>
+                                        <td>
+                                            <div class="val-secondary" style="color: ${pmColor}; font-weight: 700; font-size: 12px;">
+                                                ${formatPnlValue(pmPnl)}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="val-secondary" style="color: ${pmColor}; font-weight: 700; font-size: 12px;">
+                                                ${formatPnlPct(pmPnlPct)}
+                                            </div>
+                                        </td>
+                                    `;
+                                    pmTr.querySelectorAll("td").forEach(td => {
+                                        td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.08)", "important");
+                                    });
+                                    tbody.appendChild(pmTr);
+
+                                    createLeafSentinelIfNeeded({
+                                        tbody,
+                                        leafId: pMonthId,
+                                        records: pmRecords,
+                                        chainClass: pmChainClass
+                                    });
+                                });
+                            });
+                        } else {
+                            // <= 5 records: render thẳng sub-row bình thường
+                            sortedForexRecords.forEach((r, subIdx) => {
+                                const isLast = subIdx === sortedForexRecords.length - 1;
+                                const logTr = buildForexSubRowHTML(
+                                    r,
+                                    group,
+                                    groupGroupId,
+                                    categoryKey,
+                                    isLast,
+                                    28
+                                );
+                                tbody.appendChild(logTr);
+                            });
+                        }
+                    } else {
+                        visibleRecords.forEach((r, subIdx) => {
+                            const logTr = document.createElement("tr");
+                            logTr.className = `log-row ${groupGroupId}`;
+                            logTr.setAttribute("data-category-key", categoryKey);
+                            logTr.style.backgroundColor = "rgba(0, 0, 0, 0.2)";
+
+                            logTr.onmouseover = () => {
+                                logTr.style.backgroundColor = "rgba(255, 255, 255, 0.05)";
+                            };
+                            logTr.onmouseout = () => {
+                                logTr.style.backgroundColor = "rgba(0, 0, 0, 0.2)";
+                            };
+
+                            const subBorder =
+                                subIdx < visibleRecords.length - 1
+                                    ? "1px dashed rgba(255, 255, 255, 0.1)"
+                                    : "1px solid rgba(255, 255, 255, 0.12)";
+
+                            const subPnlPct =
+                                    isSaving || isStock || isCrypto
+                                        ? r.colCPnlPct
+                                        : r.costValue > 0
+                                        ? (r.actualPnl / r.costValue) * 100
+                                        : 0,
+                                isSubPositive = r.actualPnl > 0,
+                                isSubZero = 0 === r.actualPnl,
+                                execDateObj = parseDate(r.entryDate),
+                                subExecDateStr = execDateObj ? formatNoYearDate(execDateObj) : "-",
+                                cleanedDetailNote = cleanNoteText(r.note, r.status),
+                                shortKeyword = getShortLogKeyword(cleanedDetailNote),
+                                subAssetLabel = isSaving ? r.symbol : cleanedDetailNote;
+
+                            let subVolumePriceHTML = "";
+                            if (isSaving) {
+                                subVolumePriceHTML = `<div class="val-primary">${r.volume} Mos</div>`;
+                            } else {
+                                const rawPrice = r.execPrice || r.entryPrice || 0,
+                                    subPriceDisplay = isCrypto
+                                        ? "$" + formatCryptoPrice(rawPrice)
+                                        : isStock
+                                        ? formatStockPrice(rawPrice)
+                                        : rawPrice.toLocaleString();
+                                subVolumePriceHTML = `<div class="val-primary">${r.volume.toLocaleString()}</div><div class="val-secondary">${subPriceDisplay}</div>`;
+                            }
+
+                            let subEndDateHTML = "";
+                            if (isSaving) {
+                                let subEndObj = null;
+                                const termMos = parseInt(r.volume, 10);
+                                if (execDateObj && termMos > 0) {
+                                    subEndObj = new Date(execDateObj.getFullYear(), execDateObj.getMonth() + termMos, execDateObj.getDate());
+                                } else if (r.exitDate) {
+                                    subEndObj = parseDate(r.exitDate);
+                                }
+                                if (subEndObj && !isNaN(subEndObj)) {
+                                    subEndDateHTML = `<div class="val-secondary">${formatNoYearDate(subEndObj)}</div>`;
+                                }
+                            }
+
+                            const assetBadgeText = isSaving ? r.symbol : shortKeyword,
+                                badgeHtml = orderTypeBadge(assetBadgeText) + " ";
+
+                            logTr.innerHTML = `
+                                <td class="sub-indent" style="padding-left: 28px;">
+                                    <div class="asset-cell">
+                                        <span style="color: var(--text-muted); flex-shrink: 0;"><i class="bi bi-arrow-return-right"></i></span>
+                                        <span class="val-primary" style="font-size: 11px; display: flex; align-items: center; gap: 6px;">
+                                            ${badgeHtml}
+                                            ${isStock ? `<span class="sub-symbol" style="font-weight:600; color: var(--text-primary);">${group.symbol}</span>` : ""}
+                                            <span class="full-log-text">${subAssetLabel}</span>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td><div class="val-primary">${subExecDateStr}</div>${subEndDateHTML}</td>
+                                <td>${subVolumePriceHTML}</td>
+                                <td>
+                                    <div class="val-secondary" style="color: ${isSubZero ? "var(--text-secondary)" : isSubPositive ? "var(--teal-primary)" : "var(--pink-primary)"}; font-weight: 700;">${r.actualPnl ? formatPnlValue(r.actualPnl) : ""}</div>
+                                    <div class="val-secondary" style="color: ${isSubZero ? "var(--text-secondary)" : isSubPositive ? "var(--teal-primary)" : "var(--pink-primary)"};">${subPnlPct ? formatPnlPct(subPnlPct) : ""}</div>
+                                </td>
+                                <td>
+                                    <div class="val-secondary" style="font-weight: 700; color: var(--text-primary);">${r.costValue ? formatShortNumber(r.costValue) : ""}</div>
+                                    <div class="val-secondary">${r.marketValue ? formatShortNumber(r.marketValue) : ""}</div>
+                                </td>
+                            `;
+                            tbody.appendChild(logTr);
+
+                            logTr.querySelectorAll("td").forEach(td => {
+                                td.style.setProperty("border-bottom", subBorder, "important");
+                            });
+                        });
+                    }
                 }
-            });
+            }
+        });
+    });
+
+    // Sort lại main row của STOCK theo ngày close (open thì theo ngày entry)
+    (function sortStockMainRows() {
+        if (!tbody) return;
+        const stockMains = Array.from(tbody.querySelectorAll("tr.main-row")).filter(tr =>
+            (tr.getAttribute("data-category-key") || "").toLowerCase().includes("stock")
+        );
+        if (stockMains.length < 2) return;
+
+        const blocks = stockMains.map(tr => {
+            const rows = [tr];
+            let next = tr.nextElementSibling;
+            while (next && !next.classList.contains("main-row")) {
+                rows.push(next);
+                next = next.nextElementSibling;
+            }
+            return { ts: parseInt(tr.getAttribute("data-sort-ts"), 10) || 0, rows: rows };
         });
 
-        // ============================================================
-        // Sort lại main row của STOCK theo ngày close (open thì theo ngày entry),
-        // kéo theo toàn bộ sub-row của nó
-        // ============================================================
-        (function sortStockMainRows() {
-            if (!tbody) return;
-            const stockMains = Array.from(tbody.querySelectorAll('tr.main-row'))
-                .filter(tr => (tr.getAttribute('data-category-key') || '').toLowerCase().includes('stock'));
-            if (stockMains.length < 2) return;
+        const placeholder = document.createComment("stock-block");
+        tbody.insertBefore(placeholder, blocks[0].rows[0]);
 
-            // Gom mỗi main row cùng các sub-row đi kèm thành 1 block
-            const blocks = stockMains.map(tr => {
-                const rows = [tr];
-                let next = tr.nextElementSibling;
-                while (next && !next.classList.contains('main-row')) {
-                    rows.push(next);
-                    next = next.nextElementSibling;
-                }
-                return { ts: parseInt(tr.getAttribute('data-sort-ts'), 10) || 0, rows: rows };
-            });
+        blocks.sort((a, b) => b.ts - a.ts);
 
-            // Chốt vị trí khối STOCK trong tbody bằng 1 placeholder
-            const placeholder = document.createComment('stock-block');
-            tbody.insertBefore(placeholder, blocks[0].rows[0]);
+        const frag = document.createDocumentFragment();
+        blocks.forEach(b => b.rows.forEach(r => frag.appendChild(r)));
+        tbody.insertBefore(frag, placeholder);
+        placeholder.remove();
+    })();
 
-            blocks.sort((a, b) => b.ts - a.ts);
-
-            const frag = document.createDocumentFragment();
-            blocks.forEach(b => b.rows.forEach(r => frag.appendChild(r)));
-            tbody.insertBefore(frag, placeholder);
-            placeholder.remove();
-        })();
-
-        hasForexInView&&null!==window.forexNavBalance&&void 0!==window.forexNavBalance&&(activeMarketValVnd+=window.forexNavBalance);
-        if(typeof renderActivePositionsStat === 'function') renderActivePositionsStat(activePositions,activeIcons);
-        
-        var balances,pnls,CAT_KEY_DISPLAY,donutValues={},donutPnls={},donutCosts={},donutIcons={},donutHasActive={},CAT_ICONS={Stock:"https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",Saving:"https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",Crypto:"https://cdn-icons-png.flaticon.com/512/5968/5968260.png",Forex:"https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"};
-        
-        (window.currentPortfolioGroups||[]).forEach(function(group){
-            var cat=group.accountType||"Other",isStock="stock"===cat.toLowerCase(),isCrypto="crypto"===cat.toLowerCase(),isForex="forex"===cat.toLowerCase(),isSaving="saving"===cat.toLowerCase(),isOngoing=group.status.toLowerCase().includes("on-going"),mainRec=isStock||isCrypto||isForex||isSaving?group.mainRecord:null,val=mainRec?mainRec.marketValue:(group.records||[]).reduce(function(a,r){return a+(r.marketValue||0)},0)+(group.mainRecord&&group.mainRecord.marketValue||0),pnl=mainRec?mainRec.actualPnl:(group.records||[]).reduce(function(a,r){return a+(r.actualPnl||0)},0)+(group.mainRecord&&group.mainRecord.actualPnl||0),cost=mainRec?mainRec.costValue:(group.records||[]).reduce(function(a,r){return a+(r.costValue||0)},0)+(group.mainRecord&&group.mainRecord.costValue||0);
-            isOngoing?(donutValues[cat]=(donutValues[cat]||0)+val,donutHasActive[cat]=!0):cat in donutHasActive||(donutHasActive[cat]=!1),donutPnls[cat]=(donutPnls[cat]||0)+pnl,donutCosts[cat]=(donutCosts[cat]||0)+cost,donutIcons[cat]||(donutIcons[cat]=CAT_ICONS[cat]||"")
-        });
-
-        if(window.navCategoryBalances){
-            balances=window.navCategoryBalances,pnls=window.navCategoryPnls,CAT_KEY_DISPLAY={FOREX:"Forex",CRYPTO:"Crypto",STOCK:"Stock",GOLD:"Gold",SAVING:"Saving"},
-            Object.keys(balances).forEach(function(k){var dispName=CAT_KEY_DISPLAY[k]||k.charAt(0)+k.slice(1).toLowerCase();donutValues[dispName]=balances[k],donutHasActive[dispName]=!0,donutIcons[dispName]||(donutIcons[dispName]=CAT_ICONS[dispName]||"")}),
-            pnls&&Object.keys(pnls).forEach(function(k){var dispName=CAT_KEY_DISPLAY[k]||k.charAt(0)+k.slice(1).toLowerCase();donutPnls[dispName]=pnls[k]})
-        }
-        
-        var donutTotal=Object.values(donutValues).reduce(function(s,v){return s+v},0),navTotalBalVnd=donutTotal,navTotalPnlVnd=Object.values(donutPnls).reduce(function(s,v){return s+v},0),navTotalCostVnd=Object.values(donutCosts).reduce(function(s,v){return s+v},0);
-        var balEl=document.getElementById("total-profit-bal"); if(balEl) balEl.textContent=navTotalBalVnd.toLocaleString()+"₫";
-        var valEl=document.getElementById("total-profit-val"); if(valEl) valEl.textContent=fmtPnl(navTotalPnlVnd);
-        
-        var navOverallPct=navTotalCostVnd>0?navTotalPnlVnd/navTotalCostVnd*100:0,badgeEl=document.getElementById("total-profit-badge");
-        if(badgeEl){badgeEl.textContent=formatPnlPct(navOverallPct);badgeEl.className="badge-pill "+(navTotalPnlVnd>=0?"badge-teal":"badge-pink")}
-        
-        if(typeof renderNavDonut === 'function') renderNavDonut(donutValues,donutPnls,donutIcons,donutTotal,donutHasActive,donutCosts);
+    if (hasForexInView && null !== window.forexNavBalance && void 0 !== window.forexNavBalance) {
+        activeMarketValVnd += window.forexNavBalance;
     }
+    if (typeof renderActivePositionsStat === "function") {
+        renderActivePositionsStat(activePositions, activeIcons);
+    }
+
+    var balances,
+        pnls,
+        CAT_KEY_DISPLAY,
+        donutValues = {},
+        donutPnls = {},
+        donutCosts = {},
+        donutIcons = {},
+        donutHasActive = {},
+        CAT_ICONS = {
+            Stock: "https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",
+            Saving: "https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",
+            Crypto: "https://cdn-icons-png.flaticon.com/512/5968/5968260.png",
+            Forex: "https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"
+        };
+
+    (window.currentPortfolioGroups || []).forEach(function (group) {
+        var cat = group.accountType || "Other",
+            isStock = "stock" === cat.toLowerCase(),
+            isCrypto = "crypto" === cat.toLowerCase(),
+            isForex = "forex" === cat.toLowerCase(),
+            isSaving = "saving" === cat.toLowerCase(),
+            isOngoing = group.status.toLowerCase().includes("on-going"),
+            mainRec = isStock || isCrypto || isForex || isSaving ? group.mainRecord : null,
+            val = mainRec
+                ? mainRec.marketValue
+                : (group.records || []).reduce(function (a, r) {
+                      return a + (r.marketValue || 0);
+                  }, 0) + ((group.mainRecord && group.mainRecord.marketValue) || 0),
+            pnl = mainRec
+                ? mainRec.actualPnl
+                : (group.records || []).reduce(function (a, r) {
+                      return a + (r.actualPnl || 0);
+                  }, 0) + ((group.mainRecord && group.mainRecord.actualPnl) || 0),
+            cost = mainRec
+                ? mainRec.costValue
+                : (group.records || []).reduce(function (a, r) {
+                      return a + (r.costValue || 0);
+                  }, 0) + ((group.mainRecord && group.mainRecord.costValue) || 0);
+        if (isOngoing) {
+            donutValues[cat] = (donutValues[cat] || 0) + val;
+            donutHasActive[cat] = !0;
+        } else if (!(cat in donutHasActive)) {
+            donutHasActive[cat] = !1;
+        }
+        donutPnls[cat] = (donutPnls[cat] || 0) + pnl;
+        donutCosts[cat] = (donutCosts[cat] || 0) + cost;
+        if (!donutIcons[cat]) donutIcons[cat] = CAT_ICONS[cat] || "";
+    });
+
+    if (window.navCategoryBalances) {
+        balances = window.navCategoryBalances;
+        pnls = window.navCategoryPnls;
+        CAT_KEY_DISPLAY = { FOREX: "Forex", CRYPTO: "Crypto", STOCK: "Stock", GOLD: "Gold", SAVING: "Saving" };
+        Object.keys(balances).forEach(function (k) {
+            var dispName = CAT_KEY_DISPLAY[k] || k.charAt(0) + k.slice(1).toLowerCase();
+            donutValues[dispName] = balances[k];
+            donutHasActive[dispName] = !0;
+            if (!donutIcons[dispName]) donutIcons[dispName] = CAT_ICONS[dispName] || "";
+        });
+        if (pnls) {
+            Object.keys(pnls).forEach(function (k) {
+                var dispName = CAT_KEY_DISPLAY[k] || k.charAt(0) + k.slice(1).toLowerCase();
+                donutPnls[dispName] = pnls[k];
+            });
+        }
+    }
+
+    var donutTotal = Object.values(donutValues).reduce(function (s, v) {
+            return s + v;
+        }, 0),
+        navTotalBalVnd = donutTotal,
+        navTotalPnlVnd = Object.values(donutPnls).reduce(function (s, v) {
+            return s + v;
+        }, 0),
+        navTotalCostVnd = Object.values(donutCosts).reduce(function (s, v) {
+            return s + v;
+        }, 0);
+    var balEl = document.getElementById("total-profit-bal");
+    if (balEl) balEl.textContent = navTotalBalVnd.toLocaleString() + "₫";
+    var valEl = document.getElementById("total-profit-val");
+    if (valEl) valEl.textContent = fmtPnl(navTotalPnlVnd);
+
+    var navOverallPct = navTotalCostVnd > 0 ? (navTotalPnlVnd / navTotalCostVnd) * 100 : 0,
+        badgeEl = document.getElementById("total-profit-badge");
+    if (badgeEl) {
+        badgeEl.textContent = formatPnlPct(navOverallPct);
+        badgeEl.className = "badge-pill " + (navTotalPnlVnd >= 0 ? "badge-teal" : "badge-pink");
+    }
+
+    if (typeof renderNavDonut === "function") {
+        renderNavDonut(donutValues, donutPnls, donutIcons, donutTotal, donutHasActive, donutCosts);
+    }
+}
 
     function formatCleanShortNumber(val){if(null==val||isNaN(val))return"0";var absVal=Math.abs(val);return absVal>=1e6?(val/1e6).toFixed(1).replace(/\.?0+$/,"")+"M":absVal>=1e3?(val/1e3).toFixed(1).replace(/\.?0+$/,"")+"K":val.toLocaleString()}function formatPreciseShortNumber(val){if(null==val||isNaN(val))return"0";var absVal=Math.abs(val);return absVal>=1e6?(val/1e6).toFixed(3)+"M":absVal>=1e3?(val/1e3).toFixed(3)+"K":val.toLocaleString()}
 
@@ -9058,7 +10046,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     }
     
     function renderActivePositionsStat(count,icons){const statEl=document.getElementById("stat-cycles");if(!statEl)return;const shownIcons=icons.slice(0,4),remaining=icons.length-shownIcons.length;let stackHTML='<div class="stat-icon-stack">';shownIcons.forEach(function(ic){ic.iconUrl?stackHTML+=`<div class="stat-stack-icon" style="background-image:url('${ic.iconUrl}');"></div>`:stackHTML+=`<div class="stat-stack-icon stat-stack-icon-text">${ic.symbol.slice(0,2)}</div>`}),remaining>0&&(stackHTML+=`<div class="stat-stack-icon stat-stack-icon-more">+${remaining}</div>`),stackHTML+="</div>",statEl.innerHTML=`\n        <div class="stat-cycles-row">\n            <span class="stat-cycles-num">${count}</span>\n            ${stackHTML}\n        </div>`}
-    function toggleGroup(groupId,mainRowEl){const logRows=document.querySelectorAll(`.${groupId}`);if(0===logRows.length)return;mainRowEl.classList.contains("expanded")?(mainRowEl.classList.remove("expanded"),logRows.forEach(row=>row.classList.remove("visible"))):(mainRowEl.classList.add("expanded"),logRows.forEach(row=>row.classList.add("visible")))}
+    function toggleGroup(groupId,mainRowEl){const logRows=document.querySelectorAll(`.${groupId}`);if(0===logRows.length)return;if(!!mainRowEl.classList.contains("expanded"))return mainRowEl.classList.remove("expanded"),void logRows.forEach(row=>{if(row.classList.remove("visible"),row.style.display="none",row.classList.contains("summary-sub-row")){const nodeId=row.getAttribute("data-node-id");nodeId&&window.forexHierarchyStore&&window.forexHierarchyStore[nodeId]&&(window.forexHierarchyStore[nodeId].isExpanded=!1);row.classList.contains("week-summary-row")&&row.classList.contains("expanded")||(row.classList.remove("expanded"),nodeId&&window.forexLazyStore&&window.forexLazyStore[nodeId]&&(window.forexLazyStore[nodeId].isExpanded=!1))}});mainRowEl.classList.add("expanded"),logRows.forEach(row=>{if(row.id&&row.id.startsWith("sentinel-"))return row.classList.remove("visible"),void(row.style.display="none");if(row.classList.contains("forex-detail-row")){const detailClass=Array.from(row.classList).find(c=>c.endsWith("-details")),leafId=detailClass?detailClass.replace("-details",""):null,lStore=leafId&&window.forexLazyStore&&window.forexLazyStore[leafId],shouldShow=!(!lStore||!lStore.isExpanded);return row.classList.toggle("visible",shouldShow),void(row.style.display=shouldShow?"table-row":"none")}Array.from(row.classList).some(c=>c.endsWith("-child")&&c!==groupId)?(row.classList.remove("visible"),row.style.display="none"):(row.classList.add("visible"),row.style.display="table-row")})}
     function closeModal(){const backdrop=document.getElementById("modalBackdrop");backdrop.style.pointerEvents="none",backdrop.classList.remove("active"),document.querySelectorAll('[id="portfolio-cal-menu"]').forEach(function(el){el.remove()})}
     function createChipElement(container,totalAmount,sign="+",targetInputId="transactionAmount"){let displayLabel="";if(totalAmount>=1e6){const clearMillions=totalAmount/1e6;displayLabel=`${sign}${clearMillions%1==0?clearMillions:clearMillions.toFixed(1)}M`}else if(totalAmount>=1e3){const clearThousands=totalAmount/1e3;displayLabel=`${sign}${clearThousands%1==0?clearThousands:clearThousands.toFixed(0)}K`}else displayLabel=`${sign}${totalAmount}`;const chip=document.createElement("div");chip.className="quick-amt-chip",chip.innerText=displayLabel,chip.onclick=()=>{const inputField=document.getElementById(targetInputId),clearBtnId="portfolioField3"===targetInputId?"portfolioClearAmountBtn":"clearAmountBtn",clearBtn=document.getElementById(clearBtnId);inputField&&(inputField.value=parseInt(totalAmount,10).toLocaleString("en-US"),clearBtn&&(clearBtn.style.display="block"),window.generateDynamicChips(totalAmount,container.id,targetInputId))},container.appendChild(chip)}
     function updateDropdownOptions(uniqueTypesMap){const dropdown=document.getElementById("transactionFilterOptions");if(!dropdown)return;var depositIcon=uniqueTypesMap.get("Deposit")||uniqueTypesMap.get("deposit")||uniqueTypesMap.get("Deposits")||uniqueTypesMap.get("deposits"),withdrawIcon=uniqueTypesMap.get("Withdrawal")||uniqueTypesMap.get("withdrawal")||uniqueTypesMap.get("Withdrawals")||uniqueTypesMap.get("withdrawals")||uniqueTypesMap.get("Withdraw")||uniqueTypesMap.get("withdraw");function getVisualIcon(iconUrl,defaultMaterialIcon,iconColor){return iconUrl&&"n/a"!==iconUrl.toLowerCase()?`\n          <img src="${iconUrl}" style="width: 18px; height: 18px; object-fit: contain; border-radius: 4px;" alt="" \n              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">\n          <span class="material-icons-round" style="display: none; font-size: 15px; color: ${iconColor}; width: 18px; height: 18px; align-items: center; justify-content: center;">${defaultMaterialIcon}</span>\n        `:`<span class="material-icons-round" style="font-size: 15px; color: ${iconColor}; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;">${defaultMaterialIcon}</span>`}let optionsHtml=`\n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('all', 'All')" \n          style="padding: 8px 12px; color: #f8f9fa; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <span class="material-icons-round" style="font-size: 15px; color: #6c757d; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;">filter_list</span>\n        All\n      </div>\n      \n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('deposit', 'Deposits')" \n          style="padding: 8px 12px; color: #f8f9fa; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n          ${getVisualIcon(depositIcon,"arrow_downward","#14b8a6")}\n        </div>\n        Deposits\n      </div>\n      \n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('withdrawal', 'Withdrawals')" \n          style="padding: 8px 12px; color: #f8f9fa; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n          ${getVisualIcon(withdrawIcon,"arrow_upward","rgb(255, 105, 180)")}\n        </div>\n        Withdrawals\n      </div>\n    `;uniqueTypesMap.forEach(function(iconUrl,type){var lowerT=(type||"").toLowerCase().trim();if(lowerT.startsWith("withdraw")||lowerT.startsWith("deposit"))return;let visualIconHtml="";iconUrl&&"n/a"!==iconUrl.toLowerCase()&&(visualIconHtml=`<img src="${iconUrl}" style="width: 18px; height: 18px; object-fit: contain; border-radius: 4px;" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`),visualIconHtml+=`\n        <div style="display: ${iconUrl?"none":"flex"}; width: 18px; height: 18px; background: rgba(255,255,255,0.1); border-radius: 4px; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #3b82f6;">\n          ${(type||"?").charAt(0).toUpperCase()}\n        </div>\n      `,optionsHtml+=`\n        <div class="filter-opt-item" onclick="window.selectTransactionFilter('${type}', '${type}')" \n            style="padding: 8px 12px; color: #f8f9fa; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n            onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n          <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n            ${visualIconHtml}\n          </div>\n          ${type}\n        </div>\n      `}),dropdown.innerHTML=optionsHtml}
