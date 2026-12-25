@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.3";
+      const APP_VERSION = "v1.4";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
@@ -68,13 +68,54 @@
               return tokenPrompt;
           }
 
-          async function viaProxy(gid, retried) {
+          const csvResponse = text => new Response(text, { status: 200, headers: { "Content-Type": "text/csv" } });
+          const TTL = 20000, cache = new Map();   // gid -> { t, text }: tab switches reuse data fetched in the last 20 s
+          let queue = null;                        // gids requested in the same short window go out as ONE request
+
+          async function callProxy(query, retried) {
               const token = readToken() || await askToken(retried ? "Wrong passcode, try again." : "");
-              const r = await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token));
-              const text = await r.text();
-              if (text === "forbidden") { saveToken(""); if (!retried) return viaProxy(gid, true); throw new Error("forbidden"); }
-              if (!r.ok || text === "not allowed" || text === "tab not found") throw new Error(text);
-              return new Response(text, { status: 200, headers: { "Content-Type": "text/csv" } });
+              const text = await (await nativeFetch(SHEET_PROXY_URL + "?" + query + "&token=" + encodeURIComponent(token))).text();
+              if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(query, true); throw new Error("forbidden"); }
+              return text;
+          }
+
+          async function loadSingle(gid) {
+              const text = await callProxy("gid=" + gid);
+              if (text === "not allowed" || text === "tab not found") throw new Error(text);
+              return text;
+          }
+
+          async function flush(gids, waiters) {
+              let data = null;
+              try {
+                  const text = await callProxy("gids=" + gids.join(","));
+                  if (text.charAt(0) === "{") data = JSON.parse(text);   // an older proxy version answers "not allowed" -> single requests below
+              } catch (e) { if (e.message === "forbidden") { gids.forEach(g => waiters[g].reject(e)); return; } }
+              await Promise.all(gids.map(async g => {
+                  try {
+                      const text = data ? data[g] : await loadSingle(g);
+                      if (text === null || text === undefined) throw new Error("tab not found");
+                      cache.set(g, { t: Date.now(), text });
+                      waiters[g].resolve(text);
+                  } catch (e) { waiters[g].reject(e); }
+              }));
+          }
+
+          function loadSheet(gid) {
+              const hit = cache.get(gid);
+              if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.text);
+              if (inflight.has(gid)) return inflight.get(gid);
+              const p = new Promise((resolve, reject) => {
+                  if (!queue) {
+                      queue = { waiters: {}, gids: [] };
+                      const q = queue;
+                      setTimeout(() => { queue = null; flush(q.gids, q.waiters); }, 40);
+                  }
+                  queue.gids.push(gid);
+                  queue.waiters[gid] = { resolve, reject };
+              }).finally(() => inflight.delete(gid));
+              inflight.set(gid, p);
+              return p;
           }
 
           window.fetch = function (input, init) {
@@ -82,9 +123,7 @@
               if (!url || !url.startsWith("sheet://")) return nativeFetch(input, init);
               const gid = (url.match(/[?&]gid=(\d+)/) || [])[1];
               if (!gid) return Promise.reject(new Error("sheet url without gid"));
-              // identical in-flight requests share one network call
-              if (!inflight.has(gid)) inflight.set(gid, viaProxy(gid).finally(() => inflight.delete(gid)));
-              return inflight.get(gid).then(r => r.clone());
+              return loadSheet(gid).then(csvResponse);
           };
       })();
 

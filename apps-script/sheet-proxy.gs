@@ -9,6 +9,7 @@
  *
  * Request:  GET <web app url>?gid=311369594&token=<TOKEN>
  * Response: the tab as CSV (displayed values, same shape as "Publish to web" CSV).
+ * Batch:    GET <web app url>?gids=311369594,1608160084&token=<TOKEN>  ->  JSON {gid: csv|null}
  */
 
 // Only these tabs can be read through the proxy (gid = number after #gid= in the sheet URL).
@@ -41,35 +42,50 @@ function doGet(e) {
     return text_('forbidden');
   }
 
+  // Batch: ?gids=1,2,3 -> JSON {"1":"csv...","2":null}. One round trip and one spreadsheet open for many tabs.
+  if (p.gids) {
+    var wanted = String(p.gids).split(',').map(function (g) { return g.trim(); }).filter(Boolean);
+    for (var k = 0; k < wanted.length; k++) if (ALLOWED_GIDS.indexOf(wanted[k]) === -1) return text_('not allowed');
+    return json_(readMany_(props, wanted, !!p.fresh));
+  }
+
   var gid = String(p.gid || '');
   if (ALLOWED_GIDS.indexOf(gid) === -1) return text_('not allowed');
-
-  var cache = CacheService.getScriptCache();
-  var cacheKey = 'csv:' + gid;
-  var hit = cache.get(cacheKey);
-  if (hit !== null && !p.fresh) return text_(hit);
-
-  var sheet = findSheet_(props.getProperty('SHEET_IDS'), gid);
-  if (!sheet) return text_('tab not found');
-
-  var csv = toCsv_(sheet.getDataRange().getDisplayValues());
-  try {
-    // CacheService limit is ~100 KB per entry; larger tabs are simply not cached.
-    if (Utilities.newBlob(csv).getBytes().length < 90000) cache.put(cacheKey, csv, CACHE_SECONDS);
-  } catch (err) {}
-  return text_(csv);
+  var one = readMany_(props, [gid], !!p.fresh)[gid];
+  return one === null ? text_('tab not found') : text_(one);
 }
 
-// The tab may live in any of the configured spreadsheets.
-function findSheet_(idList, gid) {
-  var ids = String(idList || '').split(',');
-  for (var i = 0; i < ids.length; i++) {
-    var id = ids[i].trim();
-    if (!id) continue;
-    var tabs = SpreadsheetApp.openById(id).getSheets();
-    for (var j = 0; j < tabs.length; j++) if (String(tabs[j].getSheetId()) === gid) return tabs[j];
+// Reads the requested tabs (cache first, then the spreadsheets opened once each).
+function readMany_(props, gids, fresh) {
+  var cache = CacheService.getScriptCache();
+  var out = {}, missing = [];
+  gids.forEach(function (g) {
+    var hit = fresh ? null : cache.get('csv:' + g);
+    if (hit !== null) out[g] = hit; else missing.push(g);
+  });
+  if (missing.length) {
+    var byGid = {};
+    String(props.getProperty('SHEET_IDS') || '').split(',').forEach(function (id) {
+      id = id.trim();
+      if (!id) return;
+      SpreadsheetApp.openById(id).getSheets().forEach(function (t) { byGid[String(t.getSheetId())] = t; });
+    });
+    missing.forEach(function (g) {
+      var t = byGid[g];
+      if (!t) { out[g] = null; return; }
+      var csv = toCsv_(t.getDataRange().getDisplayValues());
+      out[g] = csv;
+      try {
+        // CacheService limit is ~100 KB per entry; larger tabs are simply not cached.
+        if (Utilities.newBlob(csv).getBytes().length < 90000) cache.put('csv:' + g, csv, CACHE_SECONDS);
+      } catch (err) {}
+    });
   }
-  return null;
+  return out;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // Drops trailing empty rows/columns (getDataRange keeps formatted-but-blank cells).
