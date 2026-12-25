@@ -39,15 +39,15 @@
           let pending = 0, failed = [], chip = null;
           function showStatus() {
               if (!document.body) return;
-              if (!pending && !failed.length) { if (chip) { chip.remove(); chip = null; } return; }
+              if (!failed.length) { if (chip) { chip.remove(); chip = null; } return; }
               if (!chip) {
                   chip = document.createElement("div");
                   chip.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;padding:8px 12px;border-radius:10px;background:#161b22;color:#e6edf3;font:12px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);text-align:center";
                   chip.onclick = () => { if (failed.length) location.reload(); };
                   document.body.appendChild(chip);
               }
-              chip.textContent = failed.length ? "Could not load " + failed.length + " tab(s): " + failed[0] + " - tap to reload" : "Loading data... (" + pending + " left)";
-              chip.style.background = failed.length ? "#7f1d1d" : "#161b22";
+              chip.textContent = "Could not load " + failed.length + " tab(s): " + failed[0] + " - tap to reload";
+              chip.style.background = "#7f1d1d";
           }
 
           async function callProxy(gid, retried) {
