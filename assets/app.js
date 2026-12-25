@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.20";
+      const APP_VERSION = "v1.21";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3807,6 +3807,15 @@ window.toggleForexMonth = function (monthId, monthTr) {
         if (monthTr) monthTr.classList.toggle("expanded", mStore.isExpanded);
 
         if (mStore.isExpanded) {
+            // Current week auto-opens (day detail) when its month is opened
+            (mStore.childIds || []).forEach(childId => {
+                const lS = window.forexLazyStore[childId];
+                if (lS && lS.autoExpand) {
+                    lS.isExpanded = true;
+                    const wr = document.querySelector(`tr[data-node-id="${childId}"]`);
+                    if (wr) wr.classList.add("expanded");
+                }
+            });
             document.querySelectorAll(`tr.${monthId}-child`).forEach(tr => {
                 tr.style.display = "table-row";
             });
@@ -3878,7 +3887,8 @@ function renderForexWeeklyRowsInMonth({
     indentPx,
     expandCurrentWeekToDay,
     currentWeekKey,
-    monthLabel
+    monthLabel,
+    deferExpand
 }) {
     const weekMap = new Map();
     records.forEach(r => {
@@ -3896,9 +3906,11 @@ function renderForexWeeklyRowsInMonth({
     });
 
     const weekBuckets = Array.from(weekMap.values()).sort((a, b) => b.sortVal - a.sortVal);
+    const weekIds = [];
 
     weekBuckets.forEach((wBucket, wIdx) => {
         const weekId = `${parentChainClass.replace(/\s+/g, "-")}-w-${wIdx}`;
+        weekIds.push(weekId);
         const wRecords = wBucket.records;
         const wPnl = wRecords.reduce((acc, r) => acc + (Number(r.actualPnl) || 0), 0);
         const wPnlPct = wRecords.reduce((acc, r) => acc + (Number(r.colCPnlPct) || 0), 0);
@@ -3909,7 +3921,7 @@ function renderForexWeeklyRowsInMonth({
         const weekChainClass = `${groupGroupId} ${parentChainClass} ${weekId}-child`;
 
         const weekTr = document.createElement("tr");
-        weekTr.className = `log-row summary-sub-row week-summary-row ${groupGroupId} ${parentChainClass} ${isCurrentWeek ? "expanded" : ""}`;
+        weekTr.className = `log-row summary-sub-row week-summary-row ${groupGroupId} ${parentChainClass} ${isCurrentWeek && !deferExpand ? "expanded" : ""}`;
         weekTr.setAttribute("data-category-key", categoryKey);
         weekTr.setAttribute("data-node-id", weekId);
         weekTr.setAttribute("onclick", `toggleForexWeek('${weekId}', this)`);
@@ -3949,7 +3961,8 @@ function renderForexWeeklyRowsInMonth({
     window.forexLazyStore[weekId] = {
         records: wRecords,
         renderedCount: wRecords.length,
-        isExpanded: true,
+        isExpanded: !deferExpand,
+        autoExpand: !!deferExpand,
         group: group,
         categoryKey: categoryKey,
         parentChainClass: weekChainClass,
@@ -3990,6 +4003,7 @@ function renderForexWeeklyRowsInMonth({
             });
         }
     });
+    return weekIds;
 }
 
 // ============================================================
@@ -4381,19 +4395,48 @@ function renderAccordion(portfolioGroups) {
                                     const mColor = getPnlColor(mPnl);
 
                                     if (mBucket.monthKey === currentMonthKey) {
-                                        // Tháng hiện tại: hiện sum theo weekly, tuần hiện tại show detail theo ngày
-                                        renderForexWeeklyRowsInMonth({
+                                        // Tháng hiện tại: dòng sum theo tháng (giống các tháng khác), bên trong là sum theo tuần,
+                                        // tuần hiện tại show detail theo ngày
+                                        const cMonthId = `${groupGroupId}-curr-mo-${mIdx}`;
+                                        const cMonthTr = document.createElement("tr");
+                                        cMonthTr.className = `log-row summary-sub-row month-summary-row ${groupGroupId}`;
+                                        cMonthTr.setAttribute("data-category-key", categoryKey);
+                                        cMonthTr.setAttribute("data-node-id", cMonthId);
+                                        cMonthTr.setAttribute("onclick", `toggleForexMonth('${cMonthId}', this)`);
+                                        cMonthTr.innerHTML = `
+                                            <td class="sub-indent" style="padding-left: 26px;">
+                                                <div class="asset-cell" style="gap: 6px;">
+                                                    <span class="sum-chevron"><i class="bi bi-chevron-right"></i></span>
+                                                    <span style="font-size: 11px; font-weight: 700; color: var(--text-primary);">${mLabel}</span>
+                                                    <span style="font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(var(--k-255-255-255),0.08); color: var(--text-secondary);">${mRecords.length}</span>
+                                                </div>
+                                            </td>
+                                            <td><div class="val-secondary" style="font-size: 11px;">${mBucket.quarterKey.split("-")[1] || "Month"}</div></td>
+                                            <td><div class="val-secondary" style="font-size: 12px;">${mAvgVol.toLocaleString()}</div></td>
+                                            <td><div class="val-secondary" style="color: ${mColor}; font-weight: 700; font-size: 12px;">${formatPnlValue(mPnl)}</div></td>
+                                            <td><div class="val-secondary" style="color: ${mColor}; font-weight: 700; font-size: 12px;">${formatPnlPct(mPnlPct)}</div></td>
+                                        `;
+                                        cMonthTr.querySelectorAll("td").forEach(td => {
+                                            td.style.setProperty("border-bottom", "1px dashed rgba(255, 255, 255, 0.1)", "important");
+                                        });
+                                        tbody.appendChild(cMonthTr);
+
+                                        const cChildIds = [];
+                                        window.forexHierarchyStore[cMonthId] = { isExpanded: false, childIds: cChildIds };
+                                        const wIds = renderForexWeeklyRowsInMonth({
                                             tbody,
                                             records: mRecords,
                                             group,
                                             groupGroupId,
                                             categoryKey,
-                                            parentChainClass: `${groupGroupId}-curr-mo-${mIdx}`,
-                                            indentPx: 28,
+                                            parentChainClass: `${cMonthId}-child`,
+                                            indentPx: 40,
                                             expandCurrentWeekToDay: true,
                                             currentWeekKey,
-                                            monthLabel: mLabel
+                                            monthLabel: mLabel,
+                                            deferExpand: true
                                         });
+                                        (wIds || []).forEach(id => cChildIds.push(id));
                                     } else {
                                         // Các tháng còn lại của năm hiện tại
                                         const monthId = `${groupGroupId}-m-${mIdx}`;
@@ -5156,7 +5199,8 @@ function renderAccordion(portfolioGroups) {
                     catPnlMap[cat] = (catPnlMap[cat] || 0) + pnl;
                     (catSymbols[cat] = catSymbols[cat] || []).push({
                         symbol: cat.toLowerCase() === 'forex' ? getForexDisplaySymbol(g.symbol) : g.symbol,
-                        pnl: pnl || 0
+                        pnl: pnl || 0,
+                        iconUrl: g.iconUrl || ''
                     });
 
                     // Collect each still-active savings deposit for the detail list
@@ -5268,8 +5312,8 @@ function renderAccordion(portfolioGroups) {
                     // PnL of each active symbol in this category (largest moves first, max 4 shown)
                     const symbols = (catSymbols[cat.name] || []).slice().sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
                     const symbolChipsHtml = symbols.length ? `
-                        <div style="display: flex; flex-wrap: wrap; gap: 1px 8px; margin-top: 2px;">
-                            ${symbols.slice(0, 4).map(c => `<span style="font-size: 9px; font-weight: 700; color: rgb(var(--k-203-213-225));">${c.symbol} <span style="color: ${c.pnl >= 0 ? '#2dd4bf' : '#fb7185'};">${formatPnlValue(c.pnl)}</span></span>`).join('')}
+                        <div style="display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px;">
+                            ${symbols.slice(0, 4).map(c => `<span style="display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; color: rgb(var(--k-203-213-225));">${(c.iconUrl && /^(https?:|data:)/.test(c.iconUrl.trim())) ? `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: url('${c.iconUrl.trim().replace(/'/g, '%27')}') center/cover rgb(var(--k-33-38-45));"></span>` : `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: rgb(var(--k-33-38-45)); color: #fff; font-size: 6px; display: inline-flex; align-items: center; justify-content: center;">${String(c.symbol || '').slice(0, 2).toUpperCase()}</span>`}${c.symbol} <span style="color: ${c.pnl >= 0 ? '#2dd4bf' : '#fb7185'};">${formatPnlValue(c.pnl)}</span></span>`).join('')}
                             ${symbols.length > 4 ? `<span style="font-size: 9px; font-weight: 700; color: #94a3b8;">+${symbols.length - 4}</span>` : ''}
                         </div>` : '';
 
