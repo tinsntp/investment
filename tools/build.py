@@ -6,6 +6,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / "shell.html").read_text(encoding="utf-8")
 html = re.sub(r'<link rel="stylesheet" href="(assets/[^"?]+)[^"]*">',
               lambda m: "<style>\n" + (root / m.group(1)).read_text(encoding="utf-8") + "</style>", html)
+html = re.sub(r'<script src="(assets/proxy\.js)[^"]*"></script>', lambda m: "<script>\n" + (root / m.group(1)).read_text(encoding="utf-8") + "</script>", html)
 js = (root / "assets/app.js").read_text(encoding="utf-8").replace("</script>", "<\\/script>")
 html = re.sub(r'<script src="assets/app\.js[^"]*"></script>', lambda m: "<script>\n" + js + "</script>", html)
 for name in ("index.html", "recent.html"):
