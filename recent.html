@@ -6,14 +6,11 @@
 <title>Dashboard</title>
 <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/tinsntp/investment/main/income.png">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght=400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Sacramento" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=League+Script" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=Corinthia" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=Satisfy" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Manrope" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=IBM+Plex+Mono" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=PT+Mono" rel="stylesheet">
@@ -22,7 +19,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html,body{width:100%;height:100%;border-radius:10px;background:#0a0a0c;font-family: "Lexend", Roboto, sans-serif;font-weight:300!important;color:#fff;overflow:hidden;margin-top:5px;display:flex;flex-direction:column;padding-bottom:5px}
@@ -6793,8 +6789,10 @@ function renderAccordion(portfolioGroups) {
             isCrypto = "crypto" === group.accountType.toLowerCase(),
             isForex = "forex" === group.accountType.toLowerCase();
 
+        // Large quotes (XAUUSD, BTCUSD...) as integers, smaller ones (XAGUSD, USDJPY...) keep 2 decimals.
         function forexPrice(v) {
-            return "$" + Math.round(Number(v || 0)).toLocaleString();
+            const n = Number(v || 0);
+            return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: n >= 1000 ? 0 : 2 });
         }
 
         const categoryLabel = group.accountType || "Other",
@@ -6902,29 +6900,6 @@ function renderAccordion(portfolioGroups) {
                 if (maxRec && maxRec.accountType) displayAccountTitle = maxRec.accountType;
             }
 
-            const rawLive = mainRec ? mainRec.livePrice : group.livePrice;
-            let volumePriceHTML = "";
-            if (isSaving) {
-                const isSavingOngoing = activeSavingSubrowsCount > 0;
-                volumePriceHTML = `<div class="val-primary">${activeSavingSubrowsCount}/${cycleRecords.length}</div><div class="val-secondary" style="text-transform: lowercase;">${isSavingOngoing ? "on-going" : "closed"}</div>`;
-            } else if (isCrypto) {
-                const rawEntry = mainRec ? mainRec.entryPrice || mainRec.execPrice : cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0;
-                volumePriceHTML = `<div class="val-primary">${"$" + formatCryptoPrice(rawEntry)}</div><div class="val-secondary" style="color: ${pnlColorStyle}; font-weight: 600;">${isOngoing ? "$" + formatCryptoPrice(rawLive) : "-"}</div>`;
-            } else if (isStock) {
-                const displayVol = mainRec ? mainRec.volume : cycleRecords.reduce((acc, r) => acc + r.volume, 0),
-                    rawEntry = mainRec ? mainRec.entryPrice || mainRec.execPrice : cycleRecords[0]?.entryPrice || 0,
-                    strEntry = formatStockPrice(rawEntry),
-                    strLive = isOngoing ? formatStockPrice(rawLive) : "",
-                    displayPriceCombined = isOngoing ? `${strEntry}/<span style="color: ${pnlColorStyle}; font-weight: 600;">${strLive}</span>` : strEntry;
-                volumePriceHTML = `<div class="val-primary">${displayVol.toLocaleString()}</div><div class="val-secondary">${displayPriceCombined}</div>`;
-            } else if (isForex) {
-                volumePriceHTML = `<div class="val-primary"></div><div class="val-secondary"></div>`;
-            } else {
-                const totalVol = cycleRecords.reduce((acc, r) => acc + r.volume, 0),
-                    avgPrice = cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0;
-                volumePriceHTML = `<div class="val-primary">${totalVol.toLocaleString()}</div><div class="val-secondary">${avgPrice.toLocaleString()}</div>`;
-            }
-
             if (tbody) {
                 const mainTr = document.createElement("tr");
                 mainTr.className = "main-row";
@@ -6980,21 +6955,32 @@ function renderAccordion(portfolioGroups) {
                     return { winRate, daysPerMonth, tradeCount: closed.length };
                 })();
 
-                let mainVolPriceHTML = volumePriceHTML;
-                if (isStock) {
+                // Vol/Price cell: market price is shown next to the average price while the position is active.
+                const rawLive = (mainRec || group).livePrice;
+                const showLive = isOngoing && (parseFloat(rawLive) || 0) > 0;
+                const liveSpan = txt => `<span style="color: ${pnlColorStyle}; font-weight: 600;">${txt}</span>`;
+                const volPriceCell = (vol, price) => `<div class="val-primary">${vol}</div><div class="val-secondary">${price}</div>`;
+
+                let mainVolPriceHTML;
+                if (isSaving) {
+                    mainVolPriceHTML = `<div class="val-primary">${activeSavingSubrowsCount}/${cycleRecords.length}</div><div class="val-secondary" style="text-transform: lowercase;">${activeSavingSubrowsCount > 0 ? "on-going" : "closed"}</div>`;
+                } else if (isCrypto) {
+                    const entry = mainRec ? mainRec.entryPrice || mainRec.execPrice : cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0;
+                    mainVolPriceHTML = volPriceCell("$" + formatCryptoPrice(entry), showLive ? liveSpan("$" + formatCryptoPrice(rawLive)) : "-");
+                } else if (isStock) {
                     const entryStr = wavgEntry > 0 ? formatStockPrice(wavgEntry) : "";
-                    const execStr = isClosedCycle && execPrice > 0 ? formatStockPrice(execPrice) : "";
-                    const priceLine = execStr ? `${entryStr}<span style="color: var(--text-muted);">/</span>${execStr}` : entryStr;
-                    mainVolPriceHTML = `
-                        <div class="val-primary">${totalVol.toLocaleString()}</div>
-                        <div class="val-secondary">${priceLine}</div>
-                    `;
+                    const sep = '<span style="color: var(--text-muted);">/</span>';
+                    const priceLine = isClosedCycle && execPrice > 0
+                        ? entryStr + sep + formatStockPrice(execPrice)
+                        : showLive
+                        ? entryStr + sep + liveSpan(formatStockPrice(rawLive))
+                        : entryStr;
+                    mainVolPriceHTML = volPriceCell(totalVol.toLocaleString(), priceLine);
                 } else if (isForex) {
-                    const fxLivePrice = (mainRec || group.mainRecord || {}).livePrice;
-                    mainVolPriceHTML = `
-                        <div class="val-primary">${modeVolume !== null ? modeVolume.toLocaleString() : ""}</div>
-                        <div class="val-secondary">${fxLivePrice ? forexPrice(fxLivePrice) : ""}</div>
-                    `;
+                    mainVolPriceHTML = volPriceCell(modeVolume !== null ? modeVolume.toLocaleString() : "", rawLive ? forexPrice(rawLive) : "");
+                } else {
+                    const avgPrice = (cycleRecords[0]?.entryPrice || cycleRecords[0]?.execPrice || 0).toLocaleString();
+                    mainVolPriceHTML = volPriceCell(totalVol.toLocaleString(), showLive ? `${avgPrice}/${liveSpan(Number(rawLive).toLocaleString())}` : avgPrice);
                 }
 
                 const FOREX_AVG_BALANCE = (typeof window !== "undefined" && window.forexAvgBalance) || 20000000;
