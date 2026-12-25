@@ -29,7 +29,8 @@ var ALLOWED_GIDS = [
   '236507518',  // holidays
   '1158462025', // misc
   '841568857',  // travel
-  '567554335'   // travel
+  '567554335',  // travel
+  '1373230751'  // Assets: icon/image urls (key | url | type | note)
 ];
 
 var CACHE_SECONDS = 30; // short edge cache: faster loads, still near-live

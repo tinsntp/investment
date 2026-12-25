@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard</title>
-<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/tinsntp/investment/main/income.png">
-<script src="assets/proxy.js?v=1.13"></script>
+<link rel="icon" type="image/png" href="" data-asset="favicon">
+<script src="assets/proxy.js?v=1.14"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="assets/style.css?v=1.13">
+<link rel="stylesheet" href="assets/style.css?v=1.14">
 </head>
 <body >
 <svg width="0" height="0"><defs><linearGradient id="grad-halving" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#00f5d4" /> <stop offset="100%" stop-color="#0088ff" /> </linearGradient><linearGradient id="grad-pi" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#ffb11a" /> <stop offset="100%" stop-color="#ff6a00" /> </linearGradient><linearGradient id="grad-risk" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#f72585" /> <stop offset="100%" stop-color="#7209b7" /> </linearGradient></defs></svg>
@@ -37,7 +37,7 @@
     </div>
     <div class="loader-logo-wrapper">
         <div class="loader-logo" style="position: relative; z-index: 2;">
-            <img src="https://github.com/tinsntp/investment/blob/main/banner/loading-guy.png?raw=true">
+            <img data-asset="loader-logo">
         </div>
         <div class="headphone-spinner"></div>
     </div>
@@ -46,7 +46,7 @@
 <div class="tab-bar" id="tab-bar">
     <div style="position:relative;">
       <img class="profile-icon" id="profile-icon" 
-          src="https://i.pinimg.com/736x/c1/de/26/c1de261375437d0323551e96c19ee810.jpg"
+          data-asset="profile-avatar"
           onclick="toggleThemeMenu(event)" />
       <span class="app-version" id="app-version"></span>
       <div class="theme-menu" id="theme-menu">
@@ -103,16 +103,16 @@
               <div class="pill" id="change-pill" style="display:none;"></div>
               <div class="line-toggle-group" id="line-toggle-group">
                   <button class="line-toggle-btn active" data-line="balance" title="Balance">
-                      <img src="https://github.com/tinsntp/investment/blob/main/icon/cash.png?raw=true" />
+                      <img data-asset="chart-toggle-balance" />
                   </button>
                   <button class="line-toggle-btn" data-line="invest" title="Invest">
-                      <img src="https://github.com/tinsntp/investment/blob/main/icon/stock.png?raw=true" />
+                      <img data-asset="chart-toggle-invest" />
                   </button>
                   <button class="line-toggle-btn" data-line="expense" title="Expense">
-                      <img src="https://github.com/tinsntp/investment/blob/main/icon/expense.png?raw=true" />
+                      <img data-asset="chart-toggle-expense" />
                   </button>
                   <button class="line-toggle-btn" data-line="debt" title="Debt">
-                      <img src="https://github.com/tinsntp/investment/blob/main/icon/bank%20loan.png?raw=true" />
+                      <img data-asset="chart-toggle-debt" />
                   </button>
               </div>
           </div>
@@ -125,7 +125,7 @@
       <div class="balance-overlay-group" id="balance-overlay-group" style="display:none;">
           <div class="balance-group">
               <div class="usd-row">
-                  <div class="usd-flag-wrap" id="usd-flag-wrap"><img src="https://github.com/tinsntp/investment/blob/main/icon/usdflag.png?raw=true"></div>
+                  <div class="usd-flag-wrap" id="usd-flag-wrap"><img data-asset="usd-flag"></div>
                   <div class="card-balance-usd" id="balance-usd"></div>
               </div>
               <div class="balance-toggle-area" id="balance-toggle-area" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
@@ -648,7 +648,7 @@
                                                 <div class="metric-card">
                                                     <div class="stat-cycles-row-wrap-v2">
                                                         <div style="display:flex">
-                                                            <img class="stat-stack-icon" style="border:none;width:28px;height:28px" src="https://cdn-icons-png.flaticon.com/512/6211/6211662.png" />
+                                                            <img class="stat-stack-icon" style="border:none;width:28px;height:28px" data-asset="stat-stack-icon" />
                                                             <div class="hero-balance" id="total-profit-bal">0</div>
                                                         </div>
                                                         <div class="metric-label">NAV</div>
@@ -1059,29 +1059,29 @@
                                   </div>
 
                                   <div class="kpi-grid-rock">
-                                    <div class="kpi-card-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),url('https://i.pinimg.com/1200x/b2/5c/ff/b25cffb2af3d37fea306b6289e789ffc.jpg') center/cover">
+                                    <div class="kpi-card-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),var(--a-bg-kpi-card-rock-01) center/cover">
                                       <div class="kpi-label-rock">TOTAL MAIN CAPITAL</div>
                                       <div class="kpi-value-rock">510,000,000₫</div>
                                       <div class="kpi-sub-rock"><span>XAU: <strong style="color:#fbbf24">260M</strong></span><span>BTC: <strong style="color:#f97316">250M</strong></span></div>
                                     </div>
-                                    <div class="kpi-card-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),url('https://i.pinimg.com/736x/b3/13/06/b3130638630d82b416187a9462cd1966.jpg') center/cover">
+                                    <div class="kpi-card-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),var(--a-bg-kpi-card-rock-02) center/cover">
                                       <div class="kpi-label-rock">BACKUP RESERVE</div>
                                       <div class="kpi-value-rock">300 - 500M</div>
                                       <div class="kpi-sub-rock"><span>XAU: 150-250M</span><span>BTC: 100M</span></div>
                                     </div>
-                                    <div class="kpi-card-rock dd-highlight-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),url('https://i.pinimg.com/1200x/49/b0/9d/49b09da0acc756cf63d87ca4ce0048c9.jpg') center/cover">
+                                    <div class="kpi-card-rock dd-highlight-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),var(--a-bg-kpi-sub-rock-01) center/cover">
                                       <div class="kpi-label-rock">MILESTONE / DEEP DD</div>
                                       <div class="kpi-value-rock">-166M / -446M</div>
                                       <div class="kpi-sub-rock"><span>Extreme: -689M (@2200 & @10K)</span></div>
                                     </div>
-                                    <div class="kpi-card-rock tp-highlight-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),url('https://i.pinimg.com/736x/5a/f7/d6/5af7d624ed645b8fe5c79eb7bd9bdc53.jpg') center/cover">
+                                    <div class="kpi-card-rock tp-highlight-rock" style="background:linear-gradient(rgba(15,23,42,.85),rgba(15,23,42,.85)),var(--a-bg-kpi-sub-rock-02) center/cover">
                                       <div class="kpi-label-rock">TOTAL PROFIT @TP</div>
                                       <div class="kpi-value-rock">+2,189,000,000₫</div>
                                       <div class="kpi-sub-rock"><span>XAU @5600: +1.22B</span><span>BTC @160K: +969M</span></div>
                                     </div>
                                   </div>
 
-                                  <div class="section-block-rock" style="background:linear-gradient(rgba(15,23,42,.95),rgba(15,23,42,.9)),url('https://i.pinimg.com/736x/ca/8f/40/ca8f400c02a208eb79c20ef0f4707ab3.jpg') center/cover">
+                                  <div class="section-block-rock" style="background:linear-gradient(rgba(15,23,42,.95),rgba(15,23,42,.9)),var(--a-bg-section-block-rock-01) center/cover">
                                     <div class="table-wrap-rock">
                                       <table class="table-rock">
                                         <thead><tr><th>Metric</th><th>XAU (3400→3000)</th><th>BTC (40K→30K)</th><th>∑ Total</th></tr></thead>
@@ -1258,6 +1258,18 @@
         </div>
     </div>
 </div>
-<script src="assets/app.js?v=1.13"></script>
+<script>
+/* app.js starts once the asset map (icons/images from the "Assets" tab) is known. */
+(window.__assetsReady || Promise.resolve()).then(function () {
+  var add = document.addEventListener, wadd = window.addEventListener;
+  // app.js registers DOMContentLoaded/load handlers; when injected late, run them right away instead of never.
+  document.addEventListener = function (t, f, o) { if (t === 'DOMContentLoaded' && document.readyState !== 'loading') { setTimeout(f, 0); return; } return add.call(document, t, f, o); };
+  window.addEventListener = function (t, f, o) { if ((t === 'DOMContentLoaded' && document.readyState !== 'loading') || (t === 'load' && document.readyState === 'complete')) { setTimeout(f, 0); return; } return wadd.call(window, t, f, o); };
+  var s = document.createElement('script');
+  s.src = 'assets/app.js?v=1.14'; s.async = false;
+  s.onload = s.onerror = function () { document.addEventListener = add; window.addEventListener = wadd; };
+  document.body.appendChild(s);
+});
+</script>
 </body>
 </html>

@@ -80,6 +80,54 @@
               return p;
           }
 
+          // ===== Assets (icons / images): urls live in the "Assets" tab (key | url | type | note), never in this code =====
+          // Last good map is cached in localStorage, so normal visits start instantly; the tab is re-read in the
+          // background and any change shows up on the next load (pull to refresh).
+          const ASSETS_GID = "1373230751", ASSET_CACHE = "asset-map-v1";
+          let assetMap = {};
+          try { assetMap = JSON.parse(localStorage.getItem(ASSET_CACHE) || "{}") || {}; } catch (e) {}
+          const hadCache = Object.keys(assetMap).length > 0;
+          window.A = key => assetMap[key] || "";
+          function parseCsv(text) {
+              const rows = []; let row = [], cur = "", q = false;
+              for (let i = 0; i < text.length; i++) {
+                  const c = text[i];
+                  if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+                  else if (c === '"') q = true;
+                  else if (c === ",") { row.push(cur); cur = ""; }
+                  else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+                  else cur += c;
+              }
+              if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+              return rows;
+          }
+          function applyAssets() {
+              const root = document.documentElement;
+              for (const k in assetMap) root.style.setProperty("--a-" + k, 'url("' + assetMap[k] + '")');
+              document.querySelectorAll("[data-asset]").forEach(el => {
+                  const u = assetMap[el.getAttribute("data-asset")];
+                  if (u) el.setAttribute(el.tagName === "LINK" ? "href" : "src", u);
+              });
+          }
+          const fetchAssets = loadSheet(ASSETS_GID).then(text => {
+              const map = {};
+              parseCsv(text).slice(1).forEach(r => { if (r[0] && r[1]) map[r[0].trim()] = r[1].trim(); });
+              if (Object.keys(map).length) { try { localStorage.setItem(ASSET_CACHE, JSON.stringify(map)); } catch (e) {} }
+              return map;
+          });
+          // app.js is injected only after the map is known (cache = immediately; first visit = wait up to 8 s)
+          window.__assetsReady = (hadCache ? Promise.resolve() : Promise.race([
+              fetchAssets.then(m => { assetMap = m; }).catch(() => {}),
+              new Promise(r => setTimeout(r, 8000))
+          ])).then(() => {
+              applyAssets();
+              if (hadCache) fetchAssets.then(m => { if (JSON.stringify(m) !== JSON.stringify(assetMap)) { assetMap = m; applyAssets(); } }).catch(() => {});
+          });
+          document.addEventListener("DOMContentLoaded", () => { applyAssets(); });
+          // Scripts/markup added later (modals, cards) pick data-asset up too.
+          new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.hasAttribute && n.hasAttribute("data-asset") || n.querySelector && n.querySelector("[data-asset]"))))) applyAssets(); })
+              .observe(document.documentElement, { childList: true, subtree: true });
+
           document.addEventListener("DOMContentLoaded", showStatus);
           // Start the startup tabs now (page head) so the network overlaps with parsing the big app script.
           ["311369594","1608160084","1324702331","1134096431","1737926422","1815442176","236507518","271989628","488369714","523826078","841568857","567554335","1492221762"]
