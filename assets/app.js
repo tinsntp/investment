@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.28";
+      const APP_VERSION = "v1.29";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -2564,7 +2564,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     function updateToggleButtonState(){var btn=document.getElementById("toggle-all-btn");if(btn){var expandableCards=Array.from(document.querySelectorAll(".cat-card")).filter(function(c){return null!==c.querySelector(".cat-children-wrapper")}),openCards=expandableCards.filter(function(c){return c.classList.contains("open")});expandableCards.length>0&&openCards.length===expandableCards.length?btn.textContent="Collapse All":btn.textContent="Expand All"}}
     !function(){var order=loadTabOrder(),activeIdx=loadActiveTab();applyTabOrder(order),switchTab(activeIdx)}();
       // Tablet / web (>=768px): every tab lives on the same page, so load all of them (not only the active one).
-      !function(){var mq=window.matchMedia("(min-width:768px)");function apply(){document.body.classList.toggle("unified",mq.matches);try{var wt=document.getElementById("watchlist-view-table-mode");if(wt&&"none"===wt.style.display&&window.switchWatchlistView)switchWatchlistView("heatmap")}catch(e){}document.querySelectorAll("[data-tabgroup=wallet-fire],[data-tabgroup=portfolio-btc]").forEach(function(b){if(mq.matches){b.style.setProperty("display","flex","important")}else{b.style.setProperty("display","none","important")}});if(mq.matches){[0,1,2].forEach(function(i){if(i!==currentTab)runTabLoaders(i)})}}apply();if(mq.addEventListener)mq.addEventListener("change",apply);else if(mq.addListener)mq.addListener(apply)}();
+      !function(){var mq=window.matchMedia("(min-width:768px)");function syncWL(){try{var wt=document.getElementById("watchlist-view-table-mode");if(wt&&"none"===wt.style.display&&window.switchWatchlistView)switchWatchlistView("heatmap")}catch(e){}}window.addEventListener("load",function(){setTimeout(syncWL,300)});function apply(){document.body.classList.toggle("unified",mq.matches);syncWL();document.querySelectorAll("[data-tabgroup=wallet-fire],[data-tabgroup=portfolio-btc]").forEach(function(b){if(mq.matches){b.style.setProperty("display","flex","important")}else{b.style.setProperty("display","none","important")}});if(mq.matches){[0,1,2].forEach(function(i){if(i!==currentTab)runTabLoaders(i)})}}apply();if(mq.addEventListener)mq.addEventListener("change",apply);else if(mq.addListener)mq.addListener(apply)}();
     document.addEventListener("DOMContentLoaded", () => {
     const subTabs = document.querySelectorAll(".sub-tab-btn"),
         subSlidesWrap = document.getElementById("sub-slides-wrap"),
