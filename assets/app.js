@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.11";
+      const APP_VERSION = "v1.12";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
@@ -7294,7 +7294,7 @@ function renderAccordion(portfolioGroups) {
       ptrIndicator.style.transform = 'translate(-50%, 0px)';
       ptrIndicator.style.opacity = '0';
       ptrSpinner.style.transform = 'rotate(0deg)';
-      ptrIndicator.classList.remove('ptr-loading');
+      ptrIndicator.classList.remove('ptr-loading', 'ptr-armed');
     };
     const onStart = e => {
       tracking = pulling = armed = false; pullDist = 0;
@@ -7315,10 +7315,12 @@ function renderAccordion(portfolioGroups) {
       if (dy <= 0) { pullDist = 0; reset(false); return; }
       e.cancelable && e.preventDefault();
       pullDist = Math.min((dy - 12) * RESISTANCE, MAX_PULL);
-      armed = pullDist >= THRESHOLD;
+      const wasArmed = armed; armed = pullDist >= THRESHOLD;
+      ptrIndicator.classList.toggle('ptr-armed', armed);
+      if (armed && !wasArmed && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
       ptrIndicator.style.transform = `translate(-50%, ${pullDist}px)`;
       ptrIndicator.style.opacity = Math.min(pullDist / (THRESHOLD * 0.6), 1);
-      ptrSpinner.style.transform = `rotate(${pullDist / THRESHOLD * 270}deg)`;
+      ptrSpinner.style.transform = `rotate(${pullDist / THRESHOLD * 300}deg)`;
     };
     const onEnd = () => {
       if (!pulling) { tracking = false; return; }
@@ -7329,7 +7331,8 @@ function renderAccordion(portfolioGroups) {
         ptrIndicator.style.transition = 'transform .2s ease-out';
         ptrIndicator.style.transform = `translate(-50%, ${THRESHOLD}px)`;
         ptrIndicator.style.opacity = '1';
-        ptrIndicator.classList.add('ptr-loading');
+        ptrSpinner.style.transform = 'rotate(0deg)';
+        ptrIndicator.classList.add('ptr-loading', 'ptr-armed');
         setTimeout(() => window.location.reload(), 400);
       } else reset(true);
       armed = false; pullDist = 0;
