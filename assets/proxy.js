@@ -8,26 +8,31 @@
           const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; } };
           const saveToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} };
 
-          // One shared passcode dialog, however many requests are waiting for it.
+          // One shared passcode form. On first load it sits under the logo of the loading screen
+          // (the form is replaced by the spinner once the passcode is accepted); later it falls back to a small dialog.
           function askToken(message) {
               if (tokenPrompt) return tokenPrompt;
               tokenPrompt = new Promise(resolve => {
-                  const box = document.createElement("div");
-                  box.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif";
-                  box.innerHTML = '<form style="background:#161b22;color:#e6edf3;padding:22px;border-radius:14px;width:min(320px,86vw);display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 40px rgba(0,0,0,.6)">' +
-                      '<div style="font-weight:700;font-size:16px">Unlock dashboard</div>' +
-                      '<div style="font-size:12px;color:#8b949e">' + (message || "Enter your passcode to load data.") + '</div>' +
-                      '<input type="password" autocomplete="current-password" placeholder="Passcode" style="padding:10px;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font-size:14px">' +
-                      '<button type="submit" style="padding:10px;border:0;border-radius:8px;background:#6d28d9;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Unlock</button></form>';
-                  const mount = () => { document.body.appendChild(box); input.focus(); };
-                  const input = box.querySelector("input");
-                  document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
-                  box.querySelector("form").addEventListener("submit", e => {
+                  const form = document.createElement("form");
+                  const inputCss = "padding:11px 14px;border-radius:999px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font-size:15px;text-align:center;width:min(240px,64vw);outline:none";
+                  form.innerHTML = '<div class="pc-msg" style="font-size:12px;min-height:16px;color:' + (message ? "#f87171" : "#8b949e") + '">' + (message || "Enter passcode") + '</div>' +
+                      '<input type="password" autocomplete="current-password" placeholder="Passcode" style="' + inputCss + '">';
+                  const mount = () => {
+                      const overlay = document.getElementById("loader-overlay");
+                      const inLoader = overlay && !overlay.classList.contains("fade-out");
+                      form.style.cssText = inLoader
+                          ? "position:absolute;left:50%;top:calc(50% + 130px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3"
+                          : "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2147483647;padding:22px;border-radius:16px;background:#161b22;box-shadow:0 10px 40px rgba(0,0,0,.6)";
+                      (inLoader ? overlay : document.body).appendChild(form);
+                      form.querySelector("input").focus();
+                  };
+                  form.addEventListener("submit", e => {
                       e.preventDefault();
-                      const t = input.value.trim();
+                      const t = form.querySelector("input").value.trim();
                       if (!t) return;
-                      saveToken(t); box.remove(); tokenPrompt = null; resolve(t);
+                      saveToken(t); form.remove(); tokenPrompt = null; resolve(t);
                   });
+                  document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
               });
               return tokenPrompt;
           }
@@ -51,7 +56,7 @@
           }
 
           async function callProxy(gid, retried) {
-              const token = readToken() || await askToken(retried ? "Wrong passcode, try again." : "");
+              const token = readToken() || await askToken(retried ? "Wrong passcode, try again" : "");
               const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), TIMEOUT);
               try {
                   const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token), { signal: ctl.signal })).text();
