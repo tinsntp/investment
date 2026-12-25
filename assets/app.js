@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.4";
+      const APP_VERSION = "v1.5";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
@@ -69,51 +69,44 @@
           }
 
           const csvResponse = text => new Response(text, { status: 200, headers: { "Content-Type": "text/csv" } });
-          const TTL = 20000, cache = new Map();   // gid -> { t, text }: tab switches reuse data fetched in the last 20 s
-          let queue = null;                        // gids requested in the same short window go out as ONE request
+          const TTL = 20000, TIMEOUT = 30000, cache = new Map();   // gid -> { t, text }: tab switches reuse data fetched in the last 20 s
 
-          async function callProxy(query, retried) {
+          // Small status chip so a slow or failing load is visible instead of an endless spinner.
+          let pending = 0, failed = [], chip = null;
+          function showStatus() {
+              if (!document.body) return;
+              if (!pending && !failed.length) { if (chip) { chip.remove(); chip = null; } return; }
+              if (!chip) {
+                  chip = document.createElement("div");
+                  chip.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;padding:8px 12px;border-radius:10px;background:#161b22;color:#e6edf3;font:12px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);text-align:center";
+                  chip.onclick = () => { if (failed.length) location.reload(); };
+                  document.body.appendChild(chip);
+              }
+              chip.textContent = failed.length ? "Could not load " + failed.length + " tab(s): " + failed[0] + " - tap to reload" : "Loading data... (" + pending + " left)";
+              chip.style.background = failed.length ? "#7f1d1d" : "#161b22";
+          }
+
+          async function callProxy(gid, retried) {
               const token = readToken() || await askToken(retried ? "Wrong passcode, try again." : "");
-              const text = await (await nativeFetch(SHEET_PROXY_URL + "?" + query + "&token=" + encodeURIComponent(token))).text();
-              if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(query, true); throw new Error("forbidden"); }
-              return text;
-          }
-
-          async function loadSingle(gid) {
-              const text = await callProxy("gid=" + gid);
-              if (text === "not allowed" || text === "tab not found") throw new Error(text);
-              return text;
-          }
-
-          async function flush(gids, waiters) {
-              let data = null;
+              const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), TIMEOUT);
               try {
-                  const text = await callProxy("gids=" + gids.join(","));
-                  if (text.charAt(0) === "{") data = JSON.parse(text);   // an older proxy version answers "not allowed" -> single requests below
-              } catch (e) { if (e.message === "forbidden") { gids.forEach(g => waiters[g].reject(e)); return; } }
-              await Promise.all(gids.map(async g => {
-                  try {
-                      const text = data ? data[g] : await loadSingle(g);
-                      if (text === null || text === undefined) throw new Error("tab not found");
-                      cache.set(g, { t: Date.now(), text });
-                      waiters[g].resolve(text);
-                  } catch (e) { waiters[g].reject(e); }
-              }));
+                  const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token), { signal: ctl.signal })).text();
+                  if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(gid, true); throw new Error("wrong passcode"); }
+                  if (text === "not allowed" || text === "tab not found") throw new Error(text + " (gid " + gid + ")");
+                  return text;
+              } catch (e) {
+                  throw e.name === "AbortError" ? new Error("timeout (gid " + gid + ")") : e;
+              } finally { clearTimeout(timer); }
           }
 
           function loadSheet(gid) {
               const hit = cache.get(gid);
               if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.text);
               if (inflight.has(gid)) return inflight.get(gid);
-              const p = new Promise((resolve, reject) => {
-                  if (!queue) {
-                      queue = { waiters: {}, gids: [] };
-                      const q = queue;
-                      setTimeout(() => { queue = null; flush(q.gids, q.waiters); }, 40);
-                  }
-                  queue.gids.push(gid);
-                  queue.waiters[gid] = { resolve, reject };
-              }).finally(() => inflight.delete(gid));
+              pending++; showStatus();
+              const p = callProxy(gid).then(text => { cache.set(gid, { t: Date.now(), text }); return text; })
+                  .catch(e => { failed.push(e.message); throw e; })
+                  .finally(() => { pending--; inflight.delete(gid); showStatus(); });
               inflight.set(gid, p);
               return p;
           }
