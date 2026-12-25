@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.17";
+      const APP_VERSION = "v1.18";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -187,6 +187,13 @@
       }
       if (lineVisibility.invest) {
         values = values.concat(pts.map(function(p){ return p.invest; }));
+        // stacked bars: include positive-stack and negative-stack extents so negative P/L is drawn
+        var _invKeys = ["saving","stock","forex","crypto","gold","comp"];
+        pts.forEach(function(p){
+          var it = p.investData || {}, pos = 0, neg = 0;
+          _invKeys.forEach(function(k){ var v = it[k] || 0; v >= 0 ? pos += v : neg += v; });
+          values.push(pos); values.push(neg);
+        });
       }
       // If debt is active alone or with balance, include debt values safely without breaking balance scale bounds if balance is primary
       if (lineVisibility.debt && !lineVisibility.balance) {
@@ -6146,7 +6153,7 @@ function renderAccordion(portfolioGroups) {
         const body = document.getElementById('modalBody');
         const modalContent = backdrop ? (backdrop.querySelector('.modal-content') || backdrop.firstElementChild) : null;
 
-        modalContent&&(modalContent.style.width="90%",modalContent.style.maxWidth="90%",modalContent.style.margin="0",modalContent.style.padding="25px 18px",modalContent.style.display="flex",modalContent.style.flexDirection="column",modalContent.style.height="700px",modalContent.style.overflowY="auto",modalContent.style.boxSizing="border-box"),body&&(body.style.display="flex",body.style.flexDirection="column",body.style.gap="10px",body.style.overflow="visible");
+        modalContent&&(modalContent.style.width="90%",modalContent.style.maxWidth="90%",modalContent.style.margin="0",modalContent.style.padding="25px 18px",modalContent.style.display="flex",modalContent.style.flexDirection="column",modalContent.style.height="auto",modalContent.style.minHeight="700px",modalContent.style.maxHeight="94vh",modalContent.style.overflowY="auto",modalContent.style.boxSizing="border-box"),body&&(body.style.display="flex",body.style.flexDirection="column",body.style.gap="10px",body.style.overflow="visible");
 
         if (!backdrop || !title || !body) return;
 
@@ -6181,7 +6188,7 @@ function renderAccordion(portfolioGroups) {
           <div id="pnl-calendar-grid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; flex-shrink:0; width:100%;"></div>
 
           <!-- Chart Section inside openPnlCalendarModal -->
-          <div id="pnl-chart-container" style="position:relative; width:100%; flex-shrink:0; margin-top:8px; padding:4px 12px; border-radius:12px; border:0px solid rgba(var(--k-255-255-255),0.05); box-sizing:border-box;">
+          <div id="pnl-chart-container" style="position:relative; width:100%; flex-shrink:0; margin-top:8px; padding:4px 12px 14px; border-radius:12px; border:0px solid rgba(var(--k-255-255-255),0.05); box-sizing:border-box;">
               <div id="pnl-chart-summary-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding:4px;">
                 <div style="display: flex; flex-direction: column;">
                   <span id="pnl-summary-prev-title" style="font-size: 12px; color: #94a3b8; font-weight: 500; margin-bottom: 2px;">Last Month</span>
@@ -6500,7 +6507,8 @@ function renderAccordion(portfolioGroups) {
           
           const mColor = monthHas ? (monthSum < 0 ? "#f43f5e" : "#2dd4bf") : "#64748b";
           const fmtMonth = (typeof formatValue === "function") ? formatValue : formatVndShort;
-          const formattedMonthSum = (monthHas && monthSum !== 0) ? fmtMonth(monthSum) : "";
+          const fmtMonth3 = v => { const a = Math.abs(v), sg = v < 0 ? "-" : "+"; const t = a >= 1e9 ? (a/1e9).toFixed(3)+"B" : a >= 1e6 ? (a/1e6).toFixed(3)+"M" : a >= 1e3 ? (a/1e3).toFixed(3)+"K" : a.toFixed(0); return sg + t + " ₫"; };
+          const formattedMonthSum = (monthHas && monthSum !== 0) ? fmtMonth3(monthSum) : "";
 
           block.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 2px 2px;">
@@ -6608,7 +6616,7 @@ function renderAccordion(portfolioGroups) {
           const mi0 = currentNavDate.getFullYear() * 12 + currentNavDate.getMonth();
           const wrap = document.createElement("div");
           wrap.id = "pnl-q-wrap";
-          wrap.style.cssText = "height:340px;max-height:340px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
+          wrap.style.cssText = "height:325px;max-height:325px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
           grid.appendChild(wrap);
           
           const dataMonths = Object.keys(pnlData).map(k => {
@@ -7032,7 +7040,7 @@ function renderAccordion(portfolioGroups) {
 
       modal.style.display = 'flex';
       let currentNavDate = new Date();
-      let currentView = 'quaterly';
+      let currentView = 'daily';
       let expenseData = {};
       let animFrameId = null;
       let activeHoverIndex = -1;
@@ -7258,12 +7266,13 @@ function renderAccordion(portfolioGroups) {
           renderView();
       };
 
+      setView('daily');
       fetchExpenseData();
     }
     
     function renderActivePositionsStat(count,icons){const statEl=document.getElementById("stat-cycles");if(!statEl)return;const shownIcons=icons.slice(0,4),remaining=icons.length-shownIcons.length;let stackHTML='<div class="stat-icon-stack">';shownIcons.forEach(function(ic){ic.iconUrl?stackHTML+=`<div class="stat-stack-icon" style="background-image:url('${ic.iconUrl}');"></div>`:stackHTML+=`<div class="stat-stack-icon stat-stack-icon-text">${ic.symbol.slice(0,2)}</div>`}),remaining>0&&(stackHTML+=`<div class="stat-stack-icon stat-stack-icon-more">+${remaining}</div>`),stackHTML+="</div>",statEl.innerHTML=`\n        <div class="stat-cycles-row">\n            <span class="stat-cycles-num">${count}</span>\n            ${stackHTML}\n        </div>`}
     function toggleGroup(groupId,mainRowEl){const logRows=document.querySelectorAll(`.${groupId}`);if(0===logRows.length)return;if(!!mainRowEl.classList.contains("expanded"))return mainRowEl.classList.remove("expanded"),void logRows.forEach(row=>{if(row.classList.remove("visible"),row.style.display="none",row.classList.contains("summary-sub-row")){const nodeId=row.getAttribute("data-node-id");nodeId&&window.forexHierarchyStore&&window.forexHierarchyStore[nodeId]&&(window.forexHierarchyStore[nodeId].isExpanded=!1);row.classList.contains("week-summary-row")&&row.classList.contains("expanded")||(row.classList.remove("expanded"),nodeId&&window.forexLazyStore&&window.forexLazyStore[nodeId]&&(window.forexLazyStore[nodeId].isExpanded=!1))}});mainRowEl.classList.add("expanded"),logRows.forEach(row=>{if(row.id&&row.id.startsWith("sentinel-"))return row.classList.remove("visible"),void(row.style.display="none");if(row.classList.contains("forex-detail-row")){const detailClass=Array.from(row.classList).find(c=>c.endsWith("-details")),leafId=detailClass?detailClass.replace("-details",""):null,lStore=leafId&&window.forexLazyStore&&window.forexLazyStore[leafId],shouldShow=!(!lStore||!lStore.isExpanded);return row.classList.toggle("visible",shouldShow),void(row.style.display=shouldShow?"table-row":"none")}Array.from(row.classList).some(c=>c.endsWith("-child")&&c!==groupId)?(row.classList.remove("visible"),row.style.display="none"):(row.classList.add("visible"),row.style.display="table-row")})}
-    function closeModal(){const backdrop=document.getElementById("modalBackdrop");backdrop.style.pointerEvents="none",backdrop.classList.remove("active"),document.querySelectorAll('[id="portfolio-cal-menu"]').forEach(function(el){el.remove()})}
+    function closeModal(){const backdrop=document.getElementById("modalBackdrop");try{const mc=backdrop.querySelector(".modal-content")||backdrop.firstElementChild;mc&&(mc.style.minHeight="",mc.style.maxHeight="")}catch(e){}backdrop.style.pointerEvents="none",backdrop.classList.remove("active"),document.querySelectorAll('[id="portfolio-cal-menu"]').forEach(function(el){el.remove()})}
     function createChipElement(container,totalAmount,sign="+",targetInputId="transactionAmount"){let displayLabel="";if(totalAmount>=1e6){const clearMillions=totalAmount/1e6;displayLabel=`${sign}${clearMillions%1==0?clearMillions:clearMillions.toFixed(1)}M`}else if(totalAmount>=1e3){const clearThousands=totalAmount/1e3;displayLabel=`${sign}${clearThousands%1==0?clearThousands:clearThousands.toFixed(0)}K`}else displayLabel=`${sign}${totalAmount}`;const chip=document.createElement("div");chip.className="quick-amt-chip",chip.innerText=displayLabel,chip.onclick=()=>{const inputField=document.getElementById(targetInputId),clearBtnId="portfolioField3"===targetInputId?"portfolioClearAmountBtn":"clearAmountBtn",clearBtn=document.getElementById(clearBtnId);inputField&&(inputField.value=parseInt(totalAmount,10).toLocaleString("en-US"),clearBtn&&(clearBtn.style.display="block"),window.generateDynamicChips(totalAmount,container.id,targetInputId))},container.appendChild(chip)}
     function updateDropdownOptions(uniqueTypesMap){const dropdown=document.getElementById("transactionFilterOptions");if(!dropdown)return;var depositIcon=uniqueTypesMap.get("Deposit")||uniqueTypesMap.get("deposit")||uniqueTypesMap.get("Deposits")||uniqueTypesMap.get("deposits"),withdrawIcon=uniqueTypesMap.get("Withdrawal")||uniqueTypesMap.get("withdrawal")||uniqueTypesMap.get("Withdrawals")||uniqueTypesMap.get("withdrawals")||uniqueTypesMap.get("Withdraw")||uniqueTypesMap.get("withdraw");function getVisualIcon(iconUrl,defaultMaterialIcon,iconColor){return iconUrl&&"n/a"!==iconUrl.toLowerCase()?`\n          <img src="${iconUrl}" style="width: 18px; height: 18px; object-fit: contain; border-radius: 4px;" alt="" \n              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">\n          <span class="material-icons-round" style="display: none; font-size: 15px; color: ${iconColor}; width: 18px; height: 18px; align-items: center; justify-content: center;">${defaultMaterialIcon}</span>\n        `:`<span class="material-icons-round" style="font-size: 15px; color: ${iconColor}; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;">${defaultMaterialIcon}</span>`}let optionsHtml=`\n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('all', 'All')" \n          style="padding: 8px 12px; color: rgb(var(--k-248-249-250)); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <span class="material-icons-round" style="font-size: 15px; color: #6c757d; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;">filter_list</span>\n        All\n      </div>\n      \n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('deposit', 'Deposits')" \n          style="padding: 8px 12px; color: rgb(var(--k-248-249-250)); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n          ${getVisualIcon(depositIcon,"arrow_downward","#14b8a6")}\n        </div>\n        Deposits\n      </div>\n      \n      <div class="filter-opt-item" onclick="window.selectTransactionFilter('withdrawal', 'Withdrawals')" \n          style="padding: 8px 12px; color: rgb(var(--k-248-249-250)); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n          onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n        <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n          ${getVisualIcon(withdrawIcon,"arrow_upward","rgb(255, 105, 180)")}\n        </div>\n        Withdrawals\n      </div>\n    `;uniqueTypesMap.forEach(function(iconUrl,type){var lowerT=(type||"").toLowerCase().trim();if(lowerT.startsWith("withdraw")||lowerT.startsWith("deposit"))return;let visualIconHtml="";iconUrl&&"n/a"!==iconUrl.toLowerCase()&&(visualIconHtml=`<img src="${iconUrl}" style="width: 18px; height: 18px; object-fit: contain; border-radius: 4px;" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`),visualIconHtml+=`\n        <div style="display: ${iconUrl?"none":"flex"}; width: 18px; height: 18px; background: rgba(255,255,255,0.1); border-radius: 4px; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #3b82f6;">\n          ${(type||"?").charAt(0).toUpperCase()}\n        </div>\n      `,optionsHtml+=`\n        <div class="filter-opt-item" onclick="window.selectTransactionFilter('${type}', '${type}')" \n            style="padding: 8px 12px; color: rgb(var(--k-248-249-250)); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;"\n            onmouseover="this.style.background='#22252d'" onmouseout="this.style.background='transparent'">\n          <div style="display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0;">\n            ${visualIconHtml}\n          </div>\n          ${type}\n        </div>\n      `}),dropdown.innerHTML=optionsHtml}
     
