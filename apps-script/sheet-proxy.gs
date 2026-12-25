@@ -1,0 +1,105 @@
+/**
+ * Read-only Google Sheet CSV proxy for recent.html
+ *
+ * Setup (see chat guide):
+ *  1. Project Settings > Script properties, add:
+ *       TOKEN      = a long random string (the passcode the dashboard will ask for once)
+ *       SHEET_IDS  = comma-separated spreadsheet IDs (the ID in .../d/<ID>/edit, NOT the 2PACX... published ID)
+ *  2. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
+ *
+ * Request:  GET <web app url>?gid=311369594&token=<TOKEN>
+ * Response: the tab as CSV (displayed values, same shape as "Publish to web" CSV).
+ */
+
+// Only these tabs can be read through the proxy (gid = number after #gid= in the sheet URL).
+var ALLOWED_GIDS = [
+  '311369594',  // income / NAV / top chart
+  '1608160084', // expenses
+  '1324702331', // expense summary
+  '1134096431', // goals / donut
+  '1997456175', // drill-down
+  '1492221762', // recent / transaction detail
+  '1737926422', // CSV_URL
+  '523826078',  // BTC / VN-Index
+  '1815442176', // FIRE
+  '488369714',  // orders
+  '1012065455', // symbol icons
+  '271989628',  // debt
+  '236507518',  // holidays
+  '1158462025', // misc
+  '841568857',  // travel
+  '567554335'   // travel
+];
+
+var CACHE_SECONDS = 30; // short edge cache: faster loads, still near-live
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var props = PropertiesService.getScriptProperties();
+
+  if (!props.getProperty('TOKEN') || !safeEqual_(p.token || '', props.getProperty('TOKEN'))) {
+    return text_('forbidden');
+  }
+
+  var gid = String(p.gid || '');
+  if (ALLOWED_GIDS.indexOf(gid) === -1) return text_('not allowed');
+
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'csv:' + gid;
+  var hit = cache.get(cacheKey);
+  if (hit !== null && !p.fresh) return text_(hit);
+
+  var sheet = findSheet_(props.getProperty('SHEET_IDS'), gid);
+  if (!sheet) return text_('tab not found');
+
+  var csv = toCsv_(sheet.getDataRange().getDisplayValues());
+  try {
+    // CacheService limit is ~100 KB per entry; larger tabs are simply not cached.
+    if (Utilities.newBlob(csv).getBytes().length < 90000) cache.put(cacheKey, csv, CACHE_SECONDS);
+  } catch (err) {}
+  return text_(csv);
+}
+
+// The tab may live in any of the configured spreadsheets.
+function findSheet_(idList, gid) {
+  var ids = String(idList || '').split(',');
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i].trim();
+    if (!id) continue;
+    var tabs = SpreadsheetApp.openById(id).getSheets();
+    for (var j = 0; j < tabs.length; j++) if (String(tabs[j].getSheetId()) === gid) return tabs[j];
+  }
+  return null;
+}
+
+// Drops trailing empty rows/columns (getDataRange keeps formatted-but-blank cells).
+function trim_(rows) {
+  var lastRow = -1, lastCol = -1;
+  for (var i = 0; i < rows.length; i++) {
+    for (var j = 0; j < rows[i].length; j++) {
+      if (rows[i][j] !== '') { if (i > lastRow) lastRow = i; if (j > lastCol) lastCol = j; }
+    }
+  }
+  return rows.slice(0, lastRow + 1).map(function (r) { return r.slice(0, lastCol + 1); });
+}
+
+function toCsv_(rows) {
+  return trim_(rows).map(function (r) {
+    return r.map(function (v) {
+      v = String(v);
+      return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }).join(',');
+  }).join('\n');
+}
+
+function text_(s) {
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT);
+}
+
+// Constant-time-ish comparison so the token cannot be guessed by timing.
+function safeEqual_(a, b) {
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
