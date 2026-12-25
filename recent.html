@@ -1524,6 +1524,7 @@ to{transform:rotate(360deg)}
   box-shadow: none !important;
   border-radius: 0 !important;
 }
+.app-version{position:absolute;right:-6px;bottom:-4px;font-size:8px;font-weight:700;line-height:1;padding:2px 4px;border-radius:8px;background:#6d28d9;color:#fff;pointer-events:none;letter-spacing:.2px}
 </style>
 </head>
 <body >
@@ -1554,6 +1555,7 @@ to{transform:rotate(360deg)}
       <img class="profile-icon" id="profile-icon" 
           src="https://i.pinimg.com/736x/c1/de/26/c1de261375437d0323551e96c19ee810.jpg"
           onclick="toggleThemeMenu(event)" />
+      <span class="app-version" id="app-version"></span>
       <div class="theme-menu" id="theme-menu">
         <div class="theme-menu-item" onclick="setTheme('dark')">
           <i class="bi bi-moon-fill"></i> Dark
@@ -1561,6 +1563,7 @@ to{transform:rotate(360deg)}
         <div class="theme-menu-item" onclick="setTheme('light')">
           <i class="bi bi-sun-fill"></i> Light
         </div>
+        <div class="theme-menu-item" id="app-version-menu" style="pointer-events:none;opacity:.6;font-size:11px;"></div>
       </div>
     </div>
     <h4 style="font-family:Mr De Haviland;text-align:left;font-size:35px;font-weight:300; flex:1; margin:0;">Hi hayashi!</h4>
@@ -2768,6 +2771,55 @@ to{transform:rotate(360deg)}
     </div>
 </div>
 <script>
+      // ===== Shared constants & helpers =====
+      const APP_VERSION = "v1.1";
+      const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
+      const ACCOUNT_TYPE_ICONS = {
+          Stock: ICON_BASE + "stock.png?raw=true",
+          Saving: ICON_BASE + "saving.png?raw=true",
+          Crypto: "https://cdn-icons-png.flaticon.com/512/5968/5968260.png",
+          Forex: ICON_BASE + "exness.png?raw=true"
+      };
+      function iconForAccountType(type) {
+          const key = Object.keys(ACCOUNT_TYPE_ICONS).find(k => k.toLowerCase() === String(type || "").toLowerCase());
+          return key ? ACCOUNT_TYPE_ICONS[key] : "";
+      }
+      // End date of a saving deposit: start + term (months) or explicit exit date.
+      function getSavingEndDate(r) {
+          const start = parseDate(r.entryDate), term = parseInt(r.volume, 10);
+          if (start && term > 0) return new Date(start.getFullYear(), start.getMonth() + term, start.getDate());
+          return r.exitDate ? parseDate(r.exitDate) : null;
+      }
+      // A group is "active" when flagged on-going, or (saving) still has an unmatured deposit.
+      function isGroupOngoing(g) {
+          if ((g.status || "").toLowerCase().includes("on-going")) return true;
+          if ((g.accountType || "").toLowerCase() !== "saving") return false;
+          return (g.records || []).some(r => { const e = getSavingEndDate(r); return !e || e.getTime() >= Date.now(); });
+      }
+      // Market price: MAIN record, else group header, else latest record that has one.
+      function getLivePrice(group, mainRec) {
+          const direct = parseFloat(mainRec && mainRec.livePrice) || parseFloat(group.livePrice) || 0;
+          if (direct > 0) return direct;
+          const recs = group.records || [];
+          for (let i = recs.length - 1; i >= 0; i--) { const v = parseFloat(recs[i].livePrice); if (v > 0) return v; }
+          return 0;
+      }
+      ["app-version", "app-version-menu"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = id === "app-version" ? APP_VERSION : "Version " + APP_VERSION; });
+      // Performance: identical Google Sheet CSV requests fired at the same time share one network call.
+      // Set SHEET_PROXY_BASE to your own proxy (e.g. a Cloudflare Worker) to stop calling Google directly.
+      const SHEET_PROXY_BASE = "";
+      (function () {
+          const nativeFetch = window.fetch.bind(window), inflight = new Map();
+          window.fetch = function (input, init) {
+              let url = typeof input === "string" ? input : input && input.url;
+              if (!url || !/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url) || (init && init.method && init.method !== "GET")) return nativeFetch(input, init);
+              if (SHEET_PROXY_BASE) url = url.replace(/^https:\/\/docs\.google\.com\/spreadsheets\//, SHEET_PROXY_BASE.replace(/\/?$/, "/"));
+              const key = url.replace(/([?&])t=\d+&?/, "$1").replace(/[?&]$/, "");
+              if (!inflight.has(key)) inflight.set(key, nativeFetch(url, init).finally(() => inflight.delete(key)));
+              return inflight.get(key).then(r => r.clone());
+          };
+      })();
+
       var currentTab = 0;var numTabs = 7;var caDataLoaded = false;
       //  0 Expense 1 Overview 2 Portfolio 3 BTC
       var DEFAULT_TAB_ORDER = [3,0,1,2];
@@ -6744,12 +6796,6 @@ function renderAccordion(portfolioGroups) {
     const hasForexInView = portfolioGroups.some(function (g) {
         return "forex" === (g.accountType || "").toLowerCase();
     });
-    var ACCOUNT_TYPE_ICONS = {
-        Stock: "https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",
-        Saving: "https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",
-        Crypto: "https://cdn-icons-png.flaticon.com/512/5968/5968260.png",
-        Forex: "https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"
-    };
     const categoryPnlTotals = {},
         categoryValueTotals = {},
         categoryIconMap = {};
@@ -6956,7 +7002,7 @@ function renderAccordion(portfolioGroups) {
                 })();
 
                 // Vol/Price cell: market price is shown next to the average price while the position is active.
-                const rawLive = (mainRec || group).livePrice;
+                const rawLive = getLivePrice(group, mainRec);
                 const showLive = isOngoing && (parseFloat(rawLive) || 0) > 0;
                 const liveSpan = txt => `<span style="color: ${pnlColorStyle}; font-weight: 600;">${txt}</span>`;
                 const volPriceCell = (vol, price) => `<div class="val-primary">${vol}</div><div class="val-secondary">${price}</div>`;
@@ -7686,21 +7732,7 @@ function renderAccordion(portfolioGroups) {
             const hasForexNav = !isForexFilteredOut && window.forexNavBalance && window.forexNavBalance > 0;
 
             const activeItems = portfolioGroups.filter(g => {
-                const statusStr = (g.status || '').toLowerCase();
-                const isSaving = (g.accountType || '').toLowerCase() === 'saving';
-                const hasActiveSavingSub = isSaving && (g.records || []).some(r => {
-                    const sDate = parseDate(r.entryDate);
-                    let eDate = null;
-                    if (sDate && r.volume > 0) {
-                        eDate = new Date(sDate.getFullYear(), sDate.getMonth() + parseInt(r.volume, 10), sDate.getDate());
-                    } else if (r.exitDate) {
-                        eDate = parseDate(r.exitDate);
-                    }
-                    return !eDate || eDate.getTime() >= new Date().getTime();
-                });
-
-                const isOngoing = statusStr.includes('on-going') || hasActiveSavingSub;
-                if (!isOngoing) return false;
+                if (!isGroupOngoing(g)) return false;
                 if (activeFilter === 'all' || activeFilter === 'on-going') return true;
                 return (g.accountType || '').toLowerCase() === activeFilter;
             });
@@ -7709,54 +7741,29 @@ function renderAccordion(portfolioGroups) {
             // 1. LEFT COLUMN CHART
             // -----------------------------------------------------------------
             const rawColumnMap = {};
-            const shouldConsolidateSavings = activeFilter === 'all' || activeFilter === 'on-going';
-
-            const stockItemsList = activeItems.filter(item => (item.accountType || '').toLowerCase() === 'stock');
-            const shouldConsolidateStock = (activeFilter === 'all' || activeFilter === 'on-going') && stockItemsList.length > 2;
+            // In the overview, every account type collapses into one bar (Forex is covered by the NAV bar when available).
+            const consolidate = activeFilter === 'all' || activeFilter === 'on-going';
+            const CONSOLIDATED_SYMBOL = { saving: 'SAVING', stock: 'STOCK', forex: 'FX' };
 
             activeItems.forEach(item => {
-                const accountTypeLower = (item.accountType || '').toLowerCase();
-                const isSaving = accountTypeLower === 'saving';
-                const isStock = accountTypeLower === 'stock';
+                const typeLower = (item.accountType || '').toLowerCase();
+                const consolidatedSymbol = consolidate ? CONSOLIDATED_SYMBOL[typeLower] : null;
+                if (consolidatedSymbol === 'FX' && hasForexNav) return;
 
-                let groupingKey = item.symbol || 'UNKNOWN';
-                if (isSaving && shouldConsolidateSavings) {
-                    groupingKey = 'SAVING';
-                } else if (isStock && shouldConsolidateStock) {
-                    groupingKey = 'STOCK';
-                }
-
+                const groupingKey = consolidatedSymbol || item.symbol || 'UNKNOWN';
                 const costVal = item.mainRecord ? (item.mainRecord.costValue || 0) : (item.records || []).reduce((acc, r) => acc + (r.costValue || 0), 0);
                 const marketVal = item.mainRecord ? (item.mainRecord.marketValue || 0) : (item.records || []).reduce((acc, r) => acc + (r.marketValue || 0), 0);
                 const pnlVal = marketVal > 0 ? (marketVal - costVal) : (item.mainRecord ? (item.mainRecord.actualPnl || 0) : (item.records || []).reduce((acc, r) => acc + (r.actualPnl || 0), 0));
 
                 if (!rawColumnMap[groupingKey]) {
-                    rawColumnMap[groupingKey] = {
-                        symbol: (isSaving && shouldConsolidateSavings) ? 'SAVING' : ((isStock && shouldConsolidateStock) ? 'STOCK' : item.symbol),
-                        accountType: item.accountType || '',
-                        iconUrls: [],
-                        cost: 0,
-                        pnl: 0,
-                        isConsolidatedSaving: (isSaving && shouldConsolidateSavings),
-                        isConsolidatedStock: (isStock && shouldConsolidateStock)
-                    };
+                    rawColumnMap[groupingKey] = { symbol: consolidatedSymbol || item.symbol, accountType: item.accountType || '', iconUrls: [], cost: 0, pnl: 0 };
                 }
-
                 rawColumnMap[groupingKey].cost += costVal;
                 rawColumnMap[groupingKey].pnl += pnlVal;
 
-                const targetIcon = item.iconUrl || (isSaving ? 'https://github.com/tinsntp/investment/blob/main/saving.png?raw=true' : (isStock ? 'https://github.com/tinsntp/investment/blob/main/stock.png?raw=true' : ''));
+                const targetIcon = item.iconUrl || iconForAccountType(item.accountType);
                 if (targetIcon && targetIcon.trim().startsWith('http') && !rawColumnMap[groupingKey].iconUrls.includes(targetIcon)) {
                     rawColumnMap[groupingKey].iconUrls.push(targetIcon);
-                }
-            });
-
-            Object.keys(rawColumnMap).forEach(k => {
-                if (rawColumnMap[k].isConsolidatedSaving && rawColumnMap[k].iconUrls.length === 0) {
-                    rawColumnMap[k].iconUrls.push('https://github.com/tinsntp/investment/blob/main/saving.png?raw=true');
-                }
-                if (rawColumnMap[k].isConsolidatedStock && rawColumnMap[k].iconUrls.length === 0) {
-                    rawColumnMap[k].iconUrls.push('https://github.com/tinsntp/investment/blob/main/stock.png?raw=true');
                 }
             });
 
@@ -7767,11 +7774,9 @@ function renderAccordion(portfolioGroups) {
                 displayColumnItems.push({
                     symbol: 'FX',
                     accountType: 'Forex',
-                    iconUrls: ['https://github.com/tinsntp/investment/blob/main/exness.png?raw=true'],
+                    iconUrls: [ACCOUNT_TYPE_ICONS.Forex],
                     cost: window.forexNavBalance,
-                    pnl: forexPnl,
-                    isConsolidatedSaving: false,
-                    isConsolidatedStock: false
+                    pnl: forexPnl
                 });
             }
 
@@ -7901,23 +7906,12 @@ function renderAccordion(portfolioGroups) {
             const catPnlMap = {};
             const catInvestedMap = {};
             const savingDetailRecords = [];
-            const ACCOUNT_TYPE_ICONS_SAVING_FALLBACK = 'https://github.com/tinsntp/investment/blob/main/saving.png?raw=true';
             
-            portfolioGroups.forEach(g => {
-                const statusStr = (g.status || '').toLowerCase();
-                const isSaving = (g.accountType || '').toLowerCase() === 'saving';
-                const hasActiveSavingSub = isSaving && (g.records || []).some(r => {
-                    const sDate = parseDate(r.entryDate);
-                    let eDate = null;
-                    if (sDate && r.volume > 0) {
-                        eDate = new Date(sDate.getFullYear(), sDate.getMonth() + parseInt(r.volume, 10), sDate.getDate());
-                    } else if (r.exitDate) {
-                        eDate = parseDate(r.exitDate);
-                    }
-                    return !eDate || eDate.getTime() >= new Date().getTime();
-                });
+            const catSymbols = {};
 
-                const isOngoing = statusStr.includes('on-going') || hasActiveSavingSub;
+            portfolioGroups.forEach(g => {
+                const isSaving = (g.accountType || '').toLowerCase() === 'saving';
+                const isOngoing = isGroupOngoing(g);
                 if (isOngoing) {
                     const cat = g.accountType || 'Saving';
                     const val = g.mainRecord ? g.mainRecord.marketValue : (g.records || []).reduce((acc, r) => acc + (r.marketValue || 0), 0);
@@ -7927,18 +7921,17 @@ function renderAccordion(portfolioGroups) {
                     catMap[cat] = (catMap[cat] || 0) + val;
                     catInvestedMap[cat] = (catInvestedMap[cat] || 0) + cost;
                     catPnlMap[cat] = (catPnlMap[cat] || 0) + pnl;
+                    (catSymbols[cat] = catSymbols[cat] || []).push({
+                        symbol: cat.toLowerCase() === 'forex' ? getForexDisplaySymbol(g.symbol) : g.symbol,
+                        pnl: pnl || 0
+                    });
 
                     // Collect each still-active savings deposit for the detail list
                     if (isSaving) {
                         (g.records || []).forEach(r => {
                             const sDate = parseDate(r.entryDate);
-                            let eDate = null;
                             const term = parseInt(r.volume, 10);
-                            if (sDate && term > 0) {
-                                eDate = new Date(sDate.getFullYear(), sDate.getMonth() + term, sDate.getDate());
-                            } else if (r.exitDate) {
-                                eDate = parseDate(r.exitDate);
-                            }
+                            const eDate = getSavingEndDate(r);
                             const today = new Date();
                             if (eDate && eDate.getTime() < today.getTime()) return; // already matured
                             const daysLeft = eDate ? Math.ceil((eDate.getTime() - today.getTime()) / 86400000) : null;
@@ -7947,7 +7940,7 @@ function renderAccordion(portfolioGroups) {
                             const rPnl = rVal > 0 ? (rVal - rCost) : (r.actualPnl || 0);
                             savingDetailRecords.push({
                                 bank: g.symbol || g.name || 'Saving',
-                                iconUrl: g.iconUrl || ACCOUNT_TYPE_ICONS_SAVING_FALLBACK,
+                                iconUrl: g.iconUrl || ACCOUNT_TYPE_ICONS.Saving,
                                 startDate: sDate,
                                 endDate: eDate,
                                 termMonths: term > 0 ? term : null,
@@ -8011,13 +8004,6 @@ function renderAccordion(portfolioGroups) {
                 Crypto: 'linear-gradient(135deg, rgba(250, 204, 21, 0.45), rgba(113, 63, 18, 0.22))'
             };
 
-            const ACCOUNT_TYPE_ICONS = {
-                Stock: 'https://github.com/tinsntp/investment/blob/main/stock.png?raw=true',
-                Saving: 'https://github.com/tinsntp/investment/blob/main/saving.png?raw=true',
-                Crypto: 'https://cdn-icons-png.flaticon.com/512/5968/5968260.png',
-                Forex: 'https://github.com/tinsntp/investment/blob/main/exness.png?raw=true'
-            };
-
             groupContainer.style.cssText = 'background: #0f172a; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 10px; display: flex; flex-direction: column; gap: 6px; justify-content: space-between; overflow: hidden; box-sizing: border-box; height: 100%;';
 
             const totalHeaderHtml = `
@@ -8045,6 +8031,14 @@ function renderAccordion(portfolioGroups) {
                     const formattedCatPnlPct = `${catPnlPct >= 0 ? '+' : ''}${catPnlPct.toFixed(1)}%`;
 
                     const isCardSelected = activeFilter === cat.name.toLowerCase();
+
+                    // PnL of each active symbol in this category (largest moves first, max 4 shown)
+                    const symbols = (catSymbols[cat.name] || []).slice().sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
+                    const symbolChipsHtml = symbols.length ? `
+                        <div style="display: flex; flex-wrap: wrap; gap: 1px 8px; margin-top: 2px;">
+                            ${symbols.slice(0, 4).map(c => `<span style="font-size: 9px; font-weight: 700; color: #cbd5e1;">${c.symbol} <span style="color: ${c.pnl >= 0 ? '#2dd4bf' : '#fb7185'};">${formatPnlValue(c.pnl)}</span></span>`).join('')}
+                            ${symbols.length > 4 ? `<span style="font-size: 9px; font-weight: 700; color: #94a3b8;">+${symbols.length - 4}</span>` : ''}
+                        </div>` : '';
 
                     const card = document.createElement('div');
                     card.style.cssText = `
@@ -8133,6 +8127,7 @@ function renderAccordion(portfolioGroups) {
                                     <span style="font-size: 9px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">VAL</span>
                                     <span style="font-size: 13px; font-weight: 800; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.8);">${fmtBalance(cat.val)}</span>
                                 </div>
+                                ${symbolChipsHtml}
                             </div>
                         </div>
                     `;
@@ -8334,12 +8329,6 @@ function renderAccordion(portfolioGroups) {
         window.currentPortfolioGroups = Object.values(groupsMap);
         // In processAndRenderData, after window.currentPortfolioGroups is set:
         var fullValues = {}, fullPnls = {}, fullIcons = {};
-        var ACCOUNT_TYPE_ICONS = {
-            "Stock":  "https://github.com/tinsntp/investment/blob/main/stock.png?raw=true",
-            "Saving": "https://github.com/tinsntp/investment/blob/main/saving.png?raw=true",
-            "Crypto": "https://cdn-icons-png.flaticon.com/512/5968/5968260.png",
-            "Forex":  "https://github.com/tinsntp/investment/blob/main/exness.png?raw=true"
-        };
         window.currentPortfolioGroups.forEach(function(group) {
             var isStock  = group.accountType.toLowerCase() === "stock";
             var isCrypto = group.accountType.toLowerCase() === "crypto";
