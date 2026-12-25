@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.19";
+      const APP_VERSION = "v1.20";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -4251,7 +4251,7 @@ function renderAccordion(portfolioGroups) {
                         if (v > 0 && pr > 0) { wVol += v; wCost += v * pr; }
                     });
                     const avgEntry = (mainRec && wavgEntry > 0) ? wavgEntry : (wVol > 0 ? wCost / wVol : wavgEntry);
-                    const num = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: n >= 1000 ? 0 : 2 });
+                    const num = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: n >= 1000 ? 0 : 1 });
                     const sep = '<span style="color: var(--text-muted);">/</span>';
                     const entryStr = avgEntry > 0 ? num(avgEntry) : "";
                     mainVolPriceHTML = volPriceCell(totalVol.toLocaleString(), showLive ? entryStr + sep + liveSpan(num(rawLive)) : entryStr);
