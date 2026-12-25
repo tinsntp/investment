@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.10";
+      const APP_VERSION = "v1.11";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
@@ -7271,11 +7271,70 @@ function renderAccordion(portfolioGroups) {
     const ptrIndicator = document.getElementById('ptr-indicator');
     const ptrSpinner = document.getElementById('ptr-spinner');
 
-    let startY = 0, currentY = 0, pulling = false;
-    const THRESHOLD = 75;
-    const RESISTANCE = 0.45;
+    // Pull-to-refresh (iOS/browser-like): touch only, resistance, release past threshold, cooldown
+    const THRESHOLD = 70;        // indicator travel (px) needed to arm
+    const RESISTANCE = 0.4;      // finger distance -> indicator distance
+    const MAX_PULL = THRESHOLD + 20;
+    const COOLDOWN_MS = 5000;
+    let startX = 0, startY = 0, pullDist = 0, tracking = false, pulling = false, refreshing = false, armed = false;
 
-    const getY=e=>e.touches?e.touches[0].clientY:e.clientY,onStart=e=>{0!==window.scrollY||"touchstart"!==e.type&&0!==e.button||(startY=getY(e),pulling=!0,ptrIndicator.style.transition="none")},onMove=e=>{if(!pulling)return;currentY=getY(e);const dist=currentY-startY;if(dist>0&&0===window.scrollY){e.cancelable&&e.preventDefault();const pullDist=Math.min(dist*RESISTANCE,THRESHOLD+15);ptrIndicator.style.transform=`translate(-50%, ${pullDist}px)`,ptrIndicator.style.opacity=Math.min(pullDist/(.5*THRESHOLD),1);const rotation=pullDist/THRESHOLD*360;ptrSpinner.style.transform=`rotate(${rotation}deg)`}},onEnd=()=>{if(!pulling)return;pulling=!1,ptrIndicator.style.transition="transform 0.2s ease-out, opacity 0.2s ease-out";(currentY-startY)*RESISTANCE>=THRESHOLD?(ptrIndicator.style.transform=`translate(-50%, ${THRESHOLD}px)`,ptrIndicator.style.opacity="1",ptrIndicator.classList.add("ptr-loading"),setTimeout(()=>window.location.reload(),500)):(ptrIndicator.style.transform="translate(-50%, 0px)",ptrIndicator.style.opacity="0",ptrSpinner.style.transform="rotate(0deg)"),startY=0,currentY=0};
+    const inScrollable = el => {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.tagName === 'CANVAS') return true;
+        const cs = getComputedStyle(el);
+        if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight && el.scrollTop > 0) return true;
+        if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth) return true;
+        if (cs.position === 'fixed' && el.id !== 'ptr-indicator') return true; // modals/overlays
+      }
+      return false;
+    };
+    const recentlyRefreshed = () => { try { return Date.now() - Number(sessionStorage.getItem('ptr-last') || 0) < COOLDOWN_MS; } catch (e) { return false; } };
+    const reset = animate => {
+      ptrIndicator.style.transition = animate ? 'transform .25s ease-out, opacity .25s ease-out' : 'none';
+      ptrIndicator.style.transform = 'translate(-50%, 0px)';
+      ptrIndicator.style.opacity = '0';
+      ptrSpinner.style.transform = 'rotate(0deg)';
+      ptrIndicator.classList.remove('ptr-loading');
+    };
+    const onStart = e => {
+      tracking = pulling = armed = false; pullDist = 0;
+      if (refreshing || e.touches.length !== 1) return;
+      if (window.scrollY > 0 || document.documentElement.scrollTop > 0) return;
+      if (document.body.classList.contains('modal-open') || inScrollable(e.target)) return;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY; tracking = true;
+    };
+    const onMove = e => {
+      if (!tracking || refreshing) return;
+      const dy = e.touches[0].clientY - startY, dx = e.touches[0].clientX - startX;
+      if (!pulling) {
+        if (Math.abs(dy) < 12 && Math.abs(dx) < 12) return;           // dead zone
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || window.scrollY > 0) { tracking = false; return; } // upward / horizontal / scrolled
+        pulling = true; ptrIndicator.style.transition = 'none';
+      }
+      if (window.scrollY > 0) { tracking = pulling = false; reset(true); return; }
+      if (dy <= 0) { pullDist = 0; reset(false); return; }
+      e.cancelable && e.preventDefault();
+      pullDist = Math.min((dy - 12) * RESISTANCE, MAX_PULL);
+      armed = pullDist >= THRESHOLD;
+      ptrIndicator.style.transform = `translate(-50%, ${pullDist}px)`;
+      ptrIndicator.style.opacity = Math.min(pullDist / (THRESHOLD * 0.6), 1);
+      ptrSpinner.style.transform = `rotate(${pullDist / THRESHOLD * 270}deg)`;
+    };
+    const onEnd = () => {
+      if (!pulling) { tracking = false; return; }
+      tracking = pulling = false;
+      if (armed && !refreshing && !recentlyRefreshed()) {
+        refreshing = true;
+        try { sessionStorage.setItem('ptr-last', String(Date.now())); } catch (e) {}
+        ptrIndicator.style.transition = 'transform .2s ease-out';
+        ptrIndicator.style.transform = `translate(-50%, ${THRESHOLD}px)`;
+        ptrIndicator.style.opacity = '1';
+        ptrIndicator.classList.add('ptr-loading');
+        setTimeout(() => window.location.reload(), 400);
+      } else reset(true);
+      armed = false; pullDist = 0;
+    };
+    const onCancel = () => { tracking = pulling = armed = false; if (!refreshing) reset(true); };
 
     /* ══ FINANCIAL BREAKDOWN MODULE WITH SINGLE UNIFIED DONUT CHART ══ */
     (function() {
@@ -8443,15 +8502,11 @@ outgoingPane.style.transform = 'translateX(100%)';
     window.deleteActivity = deleteActivity;
     if (typeof openAddModal === 'function') window.openAddModal = openAddModal;
 
-    // Touch events
+    // Touch events only
     window.addEventListener('touchstart', onStart, { passive: true });
     window.addEventListener('touchmove', onMove, { passive: false });
     window.addEventListener('touchend', onEnd);
-
-    // Mouse events
-    window.addEventListener('mousedown', onStart);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
+    window.addEventListener('touchcancel', onCancel);
     document.addEventListener("DOMContentLoaded", function() {var yearBtn = document.querySelector('.segment-btn[data-range="Year"]') || document.querySelector('.segment-btn:nth-child(2)');updateView('Year', yearBtn);});
     window.flipTransferDirection=function(){if(!window.swapState)return;const tempAccount=window.swapState.fromAccount,tempIcon=window.swapState.fromIcon,tempBalance=window.swapState.fromBalance;window.swapState.fromAccount=window.swapState.toAccount,window.swapState.fromIcon=window.swapState.toIcon,window.swapState.fromBalance=window.swapState.toBalance||0,window.swapState.toAccount=tempAccount,window.swapState.toIcon=tempIcon,window.swapState.toBalance=tempBalance;const cleanFromStr=(window.swapState.fromAccount.toUpperCase().startsWith("SAVING")?"SAVING":window.swapState.fromAccount).replace(/[︾▼]/g,"").trim(),cleanToStr=(window.swapState.toAccount.toUpperCase().startsWith("SAVING")?"SAVING":window.swapState.toAccount).replace(/[︾▼]/g,"").trim(),fromBalText=` (₫${Math.round(window.swapState.fromBalance).toLocaleString("vi-VN")})`,toBalText=window.swapState.toBalance?` (₫${Math.round(window.swapState.toBalance).toLocaleString("vi-VN")})`:"";document.getElementById("fromAccountLabel").textContent=`${cleanFromStr}${fromBalText}`,document.getElementById("transferFromIcon").src=window.swapState.fromIcon,document.getElementById("toAccountLabel").textContent=`${cleanToStr}${toBalText}`,document.getElementById("transferToIcon").src=window.swapState.toIcon,"function"==typeof window.reloadDropdownMenus&&window.reloadDropdownMenus()};
     window.openTransferAccountPicker=function(side,event){event.stopPropagation();const existingPicker=document.getElementById("transferAccountPickerMenu");if(existingPicker&&existingPicker.remove(),"undefined"==typeof accountsData||!Array.isArray(accountsData))return;const usableAccounts=accountsData.filter(acc=>"Salary"!==acc.account&&"SOCIAL"!==acc.account),menu=document.createElement("div");menu.id="transferAccountPickerMenu",menu.style.cssText="\n        position: absolute;\n        top: calc(100% + 6px);\n        right: 0;\n        background: #1e222b;\n        border: 1px solid #2d313c;\n        border-radius: 12px;\n        min-width: 220px;\n        max-height: 200px;\n        overflow-y: auto;\n        z-index: 9999;\n        box-shadow: 0 8px 24px rgba(0,0,0,0.5);\n        padding: 4px;\n    ",usableAccounts.forEach(acc=>{if("from"===side&&acc.account===window.swapState.toAccount)return;if("to"===side&&acc.account===window.swapState.fromAccount)return;const balanceFormatted="₫"+Math.round(acc.amount).toLocaleString("vi-VN"),iconUrl=acc.icon||"https://cdn-icons-png.flaticon.com/512/3135/3135706.png",item=document.createElement("div");item.style.cssText="\n            display: flex;\n            align-items: center;\n            gap: 10px;\n            padding: 10px 12px;\n            color: #cbd5e1;\n            font-size: 13px;\n            cursor: pointer;\n            border-radius: 8px;\n            transition: background 0.15s;\n        ",item.innerHTML=`\n          <img src="${iconUrl}" style="width: 18px; height: 18px; border-radius: 4px; object-fit: cover;">\n          <span style="flex-grow:1; text-align:left;">${acc.account.toUpperCase().startsWith("SAVING")?"SAVING":acc.account}</span>\n          <span style="color: #6c757d; font-size:11px;">${balanceFormatted}</span>\n        `,item.onmouseenter=()=>item.style.background="#2d313c",item.onmouseleave=()=>item.style.background="transparent",item.onclick=e=>{e.stopPropagation(),window.selectTransferAccount(side,acc.account,Math.round(acc.amount)),menu.remove()},menu.appendChild(item)});event.currentTarget.appendChild(menu);const closePicker=()=>{menu.remove(),document.removeEventListener("click",closePicker)};document.addEventListener("click",closePicker)};
