@@ -80,8 +80,12 @@
           ["311369594","1608160084","1324702331","1134096431","1737926422","1815442176","236507518","271989628","488369714","523826078","841568857","567554335","1492221762"]
               .forEach(g => loadSheet(g).catch(() => {}));
 
+          window.sheetToken = readToken;   // for script-tag (JSONP) calls
           window.fetch = function (input, init) {
               const url = typeof input === "string" ? input : input && input.url;
+              // Write endpoints (other Apps Script web apps): send the passcode as ?token= so they can reject strangers.
+              if (url && url.startsWith("https://script.google.com/macros/") && !url.startsWith(SHEET_PROXY_URL) && !/[?&]token=/.test(url) && readToken())
+                  return nativeFetch(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(readToken()), init);
               if (!url || !url.startsWith("sheet://")) return nativeFetch(input, init);
               const gid = (url.match(/[?&]gid=(\d+)/) || [])[1];
               if (!gid) return Promise.reject(new Error("sheet url without gid"));

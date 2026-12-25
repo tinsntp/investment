@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.7";
+      const APP_VERSION = "v1.8";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
@@ -8411,7 +8411,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         const cb='travelCb_'+Date.now()+'_'+Math.floor(Math.random()*1e6),sc=document.createElement('script');
         const clean=()=>{clearTimeout(tm);delete window[cb];sc.remove();},tm=setTimeout(()=>{clean();resolve(false);},15000);
         window[cb]=res=>{clean();res?.status==='error'?(showTravelError(res.message),resolve(false)):resolve(res);};
-        sc.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({callback:cb,payload:JSON.stringify(payload)});
+        sc.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({callback:cb,payload:JSON.stringify(payload),token:window.sheetToken?window.sheetToken():""});
         sc.onerror=()=>{clean();resolve(false);};
         triggerPaperFirework(null);document.body.appendChild(sc);
       });
@@ -9082,7 +9082,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             const clean = () => { clearTimeout(tm); delete window[cb]; sc.remove(); };
             const tm = setTimeout(() => { clean(); resolve(false); }, 15000);
             window[cb] = res => { clean(); resolve(!res || res.status !== "error"); };
-            sc.src = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes("?") ? "&" : "?") + new URLSearchParams({ callback: cb, payload: JSON.stringify(payload) });
+            sc.src = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes("?") ? "&" : "?") + new URLSearchParams({ callback: cb, payload: JSON.stringify(payload), token: window.sheetToken ? window.sheetToken() : "" });
             sc.onerror = () => { clean(); resolve(false); };
             document.body.appendChild(sc);
         });
