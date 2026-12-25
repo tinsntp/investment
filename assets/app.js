@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.14";
+      const APP_VERSION = "v1.15";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -8704,7 +8704,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 
     const now = new Date();
     const NOW_Y = now.getFullYear(), NOW_M = now.getMonth(), NOW_D = now.getDate(), NOW_ABS = NOW_Y * 12 + NOW_M;
-    let rawHolidayRows = [], holidaysByDate = {}, holidaysLoaded = false, availableYears = [NOW_Y], currentAbsMonth = NOW_ABS, loadedAbsMonths = [], modalEl = null, crudModalEl = null, userHoveredDetail = false;
+    let holidayEffectCol = 8, rawHolidayRows = [], holidaysByDate = {}, holidaysLoaded = false, availableYears = [NOW_Y], currentAbsMonth = NOW_ABS, loadedAbsMonths = [], modalEl = null, crudModalEl = null, userHoveredDetail = false;
 
     const INT = Math.floor;
     const pad2 = n => String(n).padStart(2, "0");
@@ -8734,6 +8734,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         const el = document.getElementById("today-jp");
         if (!el) return;
         const todayList = holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || [];
+        window.HolidayFX && window.HolidayFX.set(todayList);
         let matched = null;
         for (const it of todayList) {
             matched = resolveTodayJpGradient(it?.type);
@@ -9080,6 +9081,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             row._id = id;
             const [, name = "", dateRangeText = "", daysCount = "", note = "", rawImg = "", type = "", location = ""] = row;
             const imageUrl = /^https?:\/\//i.test(String(rawImg).trim()) ? String(rawImg).trim() : "";
+            const effect = String(row[holidayEffectCol] || "").trim();
             const bounds = (name || dateRangeText) && parseDateRange(dateRangeText);
             if (!bounds) return;
             const theme = PALETTE[pIdx++ % PALETTE.length], badgeCategory = resolveBadgeCategory(type, location);
@@ -9088,7 +9090,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             for (; cur <= end; cur.setDate(cur.getDate() + 1)) {
                 const y = cur.getFullYear(), k = dKey(y, cur.getMonth(), cur.getDate());
                 years.add(y);
-                (holidaysByDate[k] = holidaysByDate[k] || []).push({ id, rowIndex: row._rowIndex ?? (idx + 2), name, dateRangeText, daysCount, note, imageUrl, type, location, badgeCategory, theme });
+                (holidaysByDate[k] = holidaysByDate[k] || []).push({ id, rowIndex: row._rowIndex ?? (idx + 2), name, dateRangeText, daysCount, note, imageUrl, type, location, effect, badgeCategory, theme });
             }
         });
         availableYears = Array.from(years).sort((a, b) => a - b);
@@ -9103,6 +9105,8 @@ outgoingPane.style.transform = 'translateX(100%)';
             .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
             .then(txt => {
                 const lines = txt.trim().split(/\r?\n/);
+                holidayEffectCol = Math.max(8, lines[0].split(",").findIndex(h => /^"?effect/i.test(h.trim())));
+                if (holidayEffectCol < 0) holidayEffectCol = 8;
                 if (lines.length >= 2) {
                     rawHolidayRows = lines.slice(1).map((line, i) => {
                         const vals = []; let cur = "", q = false;
