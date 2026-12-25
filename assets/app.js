@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.22";
+      const APP_VERSION = "v1.23";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -5313,7 +5313,7 @@ function renderAccordion(portfolioGroups) {
                     const symbols = (catSymbols[cat.name] || []).slice().sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
                     const symbolChipsHtml = symbols.length ? `
                         <div style="display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px;">
-                            ${symbols.slice(0, 4).map(c => `<span style="display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; color: rgb(var(--k-203-213-225));">${(c.iconUrl && /^(https?:|data:)/.test(c.iconUrl.trim())) ? `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: url('${c.iconUrl.trim().replace(/'/g, '%27')}') center/cover rgb(var(--k-33-38-45));"></span>` : `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: rgb(var(--k-33-38-45)); color: #fff; font-size: 6px; display: inline-flex; align-items: center; justify-content: center;">${String(c.symbol || '').slice(0, 2).toUpperCase()}</span>`}${c.symbol} <span style="color: ${c.pnl >= 0 ? '#2dd4bf' : '#fb7185'};">${formatPnlValue(c.pnl)}</span></span>`).join('')}
+                            ${symbols.slice(0, 4).map(c => `<span style="display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; color: rgb(var(--k-203-213-225));">${(c.iconUrl && /^(https?:|data:)/.test(c.iconUrl.trim())) ? `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: url('${c.iconUrl.trim().replace(/'/g, '%27')}') center/cover rgb(var(--k-33-38-45));"></span>` : `<span style="width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; background: rgb(var(--k-33-38-45)); color: #fff; font-size: 6px; display: inline-flex; align-items: center; justify-content: center;">${String(c.symbol || '').slice(0, 2).toUpperCase()}</span>`}${c.symbol} <span style="color: ${c.pnl >= 0 ? '#2dd4bf' : '#fb7185'};">${c.pnl ? (c.pnl > 0 ? '+' : '') + formatCleanShortNumber(c.pnl) : '-'}</span></span>`).join('')}
                             ${symbols.length > 4 ? `<span style="font-size: 9px; font-weight: 700; color: #94a3b8;">+${symbols.length - 4}</span>` : ''}
                         </div>` : '';
 
