@@ -2772,7 +2772,9 @@ to{transform:rotate(360deg)}
 </div>
 <script>
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.1";
+      const APP_VERSION = "v1.2";
+      // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
+      const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       const ICON_BASE = "https://github.com/tinsntp/investment/blob/main/";
       const ACCOUNT_TYPE_ICONS = {
           Stock: ICON_BASE + "stock.png?raw=true",
@@ -2805,18 +2807,64 @@ to{transform:rotate(360deg)}
           return 0;
       }
       ["app-version", "app-version-menu"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = id === "app-version" ? APP_VERSION : "Version " + APP_VERSION; });
-      // Performance: identical Google Sheet CSV requests fired at the same time share one network call.
-      // Set SHEET_PROXY_BASE to your own proxy (e.g. a Cloudflare Worker) to stop calling Google directly.
-      const SHEET_PROXY_BASE = "";
+      // ===== Google Sheet access via private Apps Script proxy =====
+      // Sheet "Publish to web" links are public; the proxy only answers requests that carry the passcode.
+      // Identical in-flight requests share one network call. If the proxy fails, the old public link is used (PUBLIC_FALLBACK).
+      const SHEET_PROXY_URL = "https://script.google.com/macros/s/AKfycbws9SRK3DrxOa1uGmbNjhiSlUTpthTubVf5c9WXqeWOCf31w31xpueswAiz0NECvu_v/exec";
+      const PUBLIC_FALLBACK = true;
+      const TOKEN_KEY = "sheet-proxy-token";
       (function () {
           const nativeFetch = window.fetch.bind(window), inflight = new Map();
+          let tokenPrompt = null;
+          const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; } };
+          const saveToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+
+          // One shared passcode dialog, however many requests are waiting for it.
+          function askToken(message) {
+              if (tokenPrompt) return tokenPrompt;
+              tokenPrompt = new Promise(resolve => {
+                  const box = document.createElement("div");
+                  box.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif";
+                  box.innerHTML = '<form style="background:#161b22;color:#e6edf3;padding:22px;border-radius:14px;width:min(320px,86vw);display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 40px rgba(0,0,0,.6)">' +
+                      '<div style="font-weight:700;font-size:16px">Unlock dashboard</div>' +
+                      '<div style="font-size:12px;color:#8b949e">' + (message || "Enter your passcode to load data.") + '</div>' +
+                      '<input type="password" autocomplete="current-password" placeholder="Passcode" style="padding:10px;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font-size:14px">' +
+                      '<button type="submit" style="padding:10px;border:0;border-radius:8px;background:#6d28d9;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Unlock</button></form>';
+                  document.body.appendChild(box);
+                  const input = box.querySelector("input");
+                  input.focus();
+                  box.querySelector("form").addEventListener("submit", e => {
+                      e.preventDefault();
+                      const t = input.value.trim();
+                      if (!t) return;
+                      saveToken(t); box.remove(); tokenPrompt = null; resolve(t);
+                  });
+              });
+              return tokenPrompt;
+          }
+
+          async function viaProxy(gid, retried) {
+              const token = readToken() || await askToken(retried ? "Wrong passcode, try again." : "");
+              const r = await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token));
+              const text = await r.text();
+              if (text === "forbidden") { saveToken(""); if (!retried) return viaProxy(gid, true); throw new Error("forbidden"); }
+              if (!r.ok || text === "not allowed" || text === "tab not found") throw new Error(text);
+              return new Response(text, { status: 200, headers: { "Content-Type": "text/csv" } });
+          }
+
           window.fetch = function (input, init) {
-              let url = typeof input === "string" ? input : input && input.url;
-              if (!url || !/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url) || (init && init.method && init.method !== "GET")) return nativeFetch(input, init);
-              if (SHEET_PROXY_BASE) url = url.replace(/^https:\/\/docs\.google\.com\/spreadsheets\//, SHEET_PROXY_BASE.replace(/\/?$/, "/"));
-              const key = url.replace(/([?&])t=\d+&?/, "$1").replace(/[?&]$/, "");
-              if (!inflight.has(key)) inflight.set(key, nativeFetch(url, init).finally(() => inflight.delete(key)));
-              return inflight.get(key).then(r => r.clone());
+              const url = typeof input === "string" ? input : input && input.url;
+              const isSheet = url && /^https:\/\/docs\.google\.com\/spreadsheets\//.test(url) && !(init && init.method && init.method !== "GET");
+              const gid = isSheet && (url.match(/[?&]gid=(\d+)/) || [])[1];
+              if (!gid) return nativeFetch(input, init);
+              if (!inflight.has(gid)) {
+                  const req = viaProxy(gid).catch(err => {
+                      if (PUBLIC_FALLBACK) { console.warn("Sheet proxy failed (" + err.message + "), using public link"); return nativeFetch(input, init); }
+                      throw err;
+                  }).finally(() => inflight.delete(gid));
+                  inflight.set(gid, req);
+              }
+              return inflight.get(gid).then(r => r.clone());
           };
       })();
 
@@ -7022,6 +7070,18 @@ function renderAccordion(portfolioGroups) {
                         ? entryStr + sep + liveSpan(formatStockPrice(rawLive))
                         : entryStr;
                     mainVolPriceHTML = volPriceCell(totalVol.toLocaleString(), priceLine);
+                } else if (isForex && !FOREX_LOT_SYMBOLS.includes(group.symbol)) {
+                    // Share-like symbols on the Forex account (ANT, GOOGLE...): total volume + avg / market price, like Stock.
+                    let wVol = 0, wCost = 0;
+                    cycleRecords.forEach(r => {
+                        const v = parseFloat(r.volume) || 0, pr = parseFloat(r.entryPrice) || 0;
+                        if (v > 0 && pr > 0) { wVol += v; wCost += v * pr; }
+                    });
+                    const avgEntry = (mainRec && wavgEntry > 0) ? wavgEntry : (wVol > 0 ? wCost / wVol : wavgEntry);
+                    const num = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: n >= 1000 ? 0 : 2 });
+                    const sep = '<span style="color: var(--text-muted);">/</span>';
+                    const entryStr = avgEntry > 0 ? num(avgEntry) : "";
+                    mainVolPriceHTML = volPriceCell(totalVol.toLocaleString(), showLive ? entryStr + sep + liveSpan(num(rawLive)) : entryStr);
                 } else if (isForex) {
                     mainVolPriceHTML = volPriceCell(modeVolume !== null ? modeVolume.toLocaleString() : "", rawLive ? forexPrice(rawLive) : "");
                 } else {
@@ -10154,7 +10214,7 @@ function renderAccordion(portfolioGroups) {
 
 
     const TRAVEL_CSV_URL = "https://docs.google.com/spreadsheets/d/1lxq_OOJNzigR-kuWDx2toke9ED5nrZcumUvLtBm2jMo/export?format=csv&gid=567554335";
-    const TRAVEL_PROXY_URL = "https://api.allorigins.win/raw?url=" + encodeURIComponent(TRAVEL_CSV_URL);
+    const TRAVEL_PROXY_URL = TRAVEL_CSV_URL; // retry through the same private proxy (no third-party relay)
 
     const PALETTE = ['#f2a341','#5b9cf2','#b184f2','#4fd8b0','#ff8fa3','#e2c14d','#7dd3fc','#f2789e','#9ae6b4','#c4b5fd'];
  
