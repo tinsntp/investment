@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.16";
+      const APP_VERSION = "v1.17";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -6608,7 +6608,7 @@ function renderAccordion(portfolioGroups) {
           const mi0 = currentNavDate.getFullYear() * 12 + currentNavDate.getMonth();
           const wrap = document.createElement("div");
           wrap.id = "pnl-q-wrap";
-          wrap.style.cssText = "height:520px;max-height:520px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
+          wrap.style.cssText = "height:340px;max-height:340px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
           grid.appendChild(wrap);
           
           const dataMonths = Object.keys(pnlData).map(k => {
@@ -6652,7 +6652,7 @@ function renderAccordion(portfolioGroups) {
           
           const chartContainer = document.getElementById('pnl-chart-container');
           if (chartContainer) {
-            chartContainer.style.display = ("quarterly" === currentView || "yearly" === currentView) ? 'none' : 'block';
+            chartContainer.style.display = ("yearly" === currentView) ? 'none' : 'block';
           }
 
           const navVis = "quarterly" === currentView ? "hidden" : "visible";
@@ -6823,6 +6823,21 @@ function renderAccordion(portfolioGroups) {
 
         } else if ("quarterly" === currentView) {
             renderQuarterly(grid);
+            {
+              const qMonthNames = Q_MONTHS;
+              const qCurr = [], qPrev = [];
+              qMonthNames.forEach((mn, idx) => {
+                const mStr = String(idx + 1).padStart(2, "0");
+                let cs = 0, ps = 0;
+                Object.keys(pnlData).forEach(dKey => {
+                  if (dKey.startsWith(`${year}-${mStr}`)) cs += pnlData[dKey].amount || 0;
+                  else if (dKey.startsWith(`${year-1}-${mStr}`)) ps += pnlData[dKey].amount || 0;
+                });
+                qCurr.push(cs); qPrev.push(ps);
+              });
+              updateChartSummaryHeader(qCurr, qPrev, false, year, month);
+              setTimeout(() => drawPnlChart(qMonthNames, qCurr, qPrev, 1.7, false), 50);
+            }
 
         } else if ("yearly" === currentView) {
             if (navTitle) navTitle.innerText = `${year-4} - ${year+3}`;
