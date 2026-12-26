@@ -1582,3 +1582,13 @@ html.light-mode .tooltip .tt-delta.neg{color:#dc2626}
   #btn-watchlist-world{display:none!important}
   .watchlist-view-toggle-bar{flex-wrap:nowrap!important}
 }
+
+/* Tablet: pop-ups and travel detail open in the right-hand panel */
+@media (min-width:481px) and (max-width:1099px){
+  .cash-modal-overlay,.add-modal-overlay,.edit-subs-modal-overlay,.modal-backdrop,#addItemModalOverlay,#editItemModalOverlay,#expense-calendar-modal{position:fixed!important;top:0!important;bottom:0!important;right:0!important;left:50%!important;width:50%!important;height:auto!important;inset:0 0 0 50%!important}
+  #exp-split-right.tv-detail-open>:not(#panel-detail){display:none!important}
+  #exp-split-right.tv-detail-open #panel-detail.active{display:block}
+  /* main card header: nav cluster on its own line above PNL + buttons */
+  .card-sub-row>div:first-child{flex-wrap:wrap;row-gap:4px}
+  .card-sub-row .range-nav-container{margin-right:100%}
+}
