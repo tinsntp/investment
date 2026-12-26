@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.45";
+      const APP_VERSION = "v1.46";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -696,6 +696,7 @@
       }
       function iconEl(item){ var w = document.createElement("span"); w.className = "dv-ico"; w.appendChild(makeIcon(item.icon, item.name ? item.name.charAt(0) : "\u2022")); return w; }
       function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+      function shortName(n){ var t = String(n).split(/\s*(?:&|\band\b)\s*/i)[0].trim() || String(n); return t.length > 12 ? t.slice(0, 11) + "\u2026" : t; }
 
       function renderTable(host, y, m, groups){
         var icons = [];
@@ -709,11 +710,11 @@
           if (!vals.some(function(v){ return v; })) return;
           vals.forEach(function(v, i){ totals[i] += v; });
           var mx = Math.max.apply(null, vals);
-          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '">' + esc(g.name) + "</span></td>" + vals.map(function(v, i){ return '<td class="' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '" title="' + esc(g.name) + '">' + esc(shortName(g.name)) + "</span></td>" + vals.map(function(v, i){ return '<td class="' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
           g.subs.forEach(function(sb){
             var sv = cols.map(function(c){ return val(c.row, sb.idx); });
             if (!sv.some(function(v){ return v; })) return;
-            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name">' + esc(sb.name) + "</span></td>" + sv.map(function(v, i){ return '<td class="' + (i === sv.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name" title="' + esc(sb.name) + '">' + esc(shortName(sb.name)) + "</span></td>" + sv.map(function(v, i){ return '<td class="' + (i === sv.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
           });
         });
         html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr></tbody></table></div>";
@@ -738,8 +739,7 @@
         if (!tg || !host) return;
         tg.querySelectorAll("button").forEach(function(b){ var on = b.dataset.v === mode; b.style.background = on ? "rgb(var(--k-55-65-81))" : "transparent"; b.style.color = on ? "rgb(var(--k-255-255-255))" : "#94a3b8"; });
         var card = mode === "card";
-        ["col-hdr", "cat-list"].forEach(function(id){ var e = document.getElementById(id); e && (e.style.display = card ? "" : "none"); });
-        var ex = document.getElementById("expand-btn"); ex && (ex.style.visibility = card ? "" : "hidden");
+        document.body.classList.toggle("det-alt", !card);
         host.style.display = card ? "none" : "block";
         if (card) return;
         if (typeof sheetData === "undefined" || !sheetData || !sheetData.length) { host.innerHTML = '<div class="dv-empty">Loading...</div>'; return; }
@@ -749,6 +749,16 @@
         bindExpand(host);
       }
       window.__detAltRender = function(){ mode !== "card" && apply(); };
+      var exb = document.getElementById("expand-btn");
+      exb && exb.addEventListener("click", function(){
+        if (mode === "card") return;
+        var open = /Collapse/i.test(exb.textContent || "");
+        document.querySelectorAll("#det-alt-view tr.dv-main").forEach(function(tr){
+          tr.classList.toggle("open", open);
+          var chev = tr.querySelector(".dv-chev"); chev && (chev.className = "dv-chev bi " + (open ? "bi-chevron-down" : "bi-chevron-right"));
+          document.querySelectorAll('#det-alt-view tr.dv-sub[data-g="' + tr.dataset.g + '"]').forEach(function(sr){ sr.classList.toggle("show", open); });
+        });
+      });
       window.setDetailView = function(v){ mode = v; apply(); };
       document.addEventListener("click", function(e){
         var b = e.target.closest && e.target.closest("#det-view-toggle button");
@@ -3577,26 +3587,31 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
         var typeIcon = function (t) { return (window.navFullCategoryIconMap && window.navFullCategoryIconMap[t]) || (typeof ACCOUNT_TYPE_ICONS !== 'undefined' && ACCOUNT_TYPE_ICONS[t]) || ''; };
 
-        // PNL per group, same rule as the NAV card (MAIN row is the aggregate for Stock / Crypto / Forex)
-        var trades = [], symInfo = {}, typeTotals = {};
+        // Realized = closed trades. Open = PNL of ACTIVE symbols only (MAIN row; Saving: its on-going records)
+        var trades = [], symInfo = {}, typeOpen = {}, typeSeen = {};
         groups.forEach(function (g) {
             var ty = g.accountType || 'Other', low = ty.toLowerCase();
+            var active = /on-?going/i.test(g.status || '');
             var main = (low === 'stock' || low === 'crypto' || low === 'forex') && g.mainRecord ? g.mainRecord : null;
-            var gp = main ? main.actualPnl : (g.records || []).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0);
-            typeTotals[ty] = (typeTotals[ty] || 0) + gp;
-            var si = symInfo[g.symbol] = symInfo[g.symbol] || { pnl: 0, icon: '' };
-            si.pnl += gp; si.icon = si.icon || g.iconUrl || typeIcon(ty);
+            var open = !active ? 0 : (main ? main.actualPnl : (g.records || []).filter(function (r) { return /on-?going/i.test(r.status || ''); }).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0));
+            typeSeen[ty] = true; typeOpen[ty] = (typeOpen[ty] || 0) + open;
+            var si = symInfo[g.symbol] = symInfo[g.symbol] || { pnl: 0, icon: '', real: 0, n: 0 };
+            si.pnl += open; si.icon = si.icon || g.iconUrl || typeIcon(ty);
             (g.records || []).forEach(function (r) {
-                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: /on-?going/i.test(r.status || '') });
+                var isOpen = /on-?going/i.test(r.status || '');
+                if (!isOpen && low !== 'saving') { si.pnl += r.actualPnl || 0; si.n++; }
+                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: isOpen });
             });
         });
+        Object.keys(symInfo).forEach(function (k) { if (!symInfo[k].n && !symInfo[k].pnl) { /* nothing */ } });
         if (!trades.length) { host.innerHTML = '<div class="pf-empty">No data yet</div>'; return; }
 
         var closed = trades.filter(function (t) { return !t.open && t.type.toLowerCase() !== 'saving'; });
         var sum = function (a, f) { return a.reduce(function (x, t) { return x + f(t); }, 0); };
 
         // ---- realized PNL curve ----
-        var ordered = closed.filter(function (t) { return t.exit || t.entry; }).map(function (t) { t.d = t.exit || t.entry; return t; }).sort(function (a, b) { return a.d - b.d; });
+        var todayD = new Date(); todayD = new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate(), 23, 59);
+        var ordered = closed.filter(function (t) { return t.exit || t.entry; }).map(function (t) { t.d = t.exit || t.entry; return t; }).filter(function (t) { return t.d <= todayD; }).sort(function (a, b) { return a.d - b.d; });
         var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0;
         var curve = [];
         if (ordered.length >= 2) {
@@ -3604,7 +3619,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var t0 = Math.min(first.entry ? first.entry.getTime() : Infinity, first.d.getTime());
             curve.push({ v: 0, t: t0, start: true });
             ordered.forEach(function (t) { cum += t.pnl; curve.push({ v: cum, t: t.d.getTime(), sym: t.sym, pnl: t.pnl }); });
-            var t1 = curve[curve.length - 1].t; if (t1 === t0) t1 = t0 + 864e5;
+            curve.push({ v: cum, t: todayD.getTime(), today: true });
+            var t1 = todayD.getTime(); if (t1 <= t0) t1 = t0 + 864e5;
             var W = 320, H = 120, py = 8, vs = curve.map(function (c) { return c.v; }), mn = Math.min.apply(null, vs.concat([0])), mx = Math.max.apply(null, vs.concat([0]));
             if (mx === mn) { mx += 1; mn -= 1; }
             curve.forEach(function (c) { c.f = (c.t - t0) / (t1 - t0); c.y = py + (mx - c.v) / (mx - mn) * (H - py * 2); });
@@ -3617,18 +3633,20 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var step = Math.max(1, Math.ceil(ticks.length / 6));
             var axis = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var f = (d.getTime() - t0) / (t1 - t0); return '<span style="left:' + (f * 100).toFixed(1) + '%">' + MS[d.getMonth()] + (d.getMonth() === 0 ? " '" + String(d.getFullYear()).slice(-2) : '') + '</span>'; }).join('');
             if (!axis) { var d0 = new Date(t0), d1 = new Date(t1); axis = '<span style="left:0">' + d0.getDate() + ' ' + MS[d0.getMonth()] + '</span><span style="left:100%">' + d1.getDate() + ' ' + MS[d1.getMonth()] + '</span>'; }
+            var cm0 = new Date(todayD.getFullYear(), todayD.getMonth(), 1).getTime(), curBand = '';
+            if (cm0 < t1) { var bx = Math.max(0, (cm0 - t0) / (t1 - t0) * W); curBand = '<rect x="' + bx.toFixed(1) + '" y="0" width="' + (W - bx).toFixed(1) + '" height="' + H + '" fill="rgba(148,163,184,.14)"/>'; }
             var grid = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var x = ((d.getTime() - t0) / (t1 - t0) * W).toFixed(1); return '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '" stroke="rgba(148,163,184,.12)"/>'; }).join('');
-            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-axis">' + axis + '</div>';
+            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + curBand + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-axis">' + axis + '</div>';
         }
 
         // ---- by account type ----
         var types = {};
-        Object.keys(typeTotals).forEach(function (k) { types[k] = { n: 0, w: 0, l: 0, gw: 0, gl: 0, real: 0, total: typeTotals[k] }; });
+        Object.keys(typeSeen).forEach(function (k) { types[k] = { n: 0, w: 0, l: 0, gw: 0, gl: 0, real: 0, open: typeOpen[k] || 0 }; });
         closed.forEach(function (t) { var o = types[t.type]; if (!o) return; o.n++; o.real += t.pnl; if (t.pnl > 0) { o.w++; o.gw += t.pnl; } else if (t.pnl < 0) { o.l++; o.gl += -t.pnl; } });
-        var typeRows = Object.keys(types).map(function (k) { var o = types[k], dec = o.w + o.l; return { k: k, o: o, open: o.total - o.real, wr: dec ? o.w / dec * 100 : null, pf: o.gl ? o.gw / o.gl : (o.gw ? Infinity : null) }; }).sort(function (a, b) { return b.o.total - a.o.total; });
+        var typeRows = Object.keys(types).map(function (k) { var o = types[k], dec = o.w + o.l; return { k: k, o: o, total: o.real + o.open, wr: dec ? o.w / dec * 100 : null, pf: o.gl ? o.gw / o.gl : (o.gw ? Infinity : null) }; }).sort(function (a, b) { return b.total - a.total; });
         var typeHtml = typeRows.map(function (r) {
             var ic = typeIcon(r.k);
-            return '<tr><td class="pf-l">' + (ic ? '<img class="pf-ti" src="' + esc(ic) + '" alt="">' : '') + esc(r.k) + '</td><td>' + r.o.n + '</td><td>' + (r.wr == null ? '\u2014' : r.wr.toFixed(0) + '%') + '</td><td>' + (r.pf == null ? '\u2014' : (r.pf === Infinity ? '\u221e' : r.pf.toFixed(2))) + '</td><td style="color:' + col(r.o.real) + '">' + sh(r.o.real) + '</td><td style="color:' + col(r.open) + '">' + sh(r.open) + '</td><td style="color:' + col(r.o.total) + '">' + sh(r.o.total) + '</td></tr>';
+            return '<tr><td class="pf-l">' + (ic ? '<img class="pf-ti" src="' + esc(ic) + '" alt="">' : '') + esc(r.k) + '</td><td>' + r.o.n + '</td><td>' + (r.wr == null ? '\u2014' : r.wr.toFixed(0) + '%') + '</td><td>' + (r.pf == null ? '\u2014' : (r.pf === Infinity ? '\u221e' : r.pf.toFixed(2))) + '</td><td style="color:' + col(r.o.real) + '">' + sh(r.o.real) + '</td><td style="color:' + col(r.o.open) + '">' + sh(r.o.open) + '</td><td style="color:' + col(r.total) + '">' + sh(r.total) + '</td></tr>';
         }).join('');
 
         // ---- contributors / detractors ----
@@ -3654,7 +3672,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 var d = new Date(best.t), px = best.f * r.width;
                 cx.style.display = dot.style.display = tip.style.display = 'block';
                 cx.style.left = px + 'px'; dot.style.left = px + 'px'; dot.style.top = (best.y / 120 * r.height) + 'px';
-                tip.innerHTML = '<b>' + d.getDate() + ' ' + MSn[d.getMonth()] + ' ' + d.getFullYear() + '</b><span style="color:' + col(best.v) + '">' + (best.start ? 'Start' : 'Cumulative ' + sh(best.v)) + '</span>' + (best.start ? '' : '<span>' + esc(best.sym) + ' <i style="color:' + col(best.pnl) + ';font-style:normal">' + sh(best.pnl) + '</i></span>');
+                tip.innerHTML = '<b>' + d.getDate() + ' ' + MSn[d.getMonth()] + ' ' + d.getFullYear() + '</b><span style="color:' + col(best.v) + '">' + (best.start ? 'Start' : (best.today ? 'Today \u00b7 ' : 'Cumulative ') + sh(best.v)) + '</span>' + (best.start || best.today ? '' : '<span>' + esc(best.sym) + ' <i style="color:' + col(best.pnl) + ';font-style:normal">' + sh(best.pnl) + '</i></span>');
                 var tw = tip.offsetWidth, left = Math.max(0, Math.min(r.width - tw, px - tw / 2));
                 tip.style.left = left + 'px';
             };
@@ -9365,7 +9383,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             const ex = it && it.expiry ? new Date(it.expiry) : null;
             if (!ex || isNaN(ex.getTime())) return;
             const y = ex.getFullYear(), m = ex.getMonth(), d = ex.getDate(), k = dKey(y, m, d);
-            (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "sub_" + (it.id ?? i), rowIndex: null, virtual: true, name: "\ud83d\udd01 " + (it.name || "Subscription"), dateRangeText: fmtDMY(y, m, d), daysCount: "", note: "Subscription renewal" + (it.price ? " \u00b7 " + subMoney(it.price) : ""), imageUrl: "", type: "Renewal", location: "", effect: "", badgeCategory: "economic", theme: { bg: "#d9a441", fg: "#141414" } });
+            (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "sub_" + (it.id ?? i), rowIndex: null, virtual: true, name: it.name || "Subscription", icon: "arrow-repeat", dateRangeText: fmtDMY(y, m, d), daysCount: "", note: "Subscription renewal" + (it.price ? " \u00b7 " + subMoney(it.price) : ""), imageUrl: "", type: "Renewal", location: "", effect: "", badgeCategory: "economic", theme: { bg: "#000000", fg: "#f8fafc" } });
         });
     }
     function upcomingReminders(daysAhead, daysBack) {
@@ -9393,11 +9411,11 @@ outgoingPane.style.transform = 'translateX(100%)';
         if (!host) return;
         if (!list.length) { host.style.display = "none"; host.innerHTML = ""; return; }
         host.style.display = "";
-        host.innerHTML = `<div class="jp-notice-h">\ud83d\udd14 Upcoming <b>${list.length}</b></div><div class="jp-notice-list">` + list.map((x, i) => {
+        host.innerHTML = `<div class="jp-notice-h"><i class="bi bi-bell-fill"></i> Upcoming <b>${list.length}</b></div><div class="jp-notice-list">` + list.map((x, i) => {
             const t = String(x.it.type || "").toLowerCase(), cls = x.diff < 0 ? " late" : x.diff <= 1 ? " soon" : "";
             const label = x.it.virtual ? "Renewal" : (x.it.type || "");
             const note = x.it.virtual ? (x.it.note.split(" \u00b7 ")[1] || "") : "";
-            return `<button type="button" class="jp-notice-item${cls}" data-i="${i}"><span class="jp-ni-t">${escAttr(x.it.name)}<small>${escAttr(label)}${!x.it.virtual && x.it.note ? " \u00b7 " + escAttr(x.it.note) : ""}</small></span><span class="jp-ni-w">${whenText(x.diff)}${note ? "<b>" + escAttr(note) + "</b>" : ""}</span></button>`;
+            return `<button type="button" class="jp-notice-item${cls}" data-i="${i}"><span class="jp-ni-t"><i class="bi bi-${x.it.virtual ? "arrow-repeat" : t === "dividend" ? "cash-coin" : t === "interest" ? "percent" : "hourglass-split"}"></i> ${escAttr(x.it.name)}<small>${escAttr(label)}${!x.it.virtual && x.it.note ? " \u00b7 " + escAttr(x.it.note) : ""}</small></span><span class="jp-ni-w">${whenText(x.diff)}${note ? "<b>" + escAttr(note) + "</b>" : ""}</span></button>`;
         }).join("") + "</div>";
         host.querySelectorAll(".jp-notice-item").forEach(btn => btn.addEventListener("click", () => {
             const x = list[+btn.dataset.i]; if (!x) return;
@@ -9819,7 +9837,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         if (!detailEl) return;
         const list = Array.isArray(holidays) ? holidays : holidays ? [holidays] : [];
         if (list.length > 0) {
-            detailEl.innerHTML = list.map((h, i) => `<div style="margin-bottom:${i < list.length - 1 ? "6px" : "0"}"><div class="jp-cal-detail-title">${h.name} (${h.dateRangeText}${h.daysCount ? " • " + h.daysCount : ""})</div><div class="jp-cal-detail-meta">${h.note || ""}</div></div>`).join("");
+            detailEl.innerHTML = list.map((h, i) => `<div style="margin-bottom:${i < list.length - 1 ? "6px" : "0"}"><div class="jp-cal-detail-title">${h.icon ? `<i class="bi bi-${h.icon}"></i> ` : ""}${h.name} (${h.dateRangeText}${h.daysCount ? " • " + h.daysCount : ""})</div><div class="jp-cal-detail-meta">${h.note || ""}</div></div>`).join("");
             return;
         }
         const mAbs = typeof absMFallback === "number" ? absMFallback : currentAbsMonth;
@@ -9847,7 +9865,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                 cell.classList.add("is-holiday");
                 cell.style.backgroundColor = pH.theme.bg; cell.style.color = pH.theme.fg;
                 if (bgImg) { cell.classList.add("has-bg-img"); cell.style.backgroundImage = `url("${bgImg}")`; }
-                const tag = document.createElement("div"); tag.className = "jp-cal-tag"; tag.textContent = c.holidays.map(it => it.name).join(" • ");
+                const tag = document.createElement("div"); tag.className = "jp-cal-tag"; tag.innerHTML = c.holidays.map(it => (it.icon ? `<i class="bi bi-${it.icon}"></i> ` : "") + escAttr(it.name)).join(" • ");
                 cell.appendChild(tag);
                 cell.addEventListener("mouseenter", () => { userHoveredDetail = true; renderDetailBox(c.holidays, absM); });
             }
