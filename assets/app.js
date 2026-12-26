@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.42";
+      const APP_VERSION = "v1.43";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -601,6 +601,7 @@
         list.innerHTML = "<div class='cat-row'><div class='name-cell' style='color:rgba(var(--k-255-255-255),0.4)'>No data for this month</div></div>";
         buildColHdr();
         if (typeof applyLayout === "function") applyLayout();
+        window.__detAltRender && window.__detAltRender();
         return;
       }
 
@@ -654,6 +655,7 @@
       buildColHdr();
       buildRingsForMonth(mains);
       if (typeof applyLayout === "function") applyLayout();
+      window.__detAltRender && window.__detAltRender();
     }
     
     var cachedBudgetMap = null;
@@ -665,6 +667,121 @@
     };
 
     var MONTH_ABBR = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+    /* ===== Detail tab: Card / Table / Performance toggle ===== */
+    (function(){
+      var mode = "card";
+      function monthRow(y, m){ var d = new Date(y, m, 1); return findSheetRowForMonth(d.getFullYear(), d.getMonth()); }
+      function buildGroups(){
+        var mains = [];
+        for (var i = 3; i <= 9; i++) if (headers[i] && !isExcludedLabel(headers[i])) mains.push({ idx: i, name: headers[i], icon: iconURLs[i] || "", subs: [] });
+        for (var j = 10; j <= 36; j++) {
+          var l = headers[j];
+          if (l && !isExcludedLabel(l)) {
+            var par = mains.find(function(m){ return m.name === SUB_TO_MAIN_MAP[l]; }) || mains[mains.length - 1];
+            par && par.subs.push({ idx: j, name: l, icon: iconURLs[j] || "" });
+          }
+        }
+        return mains;
+      }
+      function val(row, idx){ return row ? Math.abs(Number(row[idx]) || 0) : 0; }
+      function groupVal(row, g){ return val(row, g.idx); }
+      function delta(curr, base){
+        if (!base) return { html: "\u2014", cls: "flat", amt: "" };
+        var pct = (curr - base) / Math.abs(base) * 100;
+        var amt = curr - base;
+        if (Math.abs(pct) < 0.5) return { html: "\u00b10%", cls: "flat", amt: "" };
+        var up = pct > 0;
+        return { html: '<i class="bi bi-caret-' + (up ? "up" : "down") + '-fill"></i>' + Math.abs(pct).toFixed(0) + "%", cls: up ? "up" : "down", amt: (up ? "+" : "\u2212") + fmtK(Math.abs(amt)) };
+      }
+      function iconEl(item){ var w = document.createElement("span"); w.className = "dv-ico"; w.appendChild(makeIcon(item.icon, item.name ? item.name.charAt(0) : "\u2022")); return w; }
+      function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+      function renderTable(host, y, m, groups){
+        var cols = [];
+        for (var k = 5; k >= 0; k--) { var d = new Date(y, m - k, 1); cols.push({ y: d.getFullYear(), m: d.getMonth(), row: findSheetRowForMonth(d.getFullYear(), d.getMonth()) }); }
+        var html = '<div class="dv-scroll"><table class="dv-table"><thead><tr><th class="dv-first">Category</th>' + cols.map(function(c){ return "<th>" + MONTH_ABBR[c.m] + "<small>'" + String(c.y).slice(-2) + "</small></th>"; }).join("") + "</tr></thead><tbody>";
+        var totals = cols.map(function(){ return 0; });
+        groups.forEach(function(g, gi){
+          var vals = cols.map(function(c){ return groupVal(c.row, g); });
+          if (!vals.some(function(v){ return v; })) return;
+          vals.forEach(function(v, i){ totals[i] += v; });
+          var mx = Math.max.apply(null, vals);
+          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span><span class="dv-name" data-gi="' + gi + '">' + esc(g.name) + "</span></td>" + vals.map(function(v, i){ return '<td class="' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+          g.subs.forEach(function(sb){
+            var sv = cols.map(function(c){ return val(c.row, sb.idx); });
+            if (!sv.some(function(v){ return v; })) return;
+            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first"><span class="dv-name">' + esc(sb.name) + "</span></td>" + sv.map(function(v, i){ return '<td class="' + (i === sv.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+          });
+        });
+        html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr></tbody></table></div>";
+        host.innerHTML = html;
+      }
+
+      function renderPerf(host, y, m, groups){
+        var cur = monthRow(y, m), prev = monthRow(y, m - 1), ly = monthRow(y - 1, m);
+        var rows = [], tc = 0, tp = 0, tl = 0;
+        groups.forEach(function(g, gi){
+          var c = groupVal(cur, g), p = groupVal(prev, g), l = groupVal(ly, g);
+          if (!c && !p && !l) return;
+          tc += c; tp += p; tl += l;
+          rows.push({ g: g, gi: gi, c: c, p: p, l: l });
+        });
+        var dm = delta(tc, tp), dy = delta(tc, ly ? tl : 0);
+        var html = '<div class="dv-kpis">' +
+          '<div class="dv-kpi"><div class="dv-kl">This month</div><div class="dv-kv">' + fmtK(tc) + "</div></div>" +
+          '<div class="dv-kpi"><div class="dv-kl">vs last month</div><div class="dv-kv pct-val ' + dm.cls + '">' + dm.html + '</div><div class="dv-ks">' + (prev ? fmtK(tp) : "no data") + "</div></div>" +
+          '<div class="dv-kpi"><div class="dv-kl">vs last year</div><div class="dv-kv pct-val ' + dy.cls + '">' + (ly ? dy.html : "\u2014") + '</div><div class="dv-ks">' + (ly ? fmtK(tl) : "no data") + "</div></div></div>";
+        html += '<div class="dv-scroll"><table class="dv-table dv-perf"><thead><tr><th class="dv-first">Category</th><th>Now</th><th>MoM</th><th>YoY</th></tr></thead><tbody>';
+        var maxC = Math.max.apply(null, rows.map(function(r){ return r.c; }).concat([1]));
+        rows.sort(function(a, b){ return b.c - a.c; });
+        rows.forEach(function(r){
+          var dM = delta(r.c, r.p), dY = delta(r.c, r.l);
+          html += '<tr class="dv-main" data-g="' + r.gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span><span class="dv-name">' + esc(r.g.name) + '</span><span class="dv-bar"><i style="width:' + Math.max(2, r.c / maxC * 100).toFixed(0) + '%"></i></span></td><td class="dv-cur">' + (r.c ? fmtK(r.c) : "\u2014") + '</td><td><span class="pct-val ' + dM.cls + '">' + dM.html + '</span><small>' + dM.amt + '</small></td><td><span class="pct-val ' + dY.cls + '">' + dY.html + '</span><small>' + dY.amt + "</small></td></tr>";
+          r.g.subs.forEach(function(sb){
+            var c = val(cur, sb.idx), p = val(prev, sb.idx), l = val(ly, sb.idx);
+            if (!c && !p && !l) return;
+            var sM = delta(c, p), sY = delta(c, l);
+            html += '<tr class="dv-sub" data-g="' + r.gi + '"><td class="dv-first"><span class="dv-name">' + esc(sb.name) + '</span></td><td class="dv-cur">' + (c ? fmtK(c) : "\u2014") + '</td><td><span class="pct-val ' + sM.cls + '">' + sM.html + '</span></td><td><span class="pct-val ' + sY.cls + '">' + sY.html + "</span></td></tr>";
+          });
+        });
+        html += "</tbody></table></div>";
+        host.innerHTML = html;
+      }
+
+      function bindExpand(host){
+        host.querySelectorAll("tr.dv-main").forEach(function(tr){
+          tr.addEventListener("click", function(){
+            var open = tr.classList.toggle("open");
+            var chev = tr.querySelector(".dv-chev");
+            chev && (chev.className = "dv-chev bi " + (open ? "bi-chevron-down" : "bi-chevron-right"));
+            host.querySelectorAll('tr.dv-sub[data-g="' + tr.dataset.g + '"]').forEach(function(s){ s.classList.toggle("show", open); });
+          });
+        });
+      }
+
+      function apply(){
+        var tg = document.getElementById("det-view-toggle"), host = document.getElementById("det-alt-view");
+        if (!tg || !host) return;
+        tg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b.dataset.v === mode); });
+        var card = mode === "card";
+        ["col-hdr", "cat-list"].forEach(function(id){ var e = document.getElementById(id); e && (e.style.display = card ? "" : "none"); });
+        var ex = document.getElementById("expand-btn"); ex && (ex.style.visibility = card ? "" : "hidden");
+        host.style.display = card ? "none" : "block";
+        if (card) return;
+        if (typeof sheetData === "undefined" || !sheetData || !sheetData.length) { host.innerHTML = '<div class="dv-empty">Loading...</div>'; return; }
+        var y = monthPickerState.selectedYear, m = monthPickerState.selectedMonth, groups = buildGroups();
+        if (!monthRow(y, m)) { host.innerHTML = '<div class="dv-empty">No data for this month</div>'; return; }
+        mode === "table" ? renderTable(host, y, m, groups) : renderPerf(host, y, m, groups);
+        bindExpand(host);
+      }
+      window.__detAltRender = function(){ mode !== "card" && apply(); };
+      window.setDetailView = function(v){ mode = v; apply(); };
+      document.addEventListener("click", function(e){
+        var b = e.target.closest && e.target.closest("#det-view-toggle button");
+        b && window.setDetailView(b.dataset.v);
+      });
+    })();
     function expenseNavigateMonth(delta){var newMonth=monthPickerState.selectedMonth+delta,newYear=monthPickerState.selectedYear;newMonth>11?(newMonth=0,newYear++):newMonth<0&&(newMonth=11,newYear--);var today=new Date,isFuture=newYear>today.getFullYear()||newYear===today.getFullYear()&&newMonth>today.getMonth();delta>0&&isFuture||(monthPickerState.selectedMonth=newMonth,monthPickerState.selectedYear=newYear,expenseUpdateMonthPickerLabel(),"function"==typeof filterCatListByMonth&&filterCatListByMonth())}function expenseUpdateMonthPickerLabel(){var label=document.getElementById("month-picker-label");label&&(label.textContent=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][monthPickerState.selectedMonth]+" "+monthPickerState.selectedYear);var leftBtn=document.querySelector(".mp-btn-prev");leftBtn&&(leftBtn.disabled=!1,leftBtn.style.opacity="1",leftBtn.style.cursor="pointer",leftBtn.style.pointerEvents="auto");var today=new Date,isAtCurrent=monthPickerState.selectedYear===today.getFullYear()&&monthPickerState.selectedMonth===today.getMonth(),rightBtn=document.querySelector(".mp-btn-next");rightBtn&&(rightBtn.disabled=isAtCurrent,rightBtn.style.opacity=isAtCurrent?"0.3":"1",rightBtn.style.cursor=isAtCurrent?"not-allowed":"pointer",rightBtn.style.pointerEvents=isAtCurrent?"none":"auto")}function expenseToggleMonthPickerFull(e){e.stopPropagation();var popup=document.getElementById("month-picker-full"),isOpen=popup.classList.contains("open");if(document.querySelectorAll(".month-picker-full, .col-menu").forEach(function(m){m.classList.remove("open")}),!isOpen){var rect=e.currentTarget.getBoundingClientRect();popup.style.top=rect.bottom+6+"px",popup.style.left=rect.left+"px",popup.classList.add("open"),monthPickerState.fullPickerViewYear=monthPickerState.selectedYear,expenseRenderMonthPickerFullGrid()}}function expenseRenderMonthPickerFullGrid(){var yearLabel=document.getElementById("mpf-year-label"),grid=document.getElementById("mpf-grid");if(yearLabel&&grid){yearLabel.textContent=monthPickerState.fullPickerViewYear,grid.innerHTML="";for(var fullNames=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],today=new Date,m=0;m<12;m++){var cell=document.createElement("div");cell.className="mpf-month-cell";var isFuture=monthPickerState.fullPickerViewYear>today.getFullYear()||monthPickerState.fullPickerViewYear===today.getFullYear()&&m>today.getMonth();m===today.getMonth()&&monthPickerState.fullPickerViewYear===today.getFullYear()&&cell.classList.add("current-month"),m===monthPickerState.selectedMonth&&monthPickerState.fullPickerViewYear===monthPickerState.selectedYear&&cell.classList.add("selected"),isFuture&&cell.classList.add("disabled"),cell.textContent=fullNames[m],isFuture||function(monthIdx){cell.addEventListener("click",function(e){e.stopPropagation(),monthPickerState.selectedMonth=monthIdx,monthPickerState.selectedYear=monthPickerState.fullPickerViewYear,expenseUpdateMonthPickerLabel(),document.getElementById("month-picker-full").classList.remove("open"),filterCatListByMonth()})}(m),grid.appendChild(cell)}}}function expenseMpfNavigateYear(delta,e){e.stopPropagation(),monthPickerState.fullPickerViewYear+=delta,expenseRenderMonthPickerFullGrid()}
     function toggleMonthPickerFull(e){e.stopPropagation();var popup=document.getElementById("month-picker-full"),isOpen=popup.classList.contains("open");if(document.querySelectorAll(".month-picker-full, .col-menu").forEach(function(m){m.classList.remove("open")}),!isOpen){var rect=e.currentTarget.getBoundingClientRect();popup.style.top=rect.bottom+6+"px",popup.style.left=rect.left+"px",popup.classList.add("open"),monthPickerState.fullPickerViewYear=monthPickerState.selectedYear,renderMonthPickerFullGrid()}}function renderMonthPickerFullGrid(){var yearLabel=document.getElementById("mpf-year-label"),grid=document.getElementById("mpf-grid");if(yearLabel&&grid){yearLabel.textContent=monthPickerState.fullPickerViewYear,grid.innerHTML="";for(var fullNames=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],today=new Date,m=0;m<12;m++){var cell=document.createElement("div");cell.className="mpf-month-cell";var isFuture=monthPickerState.fullPickerViewYear>today.getFullYear()||monthPickerState.fullPickerViewYear===today.getFullYear()&&m>today.getMonth();m===today.getMonth()&&monthPickerState.fullPickerViewYear===today.getFullYear()&&cell.classList.add("current-month"),m===monthPickerState.selectedMonth&&monthPickerState.fullPickerViewYear===monthPickerState.selectedYear&&cell.classList.add("selected"),isFuture&&cell.classList.add("disabled"),cell.textContent=fullNames[m],isFuture||function(monthIdx){cell.addEventListener("click",function(e){e.stopPropagation(),monthPickerState.selectedMonth=monthIdx,monthPickerState.selectedYear=monthPickerState.fullPickerViewYear,updateMonthPickerLabel(),document.getElementById("month-picker-full").classList.remove("open"),filterCatListByMonth()})}(m),grid.appendChild(cell)}}}function mpfNavigateYear(delta,e){e.stopPropagation(),monthPickerState.fullPickerViewYear+=delta,renderMonthPickerFullGrid()}
     document.addEventListener("click",function(){document.querySelectorAll(".month-picker-full").forEach(function(m){m.classList.remove("open")})}),document.addEventListener("DOMContentLoaded",function(){expenseUpdateMonthPickerLabel(),"function"==typeof loadCatListForMonth&&loadCatListForMonth()});
@@ -1199,7 +1316,7 @@
     function iconFor(name){for(var n=(name||"").toLowerCase(),palette=["#7c6cff","#f472b6","#14b8a6","#fbbf24","#60a5fa","#f87171","#a78bfa"],hash=0,j=0;j<n.length;j++)hash=31*hash+n.charCodeAt(j)>>>0;return{bg:palette[hash%palette.length],ltr:(name||"?").trim().charAt(0).toUpperCase()||"?"}}
     var lastLoadedItems=[],globalSubItems=[],globalTxItems=[];
     function loadSubscriptions(){var totalVal=document.getElementById("sub-total-val"),totalExclVal=document.getElementById("sub-total-excl-val"),loadingEl=document.getElementById("sub-loading");document.getElementById("sub-list"),loadingEl&&(loadingEl.style.display="block"),totalVal&&(totalVal.classList.add("sub-loading-pulse"),totalVal.textContent="—"),totalExclVal&&(totalExclVal.classList.add("sub-loading-pulse"),totalExclVal.textContent="—"),fetch(CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(text){var rows=text.split("\n").filter(function(l){return l.trim()}).map(csvRow);rows=rows.slice(1);var items=[];rows.forEach(function(cols,index){if(parseBool(cols[COL_ACTIVE])){var rawName=(cols[COL_NAME]||"").trim();if(rawName){var name=stripEmoji(rawName)||rawName,price=parseAmt(cols[COL_PRICE]),startdate=parseSheetDate(cols[COL_START]||""),expiry=parseSheetDate(cols[COL_EXPIRY]||""),iconUrl=(cols[COL_ICON]||"").trim();items.push({id:index,name,price,startdate,expiry,iconUrl})}}});var priorityKeywords=["youtube","netflix","icloud"];function isPriorityItem(item){var nameLower=(item.name||"").toLowerCase();return priorityKeywords.some(function(keyword){return-1!==nameLower.indexOf(keyword)})}items.sort(function(a,b){var aPriority=isPriorityItem(a),bPriority=isPriorityItem(b);if(aPriority&&!bPriority)return-1;if(!aPriority&&bPriority)return 1;var now=Date.now(),timeA=a.expiry?new Date(a.expiry).getTime():1/0,timeB=b.expiry?new Date(b.expiry).getTime():1/0;return isNaN(timeA)&&(timeA=1/0),isNaN(timeB)&&(timeB=1/0),Math.abs(timeA-now)-Math.abs(timeB-now)}),lastLoadedItems=items,globalSubItems=items,totalVal&&totalVal.classList.remove("sub-loading-pulse"),totalExclVal&&totalExclVal.classList.remove("sub-loading-pulse"),renderSubscriptions(items);var now=new Date,hh=String(now.getHours()).padStart(2,"0"),mm=String(now.getMinutes()).padStart(2,"0"),lastUpdatedEl=document.getElementById("sub-last-updated");lastUpdatedEl&&(lastUpdatedEl.textContent=hh+":"+mm+" ago")}).catch(function(err){totalVal&&totalVal.classList.remove("sub-loading-pulse"),totalExclVal&&totalExclVal.classList.remove("sub-loading-pulse");var errLoadingEl=document.getElementById("sub-loading");errLoadingEl&&(errLoadingEl.style.display="block",errLoadingEl.textContent="Error: "+err.message)})}
-    function renderSubscriptions(items){globalSubItems=items,document.getElementById("sub-loading").style.display="none";var listEl=document.getElementById("sub-list");if(listEl.innerHTML="",!items.length){var empty=document.createElement("div");empty.id="sub-empty",empty.textContent="No active subscriptions found.",listEl.appendChild(empty)}var isMobile=window.innerWidth<=1024,total=0,totalExclKfs=0;function animateNumber(elementId,targetVal){var el=document.getElementById(elementId);if(el){var formattedStr=fmtFull(targetVal);el.innerHTML="",el.classList.add("sub-num-container");for(var i=0;i<formattedStr.length;i++){var char=formattedStr[i],charSpan=document.createElement("span");if(charSpan.className="sub-char-box",/\d/.test(char)){var digit=parseInt(char,10),reel=document.createElement("span");reel.className="sub-digit-reel";for(var stripHtml="",d=0;d<=9;d++)stripHtml+='<span class="sub-digit-item">'+d+"</span>";reel.innerHTML=stripHtml;var delay=.04*i+"s";reel.style.animationDelay=delay,reel.style.setProperty("--target-y","-"+10*digit+"%"),reel.classList.add("roll-up"),charSpan.appendChild(reel)}else charSpan.className="sub-char-static",charSpan.textContent=char;el.appendChild(charSpan)}}}items.forEach(function(item,index){total+=item.price,item.name.toLowerCase().indexOf("kungfu stocks pro")<0&&(totalExclKfs+=item.price);var icon=iconFor(item.name),swipeContainer=document.createElement("div");swipeContainer.className="sub-swipe-container sub-row-animate",swipeContainer.style.animationDelay=.05*index+"s";var itemId=item.id||index;swipeContainer.setAttribute("data-id",itemId);var editAction=document.createElement("div");editAction.className="sub-edit-action",editAction.style.position="absolute",editAction.style.right="60px",editAction.style.top="0",editAction.style.bottom="0",editAction.style.width="60px",editAction.addEventListener("click",function(e){e.preventDefault(),e.stopPropagation(),editSubscription(itemId)}),editAction.addEventListener("touchend",function(e){e.preventDefault(),e.stopPropagation(),editSubscription(itemId)},{passive:!1}),editAction.innerHTML='\n                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">\n                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>\n                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>\n                </svg>\n            ';var deleteAction=document.createElement("div");deleteAction.className="sub-delete-action",deleteAction.style.position="absolute",deleteAction.style.right="0px",deleteAction.style.top="0",deleteAction.style.bottom="0",deleteAction.style.width="60px",deleteAction.addEventListener("click",function(e){e.preventDefault(),e.stopPropagation(),deleteSubscription(itemId)}),deleteAction.addEventListener("touchend",function(e){e.preventDefault(),e.stopPropagation(),deleteSubscription(itemId)},{passive:!1}),deleteAction.innerHTML='\n                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">\n                <polyline points="3 6 5 6 21 6"></polyline>\n                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>\n                <line x1="10" y1="11" x2="10" y2="17"></line>\n                <line x1="14" y1="11" x2="14" y2="17"></line>\n                </svg>\n            ';var row=document.createElement("div");row.className="subs-row",row.style.outline="none",row.style.position="relative",row.style.borderRadius="10px",row.style.overflow="hidden",row.style.backgroundImage="linear-gradient(rgba(255,255,255,0.08), rgba(255,255,255,0.08))",row.style.backgroundSize="100% 0.5px",row.style.backgroundRepeat="no-repeat",row.style.backgroundPosition="center bottom";var nowTime=Date.now(),startTime=item.startdate?new Date(item.startdate).getTime():nowTime,expiryTime=item.expiry?new Date(item.expiry).getTime():nowTime,progressPct=100;progressPct=expiryTime>startTime?Math.max(0,Math.min(100,(nowTime-startTime)/(expiryTime-startTime)*100)):expiryTime<=nowTime?100:0;var progLine=document.createElement("div");progLine.style.position="absolute",progLine.style.bottom="0",progLine.style.left="0",progLine.style.height="1px",progLine.style.width=progressPct+"%",progLine.style.backgroundImage="linear-gradient(to right, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.8))",progLine.style.borderTopRightRadius="9999px",progLine.style.borderBottomRightRadius="9999px",progLine.style.zIndex="2";var el,fallbackIcon,iconEl=document.createElement("div");if(iconEl.className="sub-icon sub-icon-animate",iconEl.style.animationDelay=.05*index+.1+"s",item.iconUrl){iconEl.style.background="rgba(255,255,255,0.08)";var imgEl=document.createElement("img");imgEl.src=item.iconUrl,imgEl.style.width="100%",imgEl.style.height="100%",imgEl.style.objectFit="contain",imgEl.style.borderRadius="50%",imgEl.onerror=(el=iconEl,fallbackIcon=icon,function(){el.style.background=fallbackIcon.bg,el.textContent=fallbackIcon.ltr,el.style.display="flex",el.style.alignItems="center",el.style.justifyContent="center"}),iconEl.appendChild(imgEl),iconEl.style.display="flex",iconEl.style.alignItems="center",iconEl.style.justifyContent="center"}else iconEl.style.background=icon.bg,iconEl.textContent=icon.ltr;var mid=document.createElement("div");mid.className="sub-mid";var nameRow=document.createElement("div");nameRow.className="sub-name-row";var nameLeft=document.createElement("div");nameLeft.className="sub-name-left";var nameEl=document.createElement("span");nameEl.className="sub-name",nameEl.textContent=window.innerWidth>480&&window.innerWidth<1100?getTabletName(item.name):getDisplayName(item.name,isMobile);var badge=document.createElement("span");badge.className="sub-badge",badge.textContent="Active",nameLeft.appendChild(nameEl),nameLeft.appendChild(badge);var priceEl=document.createElement("div");priceEl.className="sub-price",priceEl.innerHTML=fmtFull(item.price),nameRow.appendChild(nameLeft),nameRow.appendChild(priceEl);var expEl=document.createElement("div");expEl.className="sub-expiry",expEl.style.display="flex",expEl.style.alignItems="center",expEl.style.justifyContent="space-between",expEl.style.width="100%",expEl.innerHTML='<div class="sub-expiry-left" style="display: flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span>Expired: '+fmtExpiryDate(item.expiry)+'</span></div><span class="sub-price-unit" style="font-size: 14px; font-weight:300; color:rgba(var(--k-255-255-255),0.45);opacity: 0.8; text-align: right;">per month</span>',mid.appendChild(nameRow),mid.appendChild(expEl),row.appendChild(iconEl),row.appendChild(mid),row.appendChild(progLine),swipeContainer.appendChild(editAction),swipeContainer.appendChild(deleteAction),swipeContainer.appendChild(row),attachSwipeEvents(row,swipeContainer),listEl.appendChild(swipeContainer)}),animateNumber("sub-total-val",total),animateNumber("sub-total-excl-val",totalExclKfs),document.getElementById("sub-total-label").innerHTML=items.length+' <span class="hl-teal">active</span> subscription'+(1===items.length?"":"s"),document.getElementById("sub-total-excl-label").innerHTML=' <span class="hl-teal">Excl.</span> KungfuStocksPro'}
+    function renderSubscriptions(items){globalSubItems=items,"undefined"!=typeof CalEvents&&setTimeout(CalEvents.refreshBadge,0),document.getElementById("sub-loading").style.display="none";var listEl=document.getElementById("sub-list");if(listEl.innerHTML="",!items.length){var empty=document.createElement("div");empty.id="sub-empty",empty.textContent="No active subscriptions found.",listEl.appendChild(empty)}var isMobile=window.innerWidth<=1024,total=0,totalExclKfs=0;function animateNumber(elementId,targetVal){var el=document.getElementById(elementId);if(el){var formattedStr=fmtFull(targetVal);el.innerHTML="",el.classList.add("sub-num-container");for(var i=0;i<formattedStr.length;i++){var char=formattedStr[i],charSpan=document.createElement("span");if(charSpan.className="sub-char-box",/\d/.test(char)){var digit=parseInt(char,10),reel=document.createElement("span");reel.className="sub-digit-reel";for(var stripHtml="",d=0;d<=9;d++)stripHtml+='<span class="sub-digit-item">'+d+"</span>";reel.innerHTML=stripHtml;var delay=.04*i+"s";reel.style.animationDelay=delay,reel.style.setProperty("--target-y","-"+10*digit+"%"),reel.classList.add("roll-up"),charSpan.appendChild(reel)}else charSpan.className="sub-char-static",charSpan.textContent=char;el.appendChild(charSpan)}}}items.forEach(function(item,index){total+=item.price,item.name.toLowerCase().indexOf("kungfu stocks pro")<0&&(totalExclKfs+=item.price);var icon=iconFor(item.name),swipeContainer=document.createElement("div");swipeContainer.className="sub-swipe-container sub-row-animate",swipeContainer.style.animationDelay=.05*index+"s";var itemId=item.id||index;swipeContainer.setAttribute("data-id",itemId);var editAction=document.createElement("div");editAction.className="sub-edit-action",editAction.style.position="absolute",editAction.style.right="60px",editAction.style.top="0",editAction.style.bottom="0",editAction.style.width="60px",editAction.addEventListener("click",function(e){e.preventDefault(),e.stopPropagation(),editSubscription(itemId)}),editAction.addEventListener("touchend",function(e){e.preventDefault(),e.stopPropagation(),editSubscription(itemId)},{passive:!1}),editAction.innerHTML='\n                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">\n                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>\n                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>\n                </svg>\n            ';var deleteAction=document.createElement("div");deleteAction.className="sub-delete-action",deleteAction.style.position="absolute",deleteAction.style.right="0px",deleteAction.style.top="0",deleteAction.style.bottom="0",deleteAction.style.width="60px",deleteAction.addEventListener("click",function(e){e.preventDefault(),e.stopPropagation(),deleteSubscription(itemId)}),deleteAction.addEventListener("touchend",function(e){e.preventDefault(),e.stopPropagation(),deleteSubscription(itemId)},{passive:!1}),deleteAction.innerHTML='\n                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">\n                <polyline points="3 6 5 6 21 6"></polyline>\n                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>\n                <line x1="10" y1="11" x2="10" y2="17"></line>\n                <line x1="14" y1="11" x2="14" y2="17"></line>\n                </svg>\n            ';var row=document.createElement("div");row.className="subs-row",row.style.outline="none",row.style.position="relative",row.style.borderRadius="10px",row.style.overflow="hidden",row.style.backgroundImage="linear-gradient(rgba(255,255,255,0.08), rgba(255,255,255,0.08))",row.style.backgroundSize="100% 0.5px",row.style.backgroundRepeat="no-repeat",row.style.backgroundPosition="center bottom";var nowTime=Date.now(),startTime=item.startdate?new Date(item.startdate).getTime():nowTime,expiryTime=item.expiry?new Date(item.expiry).getTime():nowTime,progressPct=100;progressPct=expiryTime>startTime?Math.max(0,Math.min(100,(nowTime-startTime)/(expiryTime-startTime)*100)):expiryTime<=nowTime?100:0;var progLine=document.createElement("div");progLine.style.position="absolute",progLine.style.bottom="0",progLine.style.left="0",progLine.style.height="1px",progLine.style.width=progressPct+"%",progLine.style.backgroundImage="linear-gradient(to right, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.8))",progLine.style.borderTopRightRadius="9999px",progLine.style.borderBottomRightRadius="9999px",progLine.style.zIndex="2";var el,fallbackIcon,iconEl=document.createElement("div");if(iconEl.className="sub-icon sub-icon-animate",iconEl.style.animationDelay=.05*index+.1+"s",item.iconUrl){iconEl.style.background="rgba(255,255,255,0.08)";var imgEl=document.createElement("img");imgEl.src=item.iconUrl,imgEl.style.width="100%",imgEl.style.height="100%",imgEl.style.objectFit="contain",imgEl.style.borderRadius="50%",imgEl.onerror=(el=iconEl,fallbackIcon=icon,function(){el.style.background=fallbackIcon.bg,el.textContent=fallbackIcon.ltr,el.style.display="flex",el.style.alignItems="center",el.style.justifyContent="center"}),iconEl.appendChild(imgEl),iconEl.style.display="flex",iconEl.style.alignItems="center",iconEl.style.justifyContent="center"}else iconEl.style.background=icon.bg,iconEl.textContent=icon.ltr;var mid=document.createElement("div");mid.className="sub-mid";var nameRow=document.createElement("div");nameRow.className="sub-name-row";var nameLeft=document.createElement("div");nameLeft.className="sub-name-left";var nameEl=document.createElement("span");nameEl.className="sub-name",nameEl.textContent=window.innerWidth>480&&window.innerWidth<1100?getTabletName(item.name):getDisplayName(item.name,isMobile);var badge=document.createElement("span");badge.className="sub-badge",badge.textContent="Active",nameLeft.appendChild(nameEl),nameLeft.appendChild(badge);var priceEl=document.createElement("div");priceEl.className="sub-price",priceEl.innerHTML=fmtFull(item.price),nameRow.appendChild(nameLeft),nameRow.appendChild(priceEl);var expEl=document.createElement("div");expEl.className="sub-expiry",expEl.style.display="flex",expEl.style.alignItems="center",expEl.style.justifyContent="space-between",expEl.style.width="100%",expEl.innerHTML='<div class="sub-expiry-left" style="display: flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span>Expired: '+fmtExpiryDate(item.expiry)+'</span></div><span class="sub-price-unit" style="font-size: 14px; font-weight:300; color:rgba(var(--k-255-255-255),0.45);opacity: 0.8; text-align: right;">per month</span>',mid.appendChild(nameRow),mid.appendChild(expEl),row.appendChild(iconEl),row.appendChild(mid),row.appendChild(progLine),swipeContainer.appendChild(editAction),swipeContainer.appendChild(deleteAction),swipeContainer.appendChild(row),attachSwipeEvents(row,swipeContainer),listEl.appendChild(swipeContainer)}),animateNumber("sub-total-val",total),animateNumber("sub-total-excl-val",totalExclKfs),document.getElementById("sub-total-label").innerHTML=items.length+' <span class="hl-teal">active</span> subscription'+(1===items.length?"":"s"),document.getElementById("sub-total-excl-label").innerHTML=' <span class="hl-teal">Excl.</span> KungfuStocksPro'}
     function closeAllSwipeRows(){document.querySelectorAll(".sub-swipe-container").forEach(function(container){container.classList.remove("swiped");var cardRow=container.querySelector(".subs-row, .row");cardRow&&(cardRow.style.transition="transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",cardRow.style.transform="translateX(0px)");var btn=container.querySelector(".sub-delete-action");btn&&(btn.style.zIndex="1")})}
     function attachSwipeEvents(cardRow,container){var startX=0,currentX=0,isDragging=!1;function handleStart(clientX){document.querySelectorAll(".sub-swipe-container.swiped").forEach(function(el){if(!(window.matchMedia("(min-pointer: fine)").matches&&window.innerWidth>401)&&el!==container){el.classList.remove("swiped");var activeRow=el.querySelector(".subs-row, .row");activeRow&&(activeRow.style.transform="translateX(0px)");var activeDelBtn=el.querySelector(".sub-delete-action");activeDelBtn&&(activeDelBtn.style.zIndex="1");var activeEditBtn=el.querySelector(".sub-edit-action");activeEditBtn&&(activeEditBtn.style.zIndex="1")}}),startX=clientX,cardRow.style.transition="none"}function handleMove(clientX){var diffX=(currentX=clientX)-startX;if(diffX<0){var translateAmount=Math.max(diffX,-120);cardRow.style.transform="translateX("+translateAmount+"px)"}}function handleEnd(){var delBtn,editBtn,diffX=currentX-startX;(cardRow.style.transition="transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",diffX<-60)?(container.classList.add("swiped"),cardRow.style.transform="translateX(-120px)",(delBtn=container.querySelector(".sub-delete-action"))&&(delBtn.style.zIndex="3"),(editBtn=container.querySelector(".sub-edit-action"))&&(editBtn.style.zIndex="3")):(container.classList.remove("swiped"),cardRow.style.transform="translateX(0px)",(delBtn=container.querySelector(".sub-delete-action"))&&(delBtn.style.zIndex="1"),(editBtn=container.querySelector(".sub-edit-action"))&&(editBtn.style.zIndex="1"));startX=0,currentX=0}cardRow.addEventListener("touchstart",function(e){handleStart(e.touches[0].clientX)},{passive:!0}),cardRow.addEventListener("touchmove",function(e){handleMove(e.touches[0].clientX)},{passive:!0}),cardRow.addEventListener("touchend",function(){handleEnd()}),cardRow.addEventListener("mousedown",function(e){isDragging=!0,handleStart(e.clientX),cardRow.style.cursor="grabbing"}),window.addEventListener("mousemove",function(e){isDragging&&handleMove(e.clientX)}),window.addEventListener("mouseup",function(){isDragging&&(isDragging=!1,cardRow.style.cursor="grab",handleEnd())})}
     window.addEventListener("resize",function(){globalSubItems&&globalSubItems.length&&renderSubscriptions(globalSubItems)}),window.addEventListener("resize",function(){globalTxItems&&globalTxItems.length&&buildTxRow(globalTxItems)});
@@ -6992,6 +7109,102 @@ function renderAccordion(portfolioGroups) {
     let activeHoverIndex = -1;let animFrameId = null;
     function drawPnlChart(labels,currentData,previousData,lineWidth=1,isDaily=!1){const canvas=document.getElementById("pnlPerformanceChart"),tooltip=document.getElementById("pnl-chart-tooltip");if(!canvas)return;const ctx=canvas.getContext("2d");"undefined"!=typeof animFrameId&&animFrameId&&cancelAnimationFrame(animFrameId);const rect=canvas.getBoundingClientRect();canvas.width=2*rect.width,canvas.height=2*rect.height,ctx.scale(2,2);const width=rect.width,height=rect.height,chartWidth=width-10-10,chartHeight=height-38-25;let pulseRadius=0,startTime=null,activeHoverIndex=-1;const getChartCoordinates=()=>{const allValues=[...currentData,...previousData,0];let maxVal=Math.max(...allValues),minVal=Math.min(...allValues);maxVal===minVal&&(maxVal+=1,minVal-=1);const getY=val=>38+chartHeight-(val-minVal)/(maxVal-minVal)*chartHeight,getX=(index,total)=>10+index/(total-1||1)*chartWidth,buildPoints=data=>data.map((val,idx)=>({x:getX(idx,data.length),y:getY(val),val,label:labels[idx]}));return{currPoints:buildPoints(currentData),prevPoints:buildPoints(previousData),getX,getY}};requestAnimationFrame(function renderChart(timestamp){startTime||(startTime=timestamp);const elapsed=timestamp-startTime,progress=Math.min(elapsed/650,1),easeProgress=1-Math.pow(1-progress,3);ctx.clearRect(0,0,width,height);const coords=getChartCoordinates(),currPoints=coords.currPoints,prevPoints=coords.prevPoints,allValues=[...currentData,...previousData,0];let maxVal=Math.max(...allValues),minVal=Math.min(...allValues);maxVal===minVal&&(maxVal+=1,minVal-=1),ctx.strokeStyle="rgba(255, 255, 255, 0.05)",ctx.lineWidth=1,ctx.setLineDash([]);for(let i=0;i<=3;i++){const y=38+chartHeight/3*i;ctx.beginPath(),ctx.moveTo(10,y),ctx.lineTo(width-10,y),ctx.stroke()}let maxCurrIdx=-1;if(currentData.length>0){let maxValFound=-1/0;currentData.forEach((val,idx)=>{val>maxValFound&&val>0&&(maxValFound=val,maxCurrIdx=idx)})}if(currPoints.length>0&&easeProgress>0){const baselineY=height-25,visibleCount=Math.max(1,Math.floor(currPoints.length*easeProgress));ctx.save(),ctx.beginPath(),ctx.moveTo(currPoints[0].x,currPoints[0].y);for(let i=1;i<visibleCount;i++)ctx.lineTo(currPoints[i].x,currPoints[i].y);if(visibleCount<currPoints.length){const p1=currPoints[visibleCount-1],p2=currPoints[visibleCount],subProgress=currPoints.length*easeProgress-visibleCount,currX=p1.x+(p2.x-p1.x)*subProgress,currY=p1.y+(p2.y-p1.y)*subProgress;ctx.lineTo(currX,currY),ctx.lineTo(currX,baselineY)}else ctx.lineTo(currPoints[currPoints.length-1].x,baselineY);ctx.lineTo(currPoints[0].x,baselineY),ctx.closePath();const gradient=ctx.createLinearGradient(0,38,0,baselineY);gradient.addColorStop(0,`rgba(45, 212, 191, ${.35*easeProgress})`),gradient.addColorStop(1,"rgba(45, 212, 191, 0.0)"),ctx.fillStyle=gradient,ctx.fill(),ctx.clip(),ctx.strokeStyle=`rgba(255, 255, 255, ${.15*easeProgress})`,ctx.lineWidth=1,ctx.setLineDash([3,3]),currPoints.slice(0,visibleCount).forEach(pt=>{0!==pt.val&&(ctx.beginPath(),ctx.moveTo(pt.x,pt.y),ctx.lineTo(pt.x,baselineY),ctx.stroke())}),ctx.restore(),ctx.setLineDash([])}function drawSharpLine(points,color,strokeWidth,isCurrentSeries=!1){if(!points||0===points.length)return;const visibleCount=Math.max(1,Math.floor(points.length*easeProgress));ctx.beginPath(),ctx.strokeStyle=color,ctx.lineWidth=strokeWidth,ctx.lineJoin="miter",ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<visibleCount;i++)ctx.lineTo(points[i].x,points[i].y);if(visibleCount<points.length){const p1=points[visibleCount-1],p2=points[visibleCount],subProgress=points.length*easeProgress-visibleCount;ctx.lineTo(p1.x+(p2.x-p1.x)*subProgress,p1.y+(p2.y-p1.y)*subProgress)}ctx.stroke(),points.slice(0,visibleCount).forEach((pt,idx)=>{if(0===pt.val)return;const isHighest=isCurrentSeries&&idx===maxCurrIdx,isHovered=activeHoverIndex===idx;ctx.beginPath();const pointRadius=isHovered||isHighest?4.5:isDaily?3:3.5;ctx.arc(pt.x,pt.y,pointRadius,0,2*Math.PI),ctx.fillStyle=isHighest?"#f59e0b":isHovered?"#ffffff":color,ctx.fill(),ctx.lineWidth=1.2,ctx.strokeStyle="#0f172a",ctx.stroke()})}if(prevPoints.length>0&&drawSharpLine(prevPoints,"#94a3b8",lineWidth,!1),currPoints.length>0&&drawSharpLine(currPoints,"#2dd4bf",lineWidth,!0),progress>.8&&-1!==maxCurrIdx&&currPoints[maxCurrIdx]&&0!==currPoints[maxCurrIdx].val){const peak=currPoints[maxCurrIdx],peakText=(val=>{if(0===val)return"+0.0M₫";const absVal=Math.abs(val);let formatted=absVal>=1e9?(absVal/1e9).toFixed(1)+"B₫":(absVal/1e6).toFixed(1)+"M₫";return val>=0?"+"+formatted:"-"+formatted})(peak.val),peakAlpha=(progress-.8)/.2;ctx.save(),ctx.globalAlpha=peakAlpha,ctx.beginPath(),ctx.arc(peak.x,peak.y,4.5+pulseRadius,0,2*Math.PI),ctx.fillStyle=`rgba(245, 158, 11, ${Math.max(0,.45-pulseRadius/18)})`,ctx.fill(),ctx.font='700 14px "DM Sans", sans-serif';const badgeWidth=ctx.measureText(peakText).width+14,badgeX=Math.min(Math.max(peak.x-badgeWidth/2,10),width-10-badgeWidth),badgeY=peak.y-28;ctx.fillStyle="#f59e0b",ctx.textAlign="center",ctx.fillText(peakText,badgeX+badgeWidth/2,badgeY+14),ctx.restore()}if(-1!==activeHoverIndex&&currPoints[activeHoverIndex]){const hPt=currPoints[activeHoverIndex];ctx.strokeStyle="rgba(255, 255, 255, 0.4)",ctx.lineWidth=1,ctx.setLineDash([2,2]),ctx.beginPath(),ctx.moveTo(hPt.x,38),ctx.lineTo(hPt.x,height-25),ctx.stroke(),ctx.setLineDash([])}ctx.fillStyle="#64748b",ctx.font='12px "DM Sans", sans-serif',ctx.textAlign="center",labels.forEach((lbl,i)=>{if(isDaily){const dayNum=parseInt(lbl,10);[1,5,10,15,20,25,30].includes(dayNum)&&ctx.fillText(lbl,coords.getX(i,labels.length),height-6)}else ctx.fillText(lbl,coords.getX(i,labels.length),height-6)}),pulseRadius=(pulseRadius+.06)%9,animFrameId=requestAnimationFrame(renderChart)}),canvas.onmousemove=function(e){const rect=canvas.getBoundingClientRect(),mouseX=e.clientX-rect.left,currPoints=getChartCoordinates().currPoints;if(!currPoints||0===currPoints.length)return;let closestIdx=0,minDistance=1/0;if(currPoints.forEach((pt,idx)=>{const dist=Math.abs(pt.x-mouseX);dist<minDistance&&(minDistance=dist,closestIdx=idx)}),minDistance<35){activeHoverIndex=closestIdx;const pt=currPoints[closestIdx],prevVal=void 0!==previousData[closestIdx]?previousData[closestIdx]:0;if(tooltip){const formatTooltipVal=v=>{if(0===v)return"+0.0M₫";const absVal=Math.abs(v);let fmt=absVal>=1e9?(absVal/1e9).toFixed(1)+"B₫":(absVal/1e6).toFixed(1)+"M₫";return v>=0?"+"+fmt:"-"+fmt};tooltip.innerHTML=`\n          <div style="font-weight:700; margin-bottom:2px; color:#f8fafc;">${isDaily?"Day ":"Month "}${pt.label}</div>\n          <div style="color:#2dd4bf;">This: ${formatTooltipVal(pt.val)}</div>\n          <div style="color:#94a3b8;">Last: ${formatTooltipVal(prevVal)}</div>\n        `,tooltip.style.display="block";let tipX=pt.x-tooltip.offsetWidth/2;tipX=Math.max(5,Math.min(tipX,rect.width-tooltip.offsetWidth-5)),tooltip.style.left=`${tipX}px`,tooltip.style.top=`${Math.max(5,pt.y-45)}px`}}else activeHoverIndex=-1,tooltip&&(tooltip.style.display="none")},canvas.onmouseleave=function(){activeHoverIndex=-1,tooltip&&(tooltip.style.display="none")}}
 
+
+    /* ===== Calendar events: subscription renewals + manual reminders (dividend / interest / maturity) ===== */
+    var CalEvents = (function(){
+      var KEY = "calEvents_v1", TYPES = { renewal: { ic: "\ud83d\udd01", label: "Renewal" }, dividend: { ic: "\ud83d\udcb0", label: "Dividend" }, interest: { ic: "\ud83c\udfe6", label: "Interest" }, maturity: { ic: "\u23f3", label: "Maturity" }, other: { ic: "\ud83d\udccc", label: "Other" } };
+      var selectedDay = null, adding = false;
+      function pad(n){ return String(n).padStart(2, "0"); }
+      function key(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+      function parseKey(k){ var a = k.split("-"); return new Date(+a[0], +a[1] - 1, +a[2]); }
+      function load(){ try { var v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+      function save(list){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+      function dim(y, m){ return new Date(y, m + 1, 0).getDate(); }
+      function occurs(ev, d){
+        var b = parseKey(ev.date), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+        if (d < b) return false;
+        if (ev.repeat === "monthly") return day === Math.min(b.getDate(), dim(y, m));
+        if (ev.repeat === "yearly") return m === b.getMonth() && day === Math.min(b.getDate(), dim(y, m));
+        return key(d) === ev.date;
+      }
+      function on(dateKey){
+        var d = parseKey(dateKey), out = [];
+        (typeof globalSubItems !== "undefined" && globalSubItems || []).forEach(function(it){
+          if (it.expiry && !isNaN(new Date(it.expiry).getTime()) && key(new Date(it.expiry)) === dateKey) out.push({ type: "renewal", title: it.name, amount: it.price || 0, icon: it.iconUrl || "", sub: true });
+        });
+        load().forEach(function(ev){ if (occurs(ev, d)) out.push({ type: ev.type || "other", title: ev.title, amount: ev.amount || 0, id: ev.id, repeat: ev.repeat }); });
+        return out;
+      }
+      function today(){ var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
+      function upcoming(daysAhead, daysBack){
+        var t = today(), out = [];
+        for (var i = -(daysBack || 0); i <= daysAhead; i++) {
+          var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+          on(key(d)).forEach(function(e){ e.dateKey = key(d); e.diff = i; out.push(e); });
+        }
+        return out;
+      }
+      function when(diff){ return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : (diff === -1 ? "Yesterday" : -diff + " days ago"); }
+      function money(v){ return v ? (typeof fmtK === "function" ? fmtK(v) : v) : ""; }
+      function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+      function refreshBadge(){
+        var btn = document.getElementById("expense-calendar-btn");
+        if (!btn) return;
+        var n = upcoming(3, 0).length, b = btn.querySelector(".cal-badge");
+        if (!n) { b && b.remove(); return; }
+        if (!b) { b = document.createElement("span"); b.className = "cal-badge"; btn.appendChild(b); }
+        b.textContent = n > 9 ? "9+" : n;
+      }
+
+      function itemHtml(e, showDay){
+        var t = TYPES[e.type] || TYPES.other;
+        var ic = e.icon && /^https?:/i.test(e.icon) ? '<img src="' + esc(e.icon) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + t.ic + '\'))">' : t.ic;
+        var cls = e.diff < 0 ? " late" : e.diff <= 1 ? " soon" : "";
+        return '<div class="cal-ev' + cls + '"><span class="cal-ev-ic">' + ic + '</span><span class="cal-ev-t">' + esc(e.title) + '<small>' + t.label + (e.repeat && e.repeat !== "none" ? " \u00b7 " + e.repeat : "") + '</small></span><span class="cal-ev-w">' + (showDay ? esc(e.dateKey) : when(e.diff)) + (e.amount ? "<b>" + money(e.amount) + "</b>" : "") + "</span>" + (e.id ? '<button type="button" class="cal-ev-x" data-id="' + e.id + '" title="Delete">&times;</button>' : "") + "</div>";
+      }
+
+      function renderNotice(){
+        var host = document.getElementById("cal-notice");
+        if (!host) return;
+        var list, title;
+        if (selectedDay) { list = on(selectedDay).map(function(e){ e.dateKey = selectedDay; e.diff = Math.round((parseKey(selectedDay) - today()) / 864e5); return e; }); title = selectedDay; }
+        else { list = upcoming(14, 7); title = "Upcoming"; }
+        var html = '<div class="cal-notice-h"><span>\ud83d\udd14 ' + esc(title) + ' <b>' + list.length + '</b></span><span>' + (selectedDay ? '<button type="button" class="cal-lnk" data-act="all">All</button>' : "") + '<button type="button" class="cal-lnk" data-act="add">' + (adding ? "Cancel" : "+ Event") + "</button></span></div>";
+        if (adding) {
+          var dflt = selectedDay || key(today());
+          html += '<div class="cal-form"><input id="cal-f-title" placeholder="Title (e.g. VCB savings)" maxlength="60"><input id="cal-f-date" type="date" value="' + dflt + '"><select id="cal-f-type"><option value="dividend">Dividend</option><option value="interest">Interest</option><option value="maturity">Maturity</option><option value="other">Other</option></select><select id="cal-f-rep"><option value="none">One time</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><input id="cal-f-amt" type="number" inputmode="decimal" placeholder="Amount (optional)"><button type="button" class="cal-save" data-act="save">Save</button></div>';
+        }
+        html += '<div class="cal-ev-list">' + (list.length ? list.map(function(e){ return itemHtml(e, false); }).join("") : '<div class="cal-none">' + (selectedDay ? "No events on this day" : "Nothing in the next 14 days") + "</div>") + "</div>";
+        host.innerHTML = html;
+      }
+
+      function onClick(e){
+        var t = e.target;
+        var act = t.closest && t.closest("[data-act]");
+        if (act && act.closest("#cal-notice")) {
+          var a = act.dataset.act;
+          if (a === "add") { adding = !adding; renderNotice(); }
+          else if (a === "all") { selectedDay = null; renderNotice(); }
+          else if (a === "save") {
+            var title = (document.getElementById("cal-f-title").value || "").trim(), date = document.getElementById("cal-f-date").value;
+            if (!title || !date) { var f = document.getElementById(title ? "cal-f-date" : "cal-f-title"); f && f.focus(); return; }
+            var list = load();
+            list.push({ id: "e" + Date.now().toString(36), title: title, date: date, type: document.getElementById("cal-f-type").value, repeat: document.getElementById("cal-f-rep").value, amount: parseFloat(document.getElementById("cal-f-amt").value) || 0 });
+            save(list); adding = false; renderNotice(); refreshBadge(); window.__calRerender && window.__calRerender();
+          }
+          return;
+        }
+        var del = t.closest && t.closest(".cal-ev-x");
+        if (del) {
+          save(load().filter(function(x){ return x.id !== del.dataset.id; }));
+          renderNotice(); refreshBadge(); window.__calRerender && window.__calRerender();
+        }
+      }
+      document.addEventListener("click", onClick);
+      setTimeout(refreshBadge, 1500); setInterval(refreshBadge, 600000);
+      return { on: on, upcoming: upcoming, renderNotice: renderNotice, refreshBadge: refreshBadge, select: function(k){ selectedDay = (selectedDay === k ? null : k); renderNotice(); }, clearSelect: function(){ selectedDay = null; adding = false; }, selected: function(){ return selectedDay; } };
+    })();
     function openExpenseCalendarModal() {
       let modal = document.getElementById('expense-calendar-modal');
       if (!modal) {
@@ -7034,7 +7247,7 @@ function renderAccordion(portfolioGroups) {
           modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(var(--k-0-0-0),0.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:sans-serif;';
           
           modal.innerHTML = `
-              <div style="font-family:'DM Sans', sans-serif;background:rgba(var(--k-20-23-31),0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:0px solid rgba(var(--k-255-255-255),0.08);color:rgb(var(--k-248-249-250));padding:16px;border-radius:16px;width:440px;box-shadow:0 8px 32px rgba(0,0,0,0.5);">
+              <div style="font-family:'DM Sans', sans-serif;background:rgba(var(--k-20-23-31),0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:0px solid rgba(var(--k-255-255-255),0.08);color:rgb(var(--k-248-249-250));padding:16px;border-radius:16px;width:440px;max-height:94vh;overflow-y:auto;scrollbar-width:none;box-shadow:0 8px 32px rgba(0,0,0,0.5);">
                   <!-- Header Nav & Controls -->
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
                       <div style="display:flex;align-items:center;gap:12px;">
@@ -7052,6 +7265,7 @@ function renderAccordion(portfolioGroups) {
                       </div>
                   </div>
 
+                  <div id="cal-notice" class="cal-notice"></div>
                   <!-- Calendar Days Header -->
                   <div id="expense-days-header" style="display:grid;grid-template-columns:repeat(7, 1fr);text-align:center;font-size:13px;color:#64748b;margin-bottom:8px;font-weight:600;">
                       <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
@@ -7088,6 +7302,7 @@ function renderAccordion(portfolioGroups) {
       }
 
       modal.style.display = 'flex';
+      CalEvents.clearSelect();
       let currentNavDate = new Date();
       let currentView = 'daily';
       let expenseData = {};
@@ -7115,6 +7330,8 @@ function renderAccordion(portfolioGroups) {
           if (!grid) return;
           grid.innerHTML = "";
           triggerGridAnimation();
+          window.__calRerender = renderView;
+          CalEvents.renderNotice();
           
           const year = currentNavDate.getFullYear(), month = currentNavDate.getMonth();
           
@@ -7177,6 +7394,12 @@ function renderAccordion(portfolioGroups) {
                       <span style="font-size:13px;color:${styleConf.text};font-weight:600;">${day}</span>
                       <span style="font-size:13px;color:${styleConf.subText};margin-top:2px;font-weight:600;">${hasData ? formatVndShort(amount, 0) : "-0M"}</span>
                   `;
+                  const evs = CalEvents.on(dateStr);
+                  if (evs.length) {
+                      cell.style.position = "relative";
+                      cell.insertAdjacentHTML("beforeend", '<i class="cal-dot' + (CalEvents.selected() === dateStr ? " sel" : "") + '"></i>');
+                  }
+                  cell.addEventListener("click", () => { CalEvents.select(dateStr); renderView(); });
                   grid.appendChild(cell);
               }
 
@@ -7577,6 +7800,31 @@ function renderAccordion(portfolioGroups) {
     }
     $id("reloadBtn").addEventListener("click",loadTravelData);
 
+
+/* Stay/accommodation items: show their photos (links at the end of notes) under the item, like the detail banner */
+const STAY_CAT_RE = /hotel|accommodation|accomodation|stay|homestay|resort|villa|hostel|airbnb|lodg|lưu trú|khách sạn/i;
+function stayPhotosHTML(a) {
+  if (!a || !STAY_CAT_RE.test(String(a.category || ''))) return '';
+  const urls = extractImageUrlsFromNotes(a.notes || '');
+  if (!urls.length) return '';
+  const esc = u => String(u).replace(/"/g, '&quot;');
+  const imgs = urls.map((u, i) => `<img class="stay-photo" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-i="${i}" onerror="this.remove()">`).join('');
+  return `<div class="stay-photos${urls.length > 1 ? ' multi' : ''}" data-item-id="${a.id}">${imgs}${urls.length > 1 ? `<span class="stay-count">${urls.length} photos</span>` : ''}</div>`;
+}
+function openStayLightbox(urls, idx) {
+  const old = document.getElementById('stay-lightbox'); old && old.remove();
+  let i = idx;
+  const box = document.createElement('div');
+  box.id = 'stay-lightbox';
+  box.innerHTML = '<img alt=""><button type="button" class="sl-close">&times;</button>' + (urls.length > 1 ? '<button type="button" class="sl-nav sl-prev">&#8249;</button><button type="button" class="sl-nav sl-next">&#8250;</button><span class="sl-count"></span>' : '');
+  const img = box.querySelector('img'), cnt = box.querySelector('.sl-count');
+  const show = () => { img.src = urls[i]; cnt && (cnt.textContent = (i + 1) + ' / ' + urls.length); };
+  box.onclick = e => { if (e.target === box || e.target.classList.contains('sl-close')) box.remove(); };
+  box.querySelector('.sl-prev') && (box.querySelector('.sl-prev').onclick = () => { i = (i - 1 + urls.length) % urls.length; show(); });
+  box.querySelector('.sl-next') && (box.querySelector('.sl-next').onclick = () => { i = (i + 1) % urls.length; show(); });
+  show();
+  document.body.appendChild(box);
+}
     function openTrip(id, opts = {}) {
   const { scrollToTop = true } = opts;
   const t = trips.find(x => x.id === id);
@@ -7610,13 +7858,18 @@ function renderAccordion(portfolioGroups) {
       ${displayNote ? `<div class="act-note">${displayNote}</div>` : ""}
     </div>
     <div class="act-side">${a.code ? `<span class="code-chip">${a.code}</span>` : ""}<div class="act-amt ${a.expense ? "" : "zero"}">${a.expense ? fmtVND(a.expense) + "₫" : ""}</div></div>
-  </div>`;
+  </div>` + stayPhotosHTML(a);
 }).join("") + "</div></div>";
     }
     html += "</div>";
   });
   el.innerHTML = html + "</div>";
 
+  el.querySelectorAll(".stay-photos").forEach(box => {
+    const it = t.activities.find(x => x.id === box.dataset.itemId);
+    const urls = it ? extractImageUrlsFromNotes(it.notes || '') : [];
+    box.querySelectorAll('.stay-photo').forEach(im => im.onclick = e => { e.stopPropagation(); openStayLightbox(urls, parseInt(im.dataset.i, 10) || 0); });
+  });
   el.querySelectorAll(".act-card").forEach(c => c.onclick = () => {
   const it = t.activities.find(x => x.id === c.dataset.itemId);
   if (it) openEditModal(it, t.id, c);
