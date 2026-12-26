@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.48";
+      const APP_VERSION = "v1.49";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3574,7 +3574,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         });
         if (mode === 'perf') {
             renderPortfolioPerf();
-            setTimeout(function () { var t = document.getElementById('budget-view-portfolio'); t && t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+            var bar = btns.perf && btns.perf.parentElement;
+            bar && setTimeout(function () { bar.style.scrollMarginTop = '52px'; bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
         }
     }
 
@@ -3599,20 +3600,26 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var active = /on-?going/i.test(g.status || '');
             var main = (low === 'stock' || low === 'crypto' || low === 'forex' || isSav) && g.mainRecord ? g.mainRecord : null;
             var recs = g.records || [];
-            var matured = function (r) { if (/close/i.test(r.status || '')) return true; var e = savEnd(r); return !!(e && e.getTime() < Date.now()); };
-            var closedSum = 0;
-            recs.forEach(function (r) { var isOpen = isSav ? !matured(r) : /on-?going/i.test(r.status || ''); r._pfOpen = isOpen; if (!isOpen) closedSum += r.actualPnl || 0; });
-            var open;
-            if (isSav) { var tot = main ? main.actualPnl : recs.reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0); open = tot - closedSum; }
-            else open = !active ? 0 : (main ? main.actualPnl : recs.filter(function (r) { return /on-?going/i.test(r.status || ''); }).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0));
+            var open = 0;
+            if (isSav) {
+                // same rule as the Portfolio card: ongoing groups -> MAIN pnl (open); finished groups -> realized
+                var gp = main ? main.actualPnl : recs.reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0);
+                if (isGroupOngoing(g)) open = gp;
+                else {
+                    var es = recs.map(function (r) { return dmy(r.entryDate); }).filter(Boolean), xs = recs.map(function (r) { return savEnd(r); }).filter(Boolean);
+                    trades.push({ sym: g.symbol, type: ty, pnl: gp, cost: main ? main.costValue : recs.reduce(function (a, r) { return a + (r.costValue || 0); }, 0), entry: es.length ? new Date(Math.min.apply(null, es)) : null, exit: xs.length ? new Date(Math.max.apply(null, xs)) : null, open: false, grp: true });
+                }
+            } else {
+                open = !active ? 0 : (main ? main.actualPnl : recs.filter(function (r) { return /on-?going/i.test(r.status || ''); }).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0));
+            }
             typeSeen[ty] = true; typeOpen[ty] = (typeOpen[ty] || 0) + open;
             var si = symInfo[g.symbol] = symInfo[g.symbol] || { pnl: 0, icon: '', real: 0, n: 0 };
             si.pnl += open; si.icon = si.icon || g.iconUrl || typeIcon(ty);
-            recs.forEach(function (r) {
-                var isOpen = r._pfOpen;
+            if (isSav) { var tg = trades.length && trades[trades.length - 1].grp && trades[trades.length - 1].sym === g.symbol ? trades[trades.length - 1] : null; if (tg) { si.pnl += tg.pnl; si.n++; } }
+            else recs.forEach(function (r) {
+                var isOpen = /on-?going/i.test(r.status || '');
                 if (!isOpen) { si.pnl += r.actualPnl || 0; si.n++; }
-                var ex = dmy(r.exitDate) || (isSav && !isOpen ? savEnd(r) : null);
-                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, cost: r.costValue || 0, entry: dmy(r.entryDate), exit: ex, open: isOpen });
+                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, cost: r.costValue || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: isOpen });
             });
         });
         Object.keys(symInfo).forEach(function (k) { if (!symInfo[k].n && !symInfo[k].pnl) { /* nothing */ } });
@@ -3624,40 +3631,50 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         // ---- realized PNL curve ----
         var todayD = new Date(); todayD = new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate(), 23, 59);
         var ordered = closed.filter(function (t) { return t.exit || t.entry; }).map(function (t) { t.d = t.exit || t.entry; return t; }).filter(function (t) { return t.d <= todayD; }).sort(function (a, b) { return a.d - b.d; });
-        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0, mdd = 0, ddA = 0, ddB = 0;
-        var curve = [], MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        if (ordered.length >= 1) {
-            // group closed trades by month
-            var m0 = new Date(ordered[0].d.getFullYear(), ordered[0].d.getMonth(), 1), m1 = new Date(todayD.getFullYear(), todayD.getMonth(), 1);
-            var months = [], byM = {};
-            for (var mm = new Date(m0); mm <= m1; mm = new Date(mm.getFullYear(), mm.getMonth() + 1, 1)) { var o = { date: new Date(mm), pnl: 0, syms: {}, order: [] }; months.push(o); byM[mm.getFullYear() + '-' + mm.getMonth()] = o; }
-            ordered.forEach(function (t) { var o = byM[t.d.getFullYear() + '-' + t.d.getMonth()]; if (!o) return; o.pnl += t.pnl; if (!o.syms[t.sym]) { o.syms[t.sym] = { pnl: 0, ic: (symInfo[t.sym] || {}).icon || '' }; o.order.push(t.sym); } o.syms[t.sym].pnl += t.pnl; });
-            var n = months.length, pk = 0, pkI = -1;
-            months.forEach(function (o, i) {
-                cum += o.pnl; o.v = cum; o.i = i;
-                if (cum > pk) { pk = cum; pkI = i; }
-                if (pk - cum > mdd) { mdd = pk - cum; ddA = pkI; ddB = i; }
+        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0, mdd = 0, ddA = 0, ddB = 0, ddPeak = 0;
+        var curve = [];
+        if (ordered.length >= 2) {
+            var first = ordered[0];
+            var t0 = Math.min(first.entry ? first.entry.getTime() : Infinity, first.d.getTime());
+            curve.push({ v: 0, t: t0, start: true });
+            var pk = 0, pkI = 0;
+            ordered.forEach(function (t, i) {
+                cum += t.pnl; curve.push({ v: cum, t: t.d.getTime(), sym: t.sym, pnl: t.pnl, ic: (symInfo[t.sym] || {}).icon || '' });
+                if (cum > pk) { pk = cum; pkI = i + 1; }
+                if (pk - cum > mdd) { mdd = pk - cum; ddA = pkI; ddB = i + 1; ddPeak = pk; }
             });
-            var W = 320, H = 120, py = 10, vs = months.map(function (o) { return o.v; }), mn = Math.min.apply(null, vs.concat([0])), mx = Math.max.apply(null, vs.concat([0]));
+            curve.push({ v: cum, t: todayD.getTime(), today: true });
+            var t1 = todayD.getTime(); if (t1 <= t0) t1 = t0 + 864e5;
+            var W = 320, H = 120, py = 8, vs = curve.map(function (c) { return c.v; }), mn = Math.min.apply(null, vs.concat([0])), mx = Math.max.apply(null, vs.concat([0]));
             if (mx === mn) { mx += 1; mn -= 1; }
-            var colW = W / n;
-            months.forEach(function (o) { o.f = (o.i + 0.5) / n; o.y = py + (mx - o.v) / (mx - mn) * (H - py * 2); });
-            curve = months;
-            var yz = py + (mx - 0) / (mx - mn) * (H - py * 2), zy = yz.toFixed(1), lc = cum >= 0 ? '#14b8a6' : '#ff69b4';
-            var pts = '0,' + zy + ' ' + months.map(function (o) { return (o.f * W).toFixed(1) + ',' + o.y.toFixed(1); }).join(' ');
+            curve.forEach(function (c) { c.f = (c.t - t0) / (t1 - t0); c.y = py + (mx - c.v) / (mx - mn) * (H - py * 2); });
+            var pts = curve.map(function (c) { return (c.f * W).toFixed(1) + ',' + c.y.toFixed(1); }).join(' ');
+            var zy = (py + (mx - 0) / (mx - mn) * (H - py * 2)).toFixed(1), lc = cum >= 0 ? '#14b8a6' : '#ff69b4';
+            // month labels
+            var MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ticks = [];
+            var dm = new Date(t0); dm = new Date(dm.getFullYear(), dm.getMonth() + 1, 1);
+            while (dm.getTime() <= t1) { ticks.push(new Date(dm.getTime())); dm = new Date(dm.getFullYear(), dm.getMonth() + 1, 1); }
+            var step = Math.max(1, Math.ceil(ticks.length / 6));
+            var axis = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var f = (d.getTime() - t0) / (t1 - t0); return '<span style="left:' + (f * 100).toFixed(1) + '%">' + MS[d.getMonth()] + (d.getMonth() === 0 ? " '" + String(d.getFullYear()).slice(-2) : '') + '</span>'; }).join('');
+            if (!axis) { var d0 = new Date(t0), d1 = new Date(t1); axis = '<span style="left:0">' + d0.getDate() + ' ' + MS[d0.getMonth()] + '</span><span style="left:100%">' + d1.getDate() + ' ' + MS[d1.getMonth()] + '</span>'; }
             var ddBand = '';
-            if (mdd > 0 && ddB > ddA) { var xa = months[ddA].f * W, xb = months[ddB].f * W; ddBand = '<rect x="' + xa.toFixed(1) + '" y="0" width="' + Math.max(2, xb - xa).toFixed(1) + '" height="' + H + '" fill="rgba(255,105,180,.13)"/>'; }
-            var curBand = '<rect x="' + ((n - 1) * colW).toFixed(1) + '" y="0" width="' + colW.toFixed(1) + '" height="' + H + '" fill="rgba(148,163,184,.14)"/>';
-            var grid = months.map(function (o, i) { return i ? '<line x1="' + (i * colW).toFixed(1) + '" x2="' + (i * colW).toFixed(1) + '" y1="0" y2="' + H + '" stroke="rgba(148,163,184,.10)"/>' : ''; }).join('');
-            var dots = months.map(function (o) { return '<i class="pf-mdot" style="left:' + (o.f * 100).toFixed(2) + '%;top:' + (o.y / H * 100).toFixed(1) + '%;background:' + lc + '"></i>'; }).join('');
-            var lblStep = n > 12 ? 2 : 1;
-            var axis = months.map(function (o, i) {
-                var syms = o.order.slice().sort(function (a, b) { return Math.abs(o.syms[b].pnl) - Math.abs(o.syms[a].pnl); });
-                var ic = syms.slice(0, 2).map(function (k) { var c = o.syms[k].pnl >= 0 ? '#14b8a6' : '#ff69b4', u = o.syms[k].ic; return u ? '<img src="' + esc(u) + '" alt="" style="border-color:' + c + '" onerror="this.style.background=\'' + c + '\';this.removeAttribute(\'src\')">' : '<i style="background:' + c + '"></i>'; }).join('');
+            if (mdd > 0 && ddB > ddA) { var xa = curve[ddA].f * W, xb = curve[ddB].f * W; ddBand = '<rect x="' + xa.toFixed(1) + '" y="0" width="' + Math.max(2, xb - xa).toFixed(1) + '" height="' + H + '" fill="rgba(255,105,180,.13)"/>'; }
+            var cm0 = new Date(todayD.getFullYear(), todayD.getMonth(), 1).getTime(), curBand = '';
+            if (cm0 < t1) { var bx = Math.max(0, (cm0 - t0) / (t1 - t0) * W); curBand = '<rect x="' + bx.toFixed(1) + '" y="0" width="' + (W - bx).toFixed(1) + '" height="' + H + '" fill="rgba(148,163,184,.14)"/>'; }
+            var grid = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var x = ((d.getTime() - t0) / (t1 - t0) * W).toFixed(1); return '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '" stroke="rgba(148,163,184,.12)"/>'; }).join('');
+            var pts2 = curve.filter(function (c) { return c.sym; }).map(function (c) { var tp = (c.y / H * 100).toFixed(1), lf = (c.f * 100).toFixed(2), cc = c.pnl >= 0 ? '#14b8a6' : '#ff69b4'; return c.ic ? '<img class="pf-pt" src="' + esc(c.ic) + '" alt="" style="left:' + lf + '%;top:' + tp + '%;border-color:' + cc + '" onerror="this.className=\'pf-pt pf-pt-dot\';this.removeAttribute(\'src\');this.style.background=\'' + cc + '\'">' : '<i class="pf-pt pf-pt-dot" style="left:' + lf + '%;top:' + tp + '%;background:' + cc + '"></i>'; }).join('');
+            // month stacks (above the month labels): symbols traded in each month
+            var stacks = '', mons = {};
+            ordered.forEach(function (t) { var k = t.d.getFullYear() + '-' + t.d.getMonth(); var o = mons[k] = mons[k] || { y: t.d.getFullYear(), m: t.d.getMonth(), syms: {}, order: [] }; if (!o.syms[t.sym]) { o.syms[t.sym] = { pnl: 0, ic: (symInfo[t.sym] || {}).icon || '' }; o.order.push(t.sym); } o.syms[t.sym].pnl += t.pnl; });
+            Object.keys(mons).forEach(function (k) {
+                var o = mons[k], ms = new Date(o.y, o.m, 1).getTime(), me = new Date(o.y, o.m + 1, 1).getTime();
+                var a = Math.max(ms, t0), b = Math.min(me, t1), f = ((a + b) / 2 - t0) / (t1 - t0);
+                var syms = o.order.slice().sort(function (x, y) { return Math.abs(o.syms[y].pnl) - Math.abs(o.syms[x].pnl); });
+                var ic = syms.slice(0, 2).map(function (q) { var c = o.syms[q].pnl >= 0 ? '#14b8a6' : '#ff69b4', u = o.syms[q].ic; return u ? '<img src="' + esc(u) + '" alt="" style="border-color:' + c + '" onerror="this.style.background=\'' + c + '\';this.removeAttribute(\'src\')">' : '<i style="background:' + c + '"></i>'; }).join('');
                 if (syms.length > 2) ic += '<b>+' + (syms.length - 2) + '</b>';
-                return '<div class="pf-mc" style="left:' + (o.i * colW / W * 100).toFixed(2) + '%;width:' + (100 / n).toFixed(2) + '%"><span>' + ((i % lblStep === 0) ? MS[o.date.getMonth()] + (o.date.getMonth() === 0 || i === 0 ? " '" + String(o.date.getFullYear()).slice(-2) : '') : '') + '</span><div class="pf-stack">' + ic + '</div></div>';
-            }).join('');
-            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + curBand + ddBand + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>' + (mdd > 0 ? '<div class="pf-ddlabel">Max drawdown \u2212' + formatCleanShortNumber(mdd) + '\u20ab</div>' : '') + dots + '<div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-maxis">' + axis + '</div>';
+                stacks += '<div class="pf-stack" style="left:' + (f * 100).toFixed(2) + '%">' + ic + '</div>';
+            });
+            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + curBand + ddBand + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>' + (mdd > 0 ? '<div class="pf-ddlabel">Max drawdown \u2212' + formatCleanShortNumber(mdd) + '\u20ab</div>' : '') + '<div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-stackrow">' + stacks + '</div><div class="pf-axis">' + axis + '</div>';
         }
 
         // ---- by account type ----
@@ -3683,18 +3700,18 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             '<div class="pf-sec"><div class="pf-st">By account type</div><div class="pf-scroll"><table class="pf-table"><thead><tr><th class="pf-l">Type</th><th>Trades</th><th>Win</th><th title="Profit factor = total profit / total loss of closed trades">PF</th><th>Realized</th><th>Open</th><th>Total</th></tr></thead><tbody>' + typeHtml + '</tbody></table></div></div>' +
             '<div class="pf-two"><div class="pf-sec"><div class="pf-st">Top contributors</div>' + symList(top) + '</div><div class="pf-sec"><div class="pf-st">Top detractors</div>' + symList(bot) + '</div></div>';
 
-        // ---- hover / touch interaction on the curve (nearest month) ----
+        // ---- hover / touch interaction on the curve ----
         var wrap = document.getElementById('pf-curvewrap');
         if (wrap && curve.length) {
             var cx = wrap.querySelector('.pf-cx'), dot = wrap.querySelector('.pf-cdot'), tip = wrap.querySelector('.pf-tip');
-            var FM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            var MSn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
             var show = function (clientX) {
-                var r = wrap.getBoundingClientRect(), f = Math.max(0, Math.min(1, (clientX - r.left) / r.width)), best = curve[Math.min(curve.length - 1, Math.floor(f * curve.length))];
-                var px = best.f * r.width;
+                var r = wrap.getBoundingClientRect(), f = Math.max(0, Math.min(1, (clientX - r.left) / r.width)), best = curve[0], bd = 9;
+                curve.forEach(function (c) { var d = Math.abs(c.f - f); if (d < bd) { bd = d; best = c; } });
+                var d = new Date(best.t), px = best.f * r.width;
                 cx.style.display = dot.style.display = tip.style.display = 'block';
                 cx.style.left = px + 'px'; dot.style.left = px + 'px'; dot.style.top = (best.y / 120 * r.height) + 'px';
-                var top3 = best.order.slice().sort(function (a, b) { return Math.abs(best.syms[b].pnl) - Math.abs(best.syms[a].pnl); }).slice(0, 3).map(function (k) { return '<span>' + esc(k) + ' <i style="color:' + col(best.syms[k].pnl) + ';font-style:normal">' + sh(best.syms[k].pnl) + '</i></span>'; }).join('');
-                tip.innerHTML = '<b>' + FM[best.date.getMonth()] + ' ' + best.date.getFullYear() + '</b><span style="color:' + col(best.v) + '">Cumulative ' + sh(best.v) + '</span><span>Month <i style="color:' + col(best.pnl) + ';font-style:normal">' + sh(best.pnl) + '</i></span>' + top3;
+                tip.innerHTML = '<b>' + d.getDate() + ' ' + MSn[d.getMonth()] + ' ' + d.getFullYear() + '</b><span style="color:' + col(best.v) + '">' + (best.start ? 'Start' : (best.today ? 'Today \u00b7 ' : 'Cumulative ') + sh(best.v)) + '</span>' + (best.start || best.today ? '' : '<span>' + esc(best.sym) + ' <i style="color:' + col(best.pnl) + ';font-style:normal">' + sh(best.pnl) + '</i></span>');
                 var tw = tip.offsetWidth, left = Math.max(0, Math.min(r.width - tw, px - tw / 2));
                 tip.style.left = left + 'px';
             };
