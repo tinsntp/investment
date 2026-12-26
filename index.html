@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard</title>
 <link rel="icon" type="image/png" href="" data-asset="favicon">
-<script src="assets/proxy.js?v=1.43"></script>
+<script src="assets/proxy.js?v=1.44"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="assets/style.css?v=1.43">
+<link rel="stylesheet" href="assets/style.css?v=1.44">
 </head>
 <body >
 <svg width="0" height="0"><defs><linearGradient id="grad-halving" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#00f5d4" /> <stop offset="100%" stop-color="#0088ff" /> </linearGradient><linearGradient id="grad-pi" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#ffb11a" /> <stop offset="100%" stop-color="#ff6a00" /> </linearGradient><linearGradient id="grad-risk" x1="0%" y1="0%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#f72585" /> <stop offset="100%" stop-color="#7209b7" /> </linearGradient></defs></svg>
@@ -281,10 +281,9 @@
 
                                     <button class="expand-txt" id="expand-btn"><i class="bi bi-chevron-down"></i> Expand All</button>
                                 </div>
-                                <div id="det-view-toggle" class="det-view-toggle">
-                                    <button type="button" data-v="card" class="active">Card</button>
-                                    <button type="button" data-v="table">Table</button>
-                                    <button type="button" data-v="perf">Performance</button>
+                                <div id="det-view-toggle" class="det-view-toggle" style="background: rgba(var(--k-255-255-255),0.06); padding: 4px; border-radius: 20px; display: flex; border: 1px solid rgba(var(--k-255-255-255),0.1); gap: 4px; width: fit-content; margin: 0 0 10px auto;">
+                                    <button type="button" data-v="card" style="background: rgb(var(--k-55-65-81)); color: rgb(var(--k-255-255-255)); border: none; padding: 6px 14px; border-radius: 16px; font-family:DM Sans;font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;"><i class="bi bi-grid-fill" style="font-size: 13px;"></i> Card</button>
+                                    <button type="button" data-v="table" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; border-radius: 16px; font-family:DM Sans;font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;"><i class="bi bi-table" style="font-size: 13px;"></i> Table</button>
                                 </div>
                                 <div id="col-hdr" class="det-col-hdr"></div>
                                 <div id="det-alt-view" style="display:none"></div>
@@ -791,8 +790,14 @@
                                                   <button type="button" id="btn-mode-table" onclick="switchPortfolioView('table')" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; border-radius: 16px; font-family:DM Sans;font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;">
                                                       <i class="bi bi-table" style="font-size: 13px;"></i> Table
                                                   </button>
+                                                  <button type="button" id="btn-mode-perf" onclick="switchPortfolioView('perf')" title="Performance" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; border-radius: 16px; font-family:DM Sans;font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;">
+                                                      <i class="bi bi-graph-up-arrow" style="font-size: 13px;"></i> Perf
+                                                  </button>
                                               </div>
                                           </div>
+
+                                          <!-- PERFORMANCE ANALYSIS VIEW -->
+                                          <div id="portfolio-view-perf-mode" class="portfolio-mode-view" style="display: none;"></div>
 
                                           <!-- CARD / CHART MODE VIEW (DEFAULT) -->
                                           <div id="portfolio-view-chart-mode" class="portfolio-mode-view" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px;">
@@ -1264,7 +1269,7 @@
         </div>
     </div>
 </div>
-<script src="assets/effects.js?v=1.43"></script>
+<script src="assets/effects.js?v=1.44"></script>
 <script>
 /* app.js starts once the asset map (icons/images from the "Assets" tab) is known. */
 (window.__assetsReady || Promise.resolve()).then(function () {
@@ -1273,7 +1278,7 @@
   document.addEventListener = function (t, f, o) { if (t === 'DOMContentLoaded' && document.readyState !== 'loading') { setTimeout(f, 0); return; } return add.call(document, t, f, o); };
   window.addEventListener = function (t, f, o) { if ((t === 'DOMContentLoaded' && document.readyState !== 'loading') || (t === 'load' && document.readyState === 'complete')) { setTimeout(f, 0); return; } return wadd.call(window, t, f, o); };
   var s = document.createElement('script');
-  s.src = 'assets/app.js?v=1.43'; s.async = false;
+  s.src = 'assets/app.js?v=1.44'; s.async = false;
   s.onload = s.onerror = function () { document.addEventListener = add; window.addEventListener = wadd; };
   document.body.appendChild(s);
 });
