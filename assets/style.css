@@ -1563,3 +1563,22 @@ html.light-mode .tooltip .tt-delta.neg{color:#dc2626}
   body.unified #slide-0 .cat-row{grid-template-columns:5.4fr 1.5fr 1.5fr 1.4fr;column-gap:6px;row-gap:0}
   body.unified #slide-0 .cat-row .pct-val{grid-column:4;grid-row:1}
 }
+
+/* Tablet (481-1099): refinements on top of the original split layout */
+@media (min-width:481px) and (max-width:1099px){
+  .big-wrap.expense-split,.big-wrap.wallet-split,.big-wrap.portfolio-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .card-sub-row{flex-wrap:nowrap}
+  .card-sub-row>div:first-child{flex-wrap:nowrap;min-width:0;width:100%;gap:6px!important}
+  .card-sub-row .range-nav-container,.card-sub-row .pill,.card-sub-row .line-toggle-group{flex-shrink:0}
+  #sub-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+  #slide-0 .row{padding:10px 0!important}
+  #slide-0 #sub-list .subs-row{padding:7px 0!important}
+  #slide-0 .cat-row,#exp-split-right .cat-row{grid-template-columns:5.4fr 1.5fr 1.5fr 1.4fr;column-gap:6px;row-gap:0}
+  #slide-0 .cat-row .pct-val,#exp-split-right .cat-row .pct-val{grid-column:4;grid-row:1}
+  #portfolio-tbody .main-row>td{padding-top:5px;padding-bottom:5px}
+}
+/* Watchlist: heatmap + world map shown together, so one button covers both (tablet + web) */
+@media (min-width:481px){
+  #btn-watchlist-world{display:none!important}
+  .watchlist-view-toggle-bar{flex-wrap:nowrap!important}
+}
