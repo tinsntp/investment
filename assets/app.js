@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.46";
+      const APP_VERSION = "v1.47";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3572,7 +3572,11 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             views[k].style.display = k === mode ? (k === 'chart' ? 'grid' : 'block') : 'none';
             if (btns[k]) { btns[k].style.background = k === mode ? '#374151' : 'transparent'; btns[k].style.color = k === mode ? '#fff' : '#94a3b8'; }
         });
-        if (mode === 'perf') renderPortfolioPerf();
+        if (mode === 'perf') {
+            renderPortfolioPerf();
+            var bar = btns.perf && btns.perf.parentElement;
+            bar && setTimeout(function () { bar.style.scrollMarginTop = '10px'; bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+        }
     }
 
     /* ===== Portfolio performance analysis ===== */
@@ -3599,26 +3603,31 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             si.pnl += open; si.icon = si.icon || g.iconUrl || typeIcon(ty);
             (g.records || []).forEach(function (r) {
                 var isOpen = /on-?going/i.test(r.status || '');
-                if (!isOpen && low !== 'saving') { si.pnl += r.actualPnl || 0; si.n++; }
-                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: isOpen });
+                if (!isOpen) { si.pnl += r.actualPnl || 0; si.n++; }
+                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, cost: r.costValue || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: isOpen });
             });
         });
         Object.keys(symInfo).forEach(function (k) { if (!symInfo[k].n && !symInfo[k].pnl) { /* nothing */ } });
         if (!trades.length) { host.innerHTML = '<div class="pf-empty">No data yet</div>'; return; }
 
-        var closed = trades.filter(function (t) { return !t.open && t.type.toLowerCase() !== 'saving'; });
+        var closed = trades.filter(function (t) { return !t.open; });
         var sum = function (a, f) { return a.reduce(function (x, t) { return x + f(t); }, 0); };
 
         // ---- realized PNL curve ----
         var todayD = new Date(); todayD = new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate(), 23, 59);
         var ordered = closed.filter(function (t) { return t.exit || t.entry; }).map(function (t) { t.d = t.exit || t.entry; return t; }).filter(function (t) { return t.d <= todayD; }).sort(function (a, b) { return a.d - b.d; });
-        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0;
+        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0, mdd = 0, ddA = 0, ddB = 0, ddPeak = 0;
         var curve = [];
         if (ordered.length >= 2) {
             var first = ordered[0];
             var t0 = Math.min(first.entry ? first.entry.getTime() : Infinity, first.d.getTime());
             curve.push({ v: 0, t: t0, start: true });
-            ordered.forEach(function (t) { cum += t.pnl; curve.push({ v: cum, t: t.d.getTime(), sym: t.sym, pnl: t.pnl }); });
+            var pk = 0, pkI = 0;
+            ordered.forEach(function (t, i) {
+                cum += t.pnl; curve.push({ v: cum, t: t.d.getTime(), sym: t.sym, pnl: t.pnl, ic: (symInfo[t.sym] || {}).icon || '' });
+                if (cum > pk) { pk = cum; pkI = i + 1; }
+                if (pk - cum > mdd) { mdd = pk - cum; ddA = pkI; ddB = i + 1; ddPeak = pk; }
+            });
             curve.push({ v: cum, t: todayD.getTime(), today: true });
             var t1 = todayD.getTime(); if (t1 <= t0) t1 = t0 + 864e5;
             var W = 320, H = 120, py = 8, vs = curve.map(function (c) { return c.v; }), mn = Math.min.apply(null, vs.concat([0])), mx = Math.max.apply(null, vs.concat([0]));
@@ -3633,10 +3642,13 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var step = Math.max(1, Math.ceil(ticks.length / 6));
             var axis = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var f = (d.getTime() - t0) / (t1 - t0); return '<span style="left:' + (f * 100).toFixed(1) + '%">' + MS[d.getMonth()] + (d.getMonth() === 0 ? " '" + String(d.getFullYear()).slice(-2) : '') + '</span>'; }).join('');
             if (!axis) { var d0 = new Date(t0), d1 = new Date(t1); axis = '<span style="left:0">' + d0.getDate() + ' ' + MS[d0.getMonth()] + '</span><span style="left:100%">' + d1.getDate() + ' ' + MS[d1.getMonth()] + '</span>'; }
+            var ddBand = '';
+            if (mdd > 0 && ddB > ddA) { var xa = curve[ddA].f * W, xb = curve[ddB].f * W; ddBand = '<rect x="' + xa.toFixed(1) + '" y="0" width="' + Math.max(2, xb - xa).toFixed(1) + '" height="' + H + '" fill="rgba(255,105,180,.13)"/>'; }
             var cm0 = new Date(todayD.getFullYear(), todayD.getMonth(), 1).getTime(), curBand = '';
             if (cm0 < t1) { var bx = Math.max(0, (cm0 - t0) / (t1 - t0) * W); curBand = '<rect x="' + bx.toFixed(1) + '" y="0" width="' + (W - bx).toFixed(1) + '" height="' + H + '" fill="rgba(148,163,184,.14)"/>'; }
             var grid = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var x = ((d.getTime() - t0) / (t1 - t0) * W).toFixed(1); return '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '" stroke="rgba(148,163,184,.12)"/>'; }).join('');
-            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + curBand + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-axis">' + axis + '</div>';
+            var pts2 = curve.filter(function (c) { return c.sym; }).map(function (c) { var tp = (c.y / H * 100).toFixed(1), lf = (c.f * 100).toFixed(2), cc = c.pnl >= 0 ? '#14b8a6' : '#ff69b4'; return c.ic ? '<img class="pf-pt" src="' + esc(c.ic) + '" alt="" style="left:' + lf + '%;top:' + tp + '%;border-color:' + cc + '" onerror="this.className=\'pf-pt pf-pt-dot\';this.removeAttribute(\'src\');this.style.background=\'' + cc + '\'">' : '<i class="pf-pt pf-pt-dot" style="left:' + lf + '%;top:' + tp + '%;background:' + cc + '"></i>'; }).join('');
+            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + curBand + ddBand + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>' + (mdd > 0 ? '<div class="pf-ddlabel">Max drawdown \u2212' + formatCleanShortNumber(mdd) + '\u20ab</div>' : '') + pts2 + '<div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-axis">' + axis + '</div>';
         }
 
         // ---- by account type ----
@@ -3656,9 +3668,10 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         var smax = Math.max.apply(null, top.concat(bot).map(function (x) { return Math.abs(x.v); }).concat([1]));
         var symList = function (arr) { return arr.length ? arr.map(function (x) { return '<div class="pf-sym"><span class="pf-sn">' + (x.ic ? '<img class="pf-si" src="' + esc(x.ic) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="pf-si"></span>') + esc(x.k) + '</span><span class="pf-sbar"><i style="width:' + Math.max(3, Math.abs(x.v) / smax * 100).toFixed(0) + '%;background:' + col(x.v) + '"></i></span><span class="pf-sv" style="color:' + col(x.v) + '">' + sh(x.v) + '</span></div>'; }).join('') : '<div class="pf-none">\u2014</div>'; };
 
+        var cumAll = sum(closed, function (t) { return t.pnl; }), costAll = sum(closed, function (t) { return t.cost; }), cumPct = costAll > 0 ? cumAll / costAll * 100 : null;
         host.innerHTML =
-            '<div class="pf-sec"><div class="pf-st">Realized PNL curve <small>' + (curve.length ? sh(cum) : '') + '</small></div>' + svg + '</div>' +
-            '<div class="pf-sec"><div class="pf-st">By account type <small>PF = profit factor</small></div><div class="pf-scroll"><table class="pf-table"><thead><tr><th class="pf-l">Type</th><th>Trades</th><th>Win</th><th title="Profit factor = total profit / total loss of closed trades">PF</th><th>Realized</th><th>Open</th><th>Total</th></tr></thead><tbody>' + typeHtml + '</tbody></table></div></div>' +
+            '<div class="pf-sec"><div class="pf-st">Realized PNL curve <small style="color:' + col(cumAll) + '">' + sh(cumAll) + (cumPct == null ? '' : ' (' + sg(cumPct) + Math.abs(cumPct).toFixed(1) + '%)') + '</small></div>' + svg + '</div>' +
+            '<div class="pf-sec"><div class="pf-st">By account type</div><div class="pf-scroll"><table class="pf-table"><thead><tr><th class="pf-l">Type</th><th>Trades</th><th>Win</th><th title="Profit factor = total profit / total loss of closed trades">PF</th><th>Realized</th><th>Open</th><th>Total</th></tr></thead><tbody>' + typeHtml + '</tbody></table></div></div>' +
             '<div class="pf-two"><div class="pf-sec"><div class="pf-st">Top contributors</div>' + symList(top) + '</div><div class="pf-sec"><div class="pf-st">Top detractors</div>' + symList(bot) + '</div></div>';
 
         // ---- hover / touch interaction on the curve ----
@@ -6401,7 +6414,7 @@ function renderAccordion(portfolioGroups) {
         const body = document.getElementById('modalBody');
         const modalContent = backdrop ? (backdrop.querySelector('.modal-content') || backdrop.firstElementChild) : null;
 
-        modalContent&&(modalContent.style.width="90%",modalContent.style.maxWidth="90%",modalContent.style.margin="0",modalContent.style.padding="25px 18px",modalContent.style.display="flex",modalContent.style.flexDirection="column",modalContent.style.height="auto",modalContent.style.minHeight="700px",modalContent.style.maxHeight="94vh",modalContent.style.overflowY="auto",modalContent.style.boxSizing="border-box"),body&&(body.style.display="flex",body.style.flexDirection="column",body.style.gap="10px",body.style.overflow="visible");
+        modalContent&&(modalContent.style.width="90%",modalContent.style.maxWidth="90%",modalContent.style.margin="0",modalContent.style.padding="20px 18px",modalContent.style.display="flex",modalContent.style.flexDirection="column",modalContent.style.height="auto",modalContent.style.minHeight="630px",modalContent.style.maxHeight="94vh",modalContent.style.overflowY="auto",modalContent.style.boxSizing="border-box"),body&&(body.style.display="flex",body.style.flexDirection="column",body.style.gap="10px",body.style.overflow="visible");
 
         if (!backdrop || !title || !body) return;
 
@@ -6454,7 +6467,7 @@ function renderAccordion(portfolioGroups) {
                 </div>
               </div>
               
-              <div style="position:relative; width:100%; height:135px;">
+              <div style="position:relative; width:100%; height:118px;">
                   <canvas id="pnlPerformanceChart" style="width:100%; height:100%; display:block;"></canvas>
                   <div id="pnl-chart-tooltip" style="position:absolute; display:none; pointer-events:none; background:#1e293b; color:#f8fafc; padding:5px; border-radius:6px; font-size:11px; font-family:'DM Sans', sans-serif; border:1px solid rgba(var(--k-255-255-255),0.1); box-shadow:0 10px 15px -3px rgba(0,0,0,0.5); z-index:10; white-space:nowrap;"></div>
               </div>
@@ -6864,7 +6877,7 @@ function renderAccordion(portfolioGroups) {
           const mi0 = currentNavDate.getFullYear() * 12 + currentNavDate.getMonth();
           const wrap = document.createElement("div");
           wrap.id = "pnl-q-wrap";
-          wrap.style.cssText = "height:325px;max-height:325px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
+          wrap.style.cssText = "height:295px;max-height:295px;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-width:thin;-webkit-overflow-scrolling:touch;";
           grid.appendChild(wrap);
           
           const dataMonths = Object.keys(pnlData).map(k => {
