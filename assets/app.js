@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.44";
+      const APP_VERSION = "v1.45";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3571,105 +3571,99 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         if (!host) return;
         var groups = window.currentPortfolioGroups || [];
         function dmy(v) { if (!v) return null; var p = String(v).split('/'); var d = p.length === 3 ? new Date(+p[2], +p[1] - 1, +p[0]) : new Date(v); return isNaN(d.getTime()) ? null : d; }
-        var trades = [];
-        groups.forEach(function (g) {
-            (g.records || []).forEach(function (r) {
-                trades.push({ sym: g.symbol, type: g.accountType || 'Other', pnl: r.actualPnl || 0, cost: r.costValue || 0, fee: r.totalFee || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: /on-?going/i.test(r.status || '') });
-            });
-        });
-        if (!trades.length) { host.innerHTML = '<div class="pf-empty">No data yet</div>'; return; }
         var sg = function (v) { return v > 0 ? '+' : v < 0 ? '\u2212' : ''; };
         var sh = function (v) { return sg(v) + formatCleanShortNumber(Math.abs(v)) + '\u20ab'; };
         var col = function (v) { return v > 0 ? 'var(--teal-primary)' : v < 0 ? 'var(--pink-primary)' : 'var(--text-secondary)'; };
         var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var typeIcon = function (t) { return (window.navFullCategoryIconMap && window.navFullCategoryIconMap[t]) || (typeof ACCOUNT_TYPE_ICONS !== 'undefined' && ACCOUNT_TYPE_ICONS[t]) || ''; };
+
+        // PNL per group, same rule as the NAV card (MAIN row is the aggregate for Stock / Crypto / Forex)
+        var trades = [], symInfo = {}, typeTotals = {};
+        groups.forEach(function (g) {
+            var ty = g.accountType || 'Other', low = ty.toLowerCase();
+            var main = (low === 'stock' || low === 'crypto' || low === 'forex') && g.mainRecord ? g.mainRecord : null;
+            var gp = main ? main.actualPnl : (g.records || []).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0);
+            typeTotals[ty] = (typeTotals[ty] || 0) + gp;
+            var si = symInfo[g.symbol] = symInfo[g.symbol] || { pnl: 0, icon: '' };
+            si.pnl += gp; si.icon = si.icon || g.iconUrl || typeIcon(ty);
+            (g.records || []).forEach(function (r) {
+                trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: /on-?going/i.test(r.status || '') });
+            });
+        });
+        if (!trades.length) { host.innerHTML = '<div class="pf-empty">No data yet</div>'; return; }
 
         var closed = trades.filter(function (t) { return !t.open && t.type.toLowerCase() !== 'saving'; });
-        var open = trades.filter(function (t) { return t.open; });
-        var wins = closed.filter(function (t) { return t.pnl > 0; }), losses = closed.filter(function (t) { return t.pnl < 0; });
         var sum = function (a, f) { return a.reduce(function (x, t) { return x + f(t); }, 0); };
-        var realized = sum(closed, function (t) { return t.pnl; }), unreal = sum(open, function (t) { return t.pnl; });
-        var gw = sum(wins, function (t) { return t.pnl; }), gl = Math.abs(sum(losses, function (t) { return t.pnl; }));
-        var decisive = wins.length + losses.length;
-        var winRate = decisive ? wins.length / decisive * 100 : 0;
-        var pf = gl ? gw / gl : (gw ? Infinity : 0);
-        var avgWin = wins.length ? gw / wins.length : 0, avgLoss = losses.length ? -gl / losses.length : 0;
-        var expectancy = closed.length ? realized / closed.length : 0;
-        var payoff = avgLoss ? avgWin / Math.abs(avgLoss) : 0;
-        var hold = closed.filter(function (t) { return t.entry && t.exit && t.exit >= t.entry; });
-        var avgHold = hold.length ? sum(hold, function (t) { return (t.exit - t.entry) / 864e5; }) / hold.length : 0;
-        var fees = sum(trades, function (t) { return Math.abs(t.fee); });
-        var best = closed.slice().sort(function (a, b) { return b.pnl - a.pnl; })[0], worst = closed.slice().sort(function (a, b) { return a.pnl - b.pnl; })[0];
 
-        // equity curve of realized PNL
-        var ordered = closed.filter(function (t) { return t.exit || t.entry; }).sort(function (a, b) { return (a.exit || a.entry) - (b.exit || b.entry); });
-        var cum = 0, peak = 0, peakI = -1, mdd = 0, ddFrom = -1, ddTo = -1, ddPeak = 0, curve = [{ v: 0 }];
-        ordered.forEach(function (t, i) {
-            cum += t.pnl; curve.push({ v: cum, d: t.exit || t.entry });
-            if (cum > peak) { peak = cum; peakI = i + 1; }
-            if (peak - cum > mdd) { mdd = peak - cum; ddPeak = peak; ddFrom = peakI < 0 ? 0 : peakI; ddTo = i + 1; }
-        });
-        
-        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>';
-        if (curve.length > 2) {
-            var W = 320, H = 110, pad = 6, vs = curve.map(function (c) { return c.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+        // ---- realized PNL curve ----
+        var ordered = closed.filter(function (t) { return t.exit || t.entry; }).map(function (t) { t.d = t.exit || t.entry; return t; }).sort(function (a, b) { return a.d - b.d; });
+        var svg = '<div class="pf-empty">Not enough closed trades for a curve</div>', cum = 0;
+        var curve = [];
+        if (ordered.length >= 2) {
+            var first = ordered[0];
+            var t0 = Math.min(first.entry ? first.entry.getTime() : Infinity, first.d.getTime());
+            curve.push({ v: 0, t: t0, start: true });
+            ordered.forEach(function (t) { cum += t.pnl; curve.push({ v: cum, t: t.d.getTime(), sym: t.sym, pnl: t.pnl }); });
+            var t1 = curve[curve.length - 1].t; if (t1 === t0) t1 = t0 + 864e5;
+            var W = 320, H = 120, py = 8, vs = curve.map(function (c) { return c.v; }), mn = Math.min.apply(null, vs.concat([0])), mx = Math.max.apply(null, vs.concat([0]));
             if (mx === mn) { mx += 1; mn -= 1; }
-            var X = function (i) { return pad + i / (curve.length - 1) * (W - pad * 2); }, Y = function (v) { return pad + (mx - v) / (mx - mn) * (H - pad * 2); };
-            var pts = curve.map(function (c, i) { return X(i).toFixed(1) + ',' + Y(c.v).toFixed(1); }).join(' ');
-            var up = cum >= 0, lc = up ? '#14b8a6' : '#ff69b4';
-            var zy = Y(0).toFixed(1);
-            svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve"><line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.35)" stroke-dasharray="3 3"/>' +
-                (mdd > 0 && ddTo > ddFrom ? '<rect x="' + X(ddFrom).toFixed(1) + '" y="0" width="' + Math.max(2, X(ddTo) - X(ddFrom)).toFixed(1) + '" height="' + H + '" fill="rgba(255,105,180,.12)"/>' : '') +
-                '<polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" points="' + pts + '"/></svg>';
+            curve.forEach(function (c) { c.f = (c.t - t0) / (t1 - t0); c.y = py + (mx - c.v) / (mx - mn) * (H - py * 2); });
+            var pts = curve.map(function (c) { return (c.f * W).toFixed(1) + ',' + c.y.toFixed(1); }).join(' ');
+            var zy = (py + (mx - 0) / (mx - mn) * (H - py * 2)).toFixed(1), lc = cum >= 0 ? '#14b8a6' : '#ff69b4';
+            // month labels
+            var MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ticks = [];
+            var dm = new Date(t0); dm = new Date(dm.getFullYear(), dm.getMonth() + 1, 1);
+            while (dm.getTime() <= t1) { ticks.push(new Date(dm.getTime())); dm = new Date(dm.getFullYear(), dm.getMonth() + 1, 1); }
+            var step = Math.max(1, Math.ceil(ticks.length / 6));
+            var axis = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var f = (d.getTime() - t0) / (t1 - t0); return '<span style="left:' + (f * 100).toFixed(1) + '%">' + MS[d.getMonth()] + (d.getMonth() === 0 ? " '" + String(d.getFullYear()).slice(-2) : '') + '</span>'; }).join('');
+            if (!axis) { var d0 = new Date(t0), d1 = new Date(t1); axis = '<span style="left:0">' + d0.getDate() + ' ' + MS[d0.getMonth()] + '</span><span style="left:100%">' + d1.getDate() + ' ' + MS[d1.getMonth()] + '</span>'; }
+            var grid = ticks.filter(function (d, i) { return i % step === 0; }).map(function (d) { var x = ((d.getTime() - t0) / (t1 - t0) * W).toFixed(1); return '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '" stroke="rgba(148,163,184,.12)"/>'; }).join('');
+            svg = '<div class="pf-curvewrap" id="pf-curvewrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pf-curve">' + grid + '<line x1="0" x2="' + W + '" y1="' + zy + '" y2="' + zy + '" stroke="rgba(148,163,184,.4)" stroke-dasharray="3 3"/><polyline fill="none" stroke="' + lc + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><div class="pf-cx"></div><div class="pf-cdot" style="background:' + lc + '"></div><div class="pf-tip"></div></div><div class="pf-axis">' + axis + '</div>';
         }
 
-        // monthly realized pnl (last 12 months)
-        var now = new Date(), months = [];
-        for (var k = 11; k >= 0; k--) { var d0 = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ y: d0.getFullYear(), m: d0.getMonth(), v: 0 }); }
-        closed.forEach(function (t) { var d = t.exit || t.entry; if (!d) return; var mm = months.find(function (x) { return x.y === d.getFullYear() && x.m === d.getMonth(); }); mm && (mm.v += t.pnl); });
-        var maxAbs = Math.max.apply(null, months.map(function (x) { return Math.abs(x.v); }).concat([1]));
-        var MN = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-        var bars = months.map(function (x) {
-            var hgt = Math.max(x.v ? 3 : 1, Math.abs(x.v) / maxAbs * 46);
-            return '<div class="pf-mbar" title="' + (x.m + 1) + '/' + x.y + ': ' + sh(x.v) + '"><div class="pf-mpos">' + (x.v > 0 ? '<i style="height:' + hgt + 'px;background:var(--teal-primary)"></i>' : '') + '</div><div class="pf-mneg">' + (x.v < 0 ? '<i style="height:' + hgt + 'px;background:var(--pink-primary)"></i>' : '') + '</div><span>' + MN[x.m] + '</span></div>';
-        }).join('');
-
-        // by account type
+        // ---- by account type ----
         var types = {};
-        trades.forEach(function (t) { var o = types[t.type] = types[t.type] || { n: 0, w: 0, l: 0, gw: 0, gl: 0, real: 0, unreal: 0 }; if (t.open) o.unreal += t.pnl; else if (t.type.toLowerCase() !== 'saving') { o.n++; o.real += t.pnl; if (t.pnl > 0) { o.w++; o.gw += t.pnl; } else if (t.pnl < 0) { o.l++; o.gl += -t.pnl; } } });
-        var typeRows = Object.keys(types).map(function (k) { var o = types[k], dec = o.w + o.l; return { k: k, o: o, tot: o.real + o.unreal, wr: dec ? o.w / dec * 100 : null, pf: o.gl ? o.gw / o.gl : (o.gw ? Infinity : null) }; }).sort(function (a, b) { return b.tot - a.tot; });
+        Object.keys(typeTotals).forEach(function (k) { types[k] = { n: 0, w: 0, l: 0, gw: 0, gl: 0, real: 0, total: typeTotals[k] }; });
+        closed.forEach(function (t) { var o = types[t.type]; if (!o) return; o.n++; o.real += t.pnl; if (t.pnl > 0) { o.w++; o.gw += t.pnl; } else if (t.pnl < 0) { o.l++; o.gl += -t.pnl; } });
+        var typeRows = Object.keys(types).map(function (k) { var o = types[k], dec = o.w + o.l; return { k: k, o: o, open: o.total - o.real, wr: dec ? o.w / dec * 100 : null, pf: o.gl ? o.gw / o.gl : (o.gw ? Infinity : null) }; }).sort(function (a, b) { return b.o.total - a.o.total; });
         var typeHtml = typeRows.map(function (r) {
-            var ic = (window.navFullCategoryIconMap && window.navFullCategoryIconMap[r.k]) || (typeof ACCOUNT_TYPE_ICONS !== 'undefined' && ACCOUNT_TYPE_ICONS[r.k]) || '';
-            return '<tr><td class="pf-l">' + (ic ? '<img class="pf-ti" src="' + esc(ic) + '" alt="">' : '') + esc(r.k) + '</td><td>' + r.o.n + '</td><td>' + (r.wr == null ? '\u2014' : r.wr.toFixed(0) + '%') + '</td><td>' + (r.pf == null ? '\u2014' : (r.pf === Infinity ? '\u221e' : r.pf.toFixed(2))) + '</td><td style="color:' + col(r.o.real) + '">' + sh(r.o.real) + '</td><td style="color:' + col(r.o.unreal) + '">' + sh(r.o.unreal) + '</td></tr>';
+            var ic = typeIcon(r.k);
+            return '<tr><td class="pf-l">' + (ic ? '<img class="pf-ti" src="' + esc(ic) + '" alt="">' : '') + esc(r.k) + '</td><td>' + r.o.n + '</td><td>' + (r.wr == null ? '\u2014' : r.wr.toFixed(0) + '%') + '</td><td>' + (r.pf == null ? '\u2014' : (r.pf === Infinity ? '\u221e' : r.pf.toFixed(2))) + '</td><td style="color:' + col(r.o.real) + '">' + sh(r.o.real) + '</td><td style="color:' + col(r.open) + '">' + sh(r.open) + '</td><td style="color:' + col(r.o.total) + '">' + sh(r.o.total) + '</td></tr>';
         }).join('');
 
-        // contributors / detractors by symbol
-        var bySym = {};
-        trades.forEach(function (t) { bySym[t.sym] = (bySym[t.sym] || 0) + t.pnl; });
-        var symArr = Object.keys(bySym).map(function (k) { return { k: k, v: bySym[k] }; });
+        // ---- contributors / detractors ----
+        var symArr = Object.keys(symInfo).map(function (k) { return { k: k, v: symInfo[k].pnl, ic: symInfo[k].icon }; });
         var top = symArr.filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 5);
         var bot = symArr.filter(function (x) { return x.v < 0; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 5);
         var smax = Math.max.apply(null, top.concat(bot).map(function (x) { return Math.abs(x.v); }).concat([1]));
-        var symList = function (arr) { return arr.length ? arr.map(function (x) { return '<div class="pf-sym"><span class="pf-sn">' + esc(x.k) + '</span><span class="pf-sbar"><i style="width:' + Math.max(3, Math.abs(x.v) / smax * 100).toFixed(0) + '%;background:' + col(x.v) + '"></i></span><span class="pf-sv" style="color:' + col(x.v) + '">' + sh(x.v) + '</span></div>'; }).join('') : '<div class="pf-none">\u2014</div>'; };
+        var symList = function (arr) { return arr.length ? arr.map(function (x) { return '<div class="pf-sym"><span class="pf-sn">' + (x.ic ? '<img class="pf-si" src="' + esc(x.ic) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="pf-si"></span>') + esc(x.k) + '</span><span class="pf-sbar"><i style="width:' + Math.max(3, Math.abs(x.v) / smax * 100).toFixed(0) + '%;background:' + col(x.v) + '"></i></span><span class="pf-sv" style="color:' + col(x.v) + '">' + sh(x.v) + '</span></div>'; }).join('') : '<div class="pf-none">\u2014</div>'; };
 
-        var kpi = function (label, val, color, sub) { return '<div class="pf-kpi"><div class="pf-kl">' + label + '</div><div class="pf-kv"' + (color ? ' style="color:' + color + '"' : '') + '>' + val + '</div>' + (sub ? '<div class="pf-ks">' + sub + '</div>' : '') + '</div>'; };
-        var total = realized + unreal;
         host.innerHTML =
-            '<div class="pf-hero"><div class="pf-kl">Total PNL (realized + open)</div><div class="pf-hero-v" style="color:' + col(total) + '">' + fmtPnl(total) + '</div><div class="pf-ks">Realized ' + sh(realized) + ' \u00b7 Open ' + sh(unreal) + '</div></div>' +
-            '<div class="pf-kpis">' +
-            kpi('Win rate', decisive ? winRate.toFixed(0) + '%' : '\u2014', decisive ? (winRate >= 50 ? 'var(--teal-primary)' : 'var(--pink-primary)') : '', wins.length + 'W / ' + losses.length + 'L') +
-            kpi('Profit factor', pf === Infinity ? '\u221e' : pf ? pf.toFixed(2) : '\u2014', pf >= 1 ? 'var(--teal-primary)' : pf ? 'var(--pink-primary)' : '', 'Win ' + sh(gw) + ' / Loss ' + sh(-gl)) +
-            kpi('Expectancy', closed.length ? sh(expectancy) : '\u2014', col(expectancy), 'per closed trade') +
-            kpi('Avg win / loss', avgWin || avgLoss ? sh(avgWin) + ' / ' + sh(avgLoss) : '\u2014', '', payoff ? 'Payoff ' + payoff.toFixed(2) + 'x' : '') +
-            kpi('Max drawdown', mdd ? '\u2212' + formatCleanShortNumber(mdd) + '\u20ab' : '\u2014', mdd ? 'var(--pink-primary)' : '', mdd ? 'from peak ' + sh(ddPeak) : 'realized curve') +
-            kpi('Avg holding', hold.length ? avgHold.toFixed(avgHold < 10 ? 1 : 0) + ' d' : '\u2014', '', closed.length + ' closed \u00b7 ' + open.length + ' open') +
-            kpi('Best trade', best ? sh(best.pnl) : '\u2014', best ? col(best.pnl) : '', best ? esc(best.sym) : '') +
-            kpi('Worst trade', worst ? sh(worst.pnl) : '\u2014', worst ? col(worst.pnl) : '', worst ? esc(worst.sym) : '') +
-            '</div>' +
-            '<div class="pf-sec"><div class="pf-st">Realized PNL curve <small>' + (curve.length > 2 ? sh(cum) : '') + '</small></div>' + svg + '</div>' +
-            '<div class="pf-sec"><div class="pf-st">Monthly realized PNL <small>last 12 months</small></div><div class="pf-months">' + bars + '</div></div>' +
-            '<div class="pf-sec"><div class="pf-st">By account type</div><div class="pf-scroll"><table class="pf-table"><thead><tr><th class="pf-l">Type</th><th>Trades</th><th>Win</th><th>PF</th><th>Realized</th><th>Open</th></tr></thead><tbody>' + typeHtml + '</tbody></table></div></div>' +
-            '<div class="pf-two"><div class="pf-sec"><div class="pf-st">Top contributors</div>' + symList(top) + '</div><div class="pf-sec"><div class="pf-st">Top detractors</div>' + symList(bot) + '</div></div>' +
-            (fees ? '<div class="pf-foot">Fees paid ' + formatCleanShortNumber(fees) + '\u20ab \u00b7 Closed-trade stats exclude Saving</div>' : '');
+            '<div class="pf-sec"><div class="pf-st">Realized PNL curve <small>' + (curve.length ? sh(cum) : '') + '</small></div>' + svg + '</div>' +
+            '<div class="pf-sec"><div class="pf-st">By account type <small>PF = profit factor</small></div><div class="pf-scroll"><table class="pf-table"><thead><tr><th class="pf-l">Type</th><th>Trades</th><th>Win</th><th title="Profit factor = total profit / total loss of closed trades">PF</th><th>Realized</th><th>Open</th><th>Total</th></tr></thead><tbody>' + typeHtml + '</tbody></table></div></div>' +
+            '<div class="pf-two"><div class="pf-sec"><div class="pf-st">Top contributors</div>' + symList(top) + '</div><div class="pf-sec"><div class="pf-st">Top detractors</div>' + symList(bot) + '</div></div>';
+
+        // ---- hover / touch interaction on the curve ----
+        var wrap = document.getElementById('pf-curvewrap');
+        if (wrap && curve.length) {
+            var cx = wrap.querySelector('.pf-cx'), dot = wrap.querySelector('.pf-cdot'), tip = wrap.querySelector('.pf-tip');
+            var MSn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            var show = function (clientX) {
+                var r = wrap.getBoundingClientRect(), f = Math.max(0, Math.min(1, (clientX - r.left) / r.width)), best = curve[0], bd = 9;
+                curve.forEach(function (c) { var d = Math.abs(c.f - f); if (d < bd) { bd = d; best = c; } });
+                var d = new Date(best.t), px = best.f * r.width;
+                cx.style.display = dot.style.display = tip.style.display = 'block';
+                cx.style.left = px + 'px'; dot.style.left = px + 'px'; dot.style.top = (best.y / 120 * r.height) + 'px';
+                tip.innerHTML = '<b>' + d.getDate() + ' ' + MSn[d.getMonth()] + ' ' + d.getFullYear() + '</b><span style="color:' + col(best.v) + '">' + (best.start ? 'Start' : 'Cumulative ' + sh(best.v)) + '</span>' + (best.start ? '' : '<span>' + esc(best.sym) + ' <i style="color:' + col(best.pnl) + ';font-style:normal">' + sh(best.pnl) + '</i></span>');
+                var tw = tip.offsetWidth, left = Math.max(0, Math.min(r.width - tw, px - tw / 2));
+                tip.style.left = left + 'px';
+            };
+            var hide = function () { cx.style.display = dot.style.display = tip.style.display = 'none'; };
+            wrap.addEventListener('pointermove', function (e) { show(e.clientX); });
+            wrap.addEventListener('pointerdown', function (e) { show(e.clientX); });
+            wrap.addEventListener('pointerleave', hide);
+            wrap.addEventListener('pointerup', function (e) { e.pointerType !== 'mouse' && setTimeout(hide, 1800); });
+        }
     }
     var calState={viewYear:(new Date).getFullYear(),viewMonth:(new Date).getMonth(),rangeStart:null,rangeEnd:null,hoverDate:null},MONTH_NAMES=["January","February","March","April","May","June","July","August","September","October","November","December"];function formatDateShort(d){return d?d.getMonth()+1+"/"+d.getDate()+"/"+d.getFullYear():""}function isSameDay(a,b){return a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate()}
     function renderCalendar(){var label=document.getElementById("cal-month-label"),grid=document.getElementById("cal-grid");document.getElementById("cal-range-display");if(label&&grid){label.textContent=MONTH_NAMES[calState.viewMonth]+" "+calState.viewYear,updateRangeDisplay(),grid.innerHTML="";for(var startDow=new Date(calState.viewYear,calState.viewMonth,1).getDay(),daysInMonth=new Date(calState.viewYear,calState.viewMonth+1,0).getDate(),daysInPrevMonth=new Date(calState.viewYear,calState.viewMonth,0).getDate(),today=new Date,i=0;i<42;i++){var cellDate,isOtherMonth=!1,dayNum=i-startDow+1;dayNum<1?(cellDate=new Date(calState.viewYear,calState.viewMonth-1,daysInPrevMonth+dayNum),isOtherMonth=!0):dayNum>daysInMonth?(cellDate=new Date(calState.viewYear,calState.viewMonth+1,dayNum-daysInMonth),isOtherMonth=!0):cellDate=new Date(calState.viewYear,calState.viewMonth,dayNum);var cellEl=document.createElement("div");cellEl.className="cal-day"+(isOtherMonth?" other-month":""),cellEl.dataset.time=cellDate.getTime(),isSameDay(cellDate,today)&&cellEl.classList.add("today"),cellEl.textContent=cellDate.getDate(),function(d,el){el.addEventListener("click",function(e){e.stopPropagation(),calSelectDate(d)}),el.addEventListener("mouseenter",function(){calState.rangeStart&&!calState.rangeEnd&&(calState.hoverDate=d,updateRangeClassesOnly())})}(cellDate,cellEl),grid.appendChild(cellEl)}updateRangeClassesOnly()}}
@@ -9606,7 +9600,9 @@ outgoingPane.style.transform = 'translateX(100%)';
                                 <img id="jp-type-icon" class="jp-badge-icon" src="${escAttr(typeVis.iconUrl)}" alt="" style="display:${typeVis.iconUrl ? "inline-block" : "none"}" onerror="this.style.display='none'">
                             </span>
                             <div class="jp-input-wrap">
-                                <input type="text" name="type" form="jp-crud-form" list="jp-type-list" value="${escAttr(fd.type)}" placeholder="Type...">
+                                <input type="text" name="type" form="jp-crud-form" autocomplete="off" value="${escAttr(fd.type)}" placeholder="Type...">
+                                <button type="button" class="jp-dd-chev" data-dd="type" tabindex="-1" aria-label="Show types"><i class="bi bi-chevron-down"></i></button>
+                                <div class="jp-dd-menu" data-menu="type"></div>
                                 <button type="button" class="jp-clear-btn" data-clear="type" title="Clear">✕</button>
                             </div>
                         </div>
@@ -9615,12 +9611,12 @@ outgoingPane.style.transform = 'translateX(100%)';
                                 <img id="jp-loc-icon" class="jp-badge-icon" src="${escAttr(locIconUrl)}" alt="" style="display:${locIconUrl ? "inline-block" : "none"}" onerror="this.style.display='none'">
                             </span>
                             <div class="jp-input-wrap">
-                                <input type="text" name="location" form="jp-crud-form" list="jp-loc-list" value="${escAttr(fd.location)}" placeholder="Location...">
+                                <input type="text" name="location" form="jp-crud-form" autocomplete="off" value="${escAttr(fd.location)}" placeholder="Location...">
+                                <button type="button" class="jp-dd-chev" data-dd="location" tabindex="-1" aria-label="Show locations"><i class="bi bi-chevron-down"></i></button>
+                                <div class="jp-dd-menu" data-menu="location"></div>
                                 <button type="button" class="jp-clear-btn" data-clear="location" title="Clear">✕</button>
                             </div>
                         </div>
-                        <datalist id="jp-type-list"><option value="Public Holiday"></option><option value="PTO"></option><option value="Holiday"></option><option value="Birthday"></option><option value="Event"></option><option value="Dividend"></option><option value="Interest"></option><option value="Maturity"></option><option value="Economic"></option></datalist>
-                        <datalist id="jp-loc-list"><option value="Vietnam"></option><option value="USA"></option></datalist>
                     </div>
                 </div>
                 <form class="jp-crud-form" id="jp-crud-form">
@@ -9686,6 +9682,30 @@ outgoingPane.style.transform = 'translateX(100%)';
                     syncClearButtons();
                 }
             };
+
+            const DD_ITEMS = { type: ["Public Holiday", "PTO", "Holiday", "Birthday", "Event", "Dividend", "Interest", "Maturity", "Economic"], location: ["Vietnam", "USA"] };
+            const ddIcon = (kind, v) => kind === "type" ? (TYPE_ICON_MAP[String(v).toLowerCase()] || ICON_MAP.event) : getLocationIconUrl(v);
+            const closeDD = () => box.querySelectorAll(".jp-dd-menu.open").forEach(m => m.classList.remove("open"));
+            const openDD = kind => {
+                const menu = box.querySelector(`.jp-dd-menu[data-menu="${kind}"]`), input = kind === "type" ? typeInput : locInput;
+                if (!menu) return;
+                const was = menu.classList.contains("open"); closeDD(); if (was) return;
+                const cur = String(input.value || "").trim().toLowerCase();
+                menu.innerHTML = DD_ITEMS[kind].map(v => { const ic = ddIcon(kind, v); return `<button type="button" class="jp-dd-item${v.toLowerCase() === cur ? " is-active" : ""}" data-v="${escAttr(v)}">${ic ? `<img src="${escAttr(ic)}" alt="" onerror="this.style.display='none'">` : '<span class="jp-dd-noic"></span>'}<span>${escAttr(v)}</span></button>`; }).join("");
+                const r = input.getBoundingClientRect(), top = r.bottom + 4, room = window.innerHeight - top - 12;
+                menu.style.position = "fixed"; menu.style.left = r.left + "px"; menu.style.width = r.width + "px"; menu.style.right = "auto";
+                menu.style.top = top + "px"; menu.style.maxHeight = Math.max(120, Math.min(340, room)) + "px";
+                menu.classList.add("open");
+            };
+            box.querySelectorAll(".jp-dd-chev").forEach(btn => btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); openDD(btn.dataset.dd); }));
+            [[typeInput, "type"], [locInput, "location"]].forEach(([inp, kind]) => inp.addEventListener("click", () => openDD(kind)));
+            box.querySelectorAll(".jp-dd-menu").forEach(menu => menu.addEventListener("click", e => {
+                const it = e.target.closest(".jp-dd-item"); if (!it) return;
+                e.stopPropagation();
+                const inp = menu.dataset.menu === "type" ? typeInput : locInput;
+                inp.value = it.dataset.v; inp.dispatchEvent(new Event("input", { bubbles: true })); closeDD();
+            }));
+            box.addEventListener("click", e => { if (!e.target.closest(".jp-dd-menu, .jp-dd-chev, input[name=type], input[name=location]")) closeDD(); });
 
             const syncDateRangeState = () => {
                 const ref = dpStart || new Date(y, m, d);

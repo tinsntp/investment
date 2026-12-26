@@ -1701,3 +1701,27 @@ html.light-mode .dv-table td{color:rgba(26,26,26,.85)}
 .dv-table td,.pf-table td{overflow:visible;text-overflow:clip;border-bottom:0}
 .dv-table .dv-first{min-width:132px}
 .dv-table .dv-first{position:sticky;left:0;z-index:1;background:rgb(var(--k-10-10-12));box-shadow:6px 0 6px -6px rgba(0,0,0,.6)}
+
+/* Holiday popup: custom Type / Location dropdowns */
+.jp-input-wrap:has(.jp-dd-chev) input{padding-right:58px!important}
+.jp-input-wrap:has(.jp-dd-chev) .jp-clear-btn{right:32px}
+.jp-dd-chev{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;background:none;color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;padding:0}
+.jp-dd-chev:hover{color:#fff}
+.jp-dd-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:100001;max-height:340px;overflow-y:auto;background:#111827;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.jp-dd-menu.open{display:block}
+.jp-dd-item{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:#e5e7eb;font:inherit;font-size:13.5px;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer}
+.jp-dd-item:hover{background:rgba(255,255,255,.08)}
+.jp-dd-item.is-active{background:rgba(0,191,165,.18);color:#5eead4}
+.jp-dd-item img,.jp-dd-noic{width:18px;height:18px;border-radius:4px;object-fit:cover;flex:0 0 18px}
+
+/* Perf: interactive curve + icons */
+.pf-curvewrap{position:relative;touch-action:pan-y;cursor:crosshair}
+.pf-cx{display:none;position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35);pointer-events:none}
+.pf-cdot{display:none;position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:2px solid #0e1117;pointer-events:none}
+.pf-tip{display:none;position:absolute;top:2px;z-index:5;pointer-events:none;background:rgba(17,24,39,.96);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:5px 8px;font-size:10.5px;line-height:1.35;white-space:nowrap}
+.pf-tip b{display:block;font-size:11px}.pf-tip span{display:block}
+.pf-axis{position:relative;height:14px;margin-top:3px;font-size:9.5px;opacity:.55}
+.pf-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.pf-sn{display:flex;align-items:center;gap:5px;min-width:0}
+.pf-si{width:16px;height:16px;border-radius:4px;object-fit:cover;flex:0 0 16px}
+.pf-sym{grid-template-columns:minmax(0,74px) 1fr auto}
