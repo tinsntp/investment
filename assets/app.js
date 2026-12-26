@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.49";
+      const APP_VERSION = "v1.50";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3602,13 +3602,11 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var recs = g.records || [];
             var open = 0;
             if (isSav) {
-                // same rule as the Portfolio card: ongoing groups -> MAIN pnl (open); finished groups -> realized
+                // Saving PNL is recognised as it accrues: use the Portfolio card value (MAIN row) as realized, nothing is "open"
                 var gp = main ? main.actualPnl : recs.reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0);
-                if (isGroupOngoing(g)) open = gp;
-                else {
-                    var es = recs.map(function (r) { return dmy(r.entryDate); }).filter(Boolean), xs = recs.map(function (r) { return savEnd(r); }).filter(Boolean);
-                    trades.push({ sym: g.symbol, type: ty, pnl: gp, cost: main ? main.costValue : recs.reduce(function (a, r) { return a + (r.costValue || 0); }, 0), entry: es.length ? new Date(Math.min.apply(null, es)) : null, exit: xs.length ? new Date(Math.max.apply(null, xs)) : null, open: false, grp: true });
-                }
+                var es = recs.map(function (r) { return dmy(r.entryDate); }).filter(Boolean), xs = recs.map(function (r) { return savEnd(r); }).filter(Boolean);
+                var mxEnd = xs.length ? new Date(Math.max.apply(null, xs)) : null, nowD = new Date();
+                if (gp) trades.push({ sym: g.symbol, type: ty, pnl: gp, cost: main ? main.costValue : recs.reduce(function (a, r) { return a + (r.costValue || 0); }, 0), entry: es.length ? new Date(Math.min.apply(null, es)) : (dmy(main && main.entryDate)), exit: mxEnd && mxEnd < nowD ? mxEnd : nowD, open: false, grp: true });
             } else {
                 open = !active ? 0 : (main ? main.actualPnl : recs.filter(function (r) { return /on-?going/i.test(r.status || ''); }).reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0));
             }
