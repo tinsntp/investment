@@ -48,7 +48,8 @@
   function weekRange() {
     var n = new Date(), dow = (n.getDay() + 6) % 7;
     var a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow), b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6);
-    return [ymd(a), ymd(b)];
+    var ahead = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 3), e = ymd(b) > ymd(ahead) ? ymd(b) : ymd(ahead); // this week, or the next 3 days if later
+    return [ymd(a), e];
   }
 
   function badgesFor(code, max) {
