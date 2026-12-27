@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.55";
+      const APP_VERSION = "v1.56";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9992,72 +9992,140 @@ outgoingPane.style.transform = 'translateX(100%)';
     setInterval(updateMarketStatusDot, 60000);
 
 
-/* ===== Domestic gold (PNJ / SJC) + USD/VND view ===== */
+/* ===== Gold view: domestic (SJC / PNJ) vs world gold, gap, history charts, USD/VND ===== */
 (function () {
-    // gid of the GOLD_FX tab created by apps-script/gold-fx.gs. Empty = read the free APIs directly from the browser.
+    // gid of the GOLD_FX tab created by apps-script/gold-fx.gs (columns: time, sjc_buy, sjc_sell, pnj_buy, pnj_sell, usd_vnd, vcb_buy, vcb_transfer, vcb_sell, xau_usd)
     var GOLDFX_GID = "273947142";
-    var PNJ_URL = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00", FX_URL = "https://open.er-api.com/v6/latest/USD";
-    var HIST_KEY = "gf-hist", lastLoad = 0, busy = false, state = null;
+    var OZ_PER_LUONG = 37.5 / 31.1035;
+    var RANGES = [['1w', '1 tuần', 7], ['1m', '1 tháng', 30], ['3m', '3 tháng', 90], ['6m', '6 tháng', 180], ['1y', '1 năm', 365]];
+    var lastLoad = 0, busy = false, state = null;
+    var ui = { type: 'sjc', range: '1m' };
+    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; } catch (e) {}
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
-    var money = function (n) { return n ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : '-'; };
+    var mil = function (n) { return (n / 1e6).toFixed(1); };
     var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
+    var dkey = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    var dlab = function (k) { return k.slice(8) + '/' + k.slice(5, 7); };
 
-    function fromSheet(text) {
-        var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return parseCSVLine(l); }).filter(function (r) { return r.length >= 6 && num(r[2]); });
+    function parse(text) {
+        var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return parseCSVLine(l); }).map(function (r) {
+            var d = new Date(r[0]);
+            return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]), vcb: [num(r[6]), num(r[7]), num(r[8])], xau: num(r[9]) };
+        }).filter(function (r) { return r.t && (r.sjc[1] || r.pnj[1] || r.xau); });
         if (!rows.length) throw new Error('empty sheet');
-        var pt = function (r) { var d = new Date(r[0]); return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]), vcb: [num(r[6]), num(r[7]), num(r[8])] }; };
-        var all = rows.map(pt), last = all[all.length - 1];
-        var dayKey = function (d) { return d ? d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() : ''; };
-        var prev = null; for (var i = all.length - 1; i >= 0; i--) { if (dayKey(all[i].t) !== dayKey(last.t)) { prev = all[i]; break; } }
-        return { last: last, prev: prev, series: all.slice(-120) };
-    }
-    function fromApis() {
-        return Promise.all([fetch(PNJ_URL).then(function (r) { return r.json(); }), fetch(FX_URL).then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (res) {
-            var list = (res[0] && res[0].data) || [], pick = function (c) { var it = list.filter(function (x) { return x.masp === c; })[0]; return it ? [num(it.giamua) * 1e4, num(it.giaban) * 1e4] : [0, 0]; };
-            var cur = { t: new Date(), sjc: pick('SJC'), pnj: pick('PNJ'), usd: res[1] && res[1].rates ? Math.round(res[1].rates.VND) : 0 };
-            if (!cur.sjc[1] && !cur.pnj[1]) throw new Error('no price');
-            var hist = {}; try { hist = JSON.parse(localStorage.getItem(HIST_KEY) || '{}'); } catch (e) {}
-            var key = cur.t.toISOString().slice(0, 10), keys = Object.keys(hist).filter(function (k) { return k < key; }).sort(), prev = keys.length ? hist[keys[keys.length - 1]] : null;
-            hist[key] = { sjc: cur.sjc, pnj: cur.pnj, usd: cur.usd };
-            Object.keys(hist).sort().slice(0, -10).forEach(function (k) { delete hist[k]; });
-            try { localStorage.setItem(HIST_KEY, JSON.stringify(hist)); } catch (e) {}
-            return { last: cur, prev: prev, series: [] };
+        // one point per day (last row of the day wins; blanks fall back to the day's earlier values)
+        var days = {}, order = [];
+        rows.forEach(function (r) {
+            var k = dkey(r.t), d = days[k];
+            if (!d) { d = days[k] = { k: k, t: r.t, sjc: [0, 0], pnj: [0, 0], usd: 0, vcb: [0, 0, 0], xau: 0 }; order.push(k); }
+            d.t = r.t;
+            if (r.sjc[1]) d.sjc = r.sjc; if (r.pnj[1]) d.pnj = r.pnj; if (r.usd) d.usd = r.usd; if (r.vcb[2]) d.vcb = r.vcb; if (r.xau) d.xau = r.xau;
         });
+        order.sort();
+        var daily = order.map(function (k) { return days[k]; });
+        return { rows: rows, daily: daily, last: rows[rows.length - 1] };
     }
     function load() {
         if (busy) return Promise.resolve(state);
         busy = true;
-        var p = GOLDFX_GID ? fetch('sheet://csv?output=csv&gid=' + GOLDFX_GID + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(fromSheet) : fromApis();
-        return p.then(function (d) { state = d; lastLoad = Date.now(); return d; }).finally(function () { busy = false; });
+        return fetch('sheet://csv?output=csv&gid=' + GOLDFX_GID + '&t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+            .then(parse).then(function (d) { state = d; lastLoad = Date.now(); return d; })
+            .finally(function () { busy = false; });
     }
-    function badge(cur, prev) {
-        if (!prev || !cur) return '';
-        var d = cur - prev; if (!d) return '<span class="gf-b" style="background:rgba(148,163,184,.15);color:#94a3b8">0</span>';
-        var up = d > 0, c = up ? '#14b8a6' : '#ff69b4';
-        return '<span class="gf-b" style="background:' + (up ? 'rgba(20,184,166,.16)' : 'rgba(255,105,180,.16)') + ';color:' + c + '">' + (up ? '+' : '\u2212') + (Math.abs(d) >= 1e5 ? money(Math.abs(d)) : fmt(Math.abs(d))) + '</span>';
+    var fxOf = function (p) { return (p.vcb && p.vcb[2]) || p.usd || 0; };
+    var worldVnd = function (p) { return p.xau && fxOf(p) ? p.xau * OZ_PER_LUONG * fxOf(p) : 0; };
+    var domSell = function (p) { return p[ui.type][1] || 0; };
+
+    function badge(d, unit) {
+        if (!d) return '<span class="gv-b gv-b0">0</span>';
+        var up = d > 0;
+        return '<span class="gv-b ' + (up ? 'gv-up' : 'gv-dn') + '">' + (up ? '+' : '\u2212') + (unit ? unit(Math.abs(d)) : fmt(Math.abs(d))) + '</span>';
     }
-    function spark(series, idx) {
-        var v = series.map(function (p) { return p.sjc[1]; }).filter(Boolean);
-        if (v.length < 3) return '';
-        var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v) || 1; if (mx === mn) mx += 1;
-        var pts = v.map(function (x, i) { return (i / (v.length - 1) * 100).toFixed(1) + ',' + (28 - (x - mn) / (mx - mn) * 26).toFixed(1); }).join(' ');
-        return '<svg class="gf-spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline fill="none" stroke="#facc15" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>';
+    function chart(labels, series, o) {
+        o = o || {};
+        var W = 340, H = o.h || 168, pl = 6, pr = 46, pt = 8, pb = 22, n = labels.length, all = [];
+        series.forEach(function (s) { s.v.forEach(function (x) { if (x != null) all.push(x); }); });
+        if (!all.length) return '<div class="gv-empty">Chưa có dữ liệu</div>';
+        var mn = Math.min.apply(null, all), mx = Math.max.apply(null, all); if (mx === mn) { mx += 1; mn -= 1; }
+        var pad = (mx - mn) * .08; mn -= pad; mx += pad;
+        var X = function (i) { return n === 1 ? (pl + W - pr) / 2 : pl + i / (n - 1) * (W - pl - pr); };
+        var Y = function (v) { return pt + (1 - (v - mn) / (mx - mn)) * (H - pt - pb); };
+        var g = '';
+        for (var i = 0; i < 4; i++) {
+            var val = mx - (mx - mn) * i / 3, y = Y(val);
+            g += '<line x1="' + pl + '" x2="' + (W - pr + 6) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" class="gv-grid"/><text x="' + (W - 2) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end" class="gv-ax">' + o.fy(val) + '</text>';
+        }
+        var ticks = Math.min(4, n);
+        for (var t = 0; t < ticks; t++) { var ix = ticks === 1 ? 0 : Math.round(t * (n - 1) / (ticks - 1)); g += '<text x="' + X(ix).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (t === 0 && n > 1 ? 'start' : t === ticks - 1 && n > 1 ? 'end' : 'middle') + '" class="gv-ax">' + dlab(labels[ix]) + '</text>'; }
+        // shaded gap between the first two series
+        if (o.gap && series.length > 1) {
+            var A = series[0].v, B = series[1].v, run = [];
+            var flush = function () { if (run.length > 1) { var f = run.map(function (i) { return X(i).toFixed(1) + ',' + Y(A[i]).toFixed(1); }).join(' '), b = run.slice().reverse().map(function (i) { return X(i).toFixed(1) + ',' + Y(B[i]).toFixed(1); }).join(' '); g += '<polygon points="' + f + ' ' + b + '" class="gv-gap"/>'; } run = []; };
+            for (var k = 0; k < n; k++) { if (A[k] != null && B[k] != null) run.push(k); else flush(); } flush();
+        }
+        series.forEach(function (s) {
+            var segs = [], cur = [];
+            s.v.forEach(function (v, i) { if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push(i); }); if (cur.length) segs.push(cur);
+            segs.forEach(function (sg) {
+                var pts = sg.map(function (i) { return X(i).toFixed(1) + ',' + Y(s.v[i]).toFixed(1); }).join(' ');
+                if (s.area && sg.length > 1) g += '<polygon points="' + X(sg[0]).toFixed(1) + ',' + (H - pb) + ' ' + pts + ' ' + X(sg[sg.length - 1]).toFixed(1) + ',' + (H - pb) + '" fill="url(#gvArea)"/>';
+                if (sg.length > 1) g += '<polyline fill="none" stroke="' + s.c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>';
+            });
+            s.v.forEach(function (v, i) { if (v != null && (n <= 40 || i === n - 1)) g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 40 ? 2.6 : 3) + '" fill="' + s.c + '"><title>' + dlab(labels[i]) + ': ' + o.fy(v) + '</title></circle>'; });
+        });
+        return '<svg class="gv-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img"><defs><linearGradient id="gvArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c468" stop-opacity=".28"/><stop offset="1" stop-color="#e8c468" stop-opacity="0"/></linearGradient></defs>' + g + '</svg>';
     }
-    function goldCard(name, cur, prev, series) {
-        var sp = cur[1] && cur[0] ? cur[1] - cur[0] : 0;
-        return '<div class="gf-card"><div class="gf-t"><i class="bi bi-gem"></i>' + name + badge(cur[1], prev && prev[1]) + '</div>' +
-            '<div class="gf-row"><span>Sell</span><b>' + fmt(cur[1]) + '</b></div><div class="gf-row"><span>Buy</span><b>' + fmt(cur[0]) + '</b></div>' +
-            '<div class="gf-row"><span>Spread</span><b style="font-size:12px;opacity:.8">' + fmt(sp) + '</b></div>' + (series || '') + '</div>';
-    }
+
     function draw(d, err) {
         var host = document.getElementById('watchlist-view-gold-mode'); if (!host) return;
-        if (!d) { host.innerHTML = '<div class="gf-empty">' + (err ? 'Could not load gold / FX prices' : 'Loading...') + '</div>'; return; }
-        var L = d.last, P = d.prev, when = L.t ? L.t.toLocaleString('en-GB', { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-        host.innerHTML = '<div class="gf-head"><div>Domestic gold &amp; USD/VND<small>VND / luong</small></div><button type="button" id="gf-reload" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button></div><div class="gf-grid">' +
-            goldCard('SJC', L.sjc, P && P.sjc, spark(d.series)) + goldCard('PNJ', L.pnj, P && P.pnj, '') +
-            (L.vcb && L.vcb[2] ? '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND \u00b7 Vietcombank' + badge(L.vcb[2], P && P.vcb && P.vcb[2]) + '</div><div class="gf-row"><span>Sell</span><b>' + fmt(L.vcb[2]) + '</b></div><div class="gf-row"><span>Buy (cash)</span><b>' + fmt(L.vcb[0]) + '</b></div><div class="gf-row"><span>Transfer</span><b style="font-size:12px;opacity:.85">' + fmt(L.vcb[1]) + '</b></div><div class="gf-row"><span>Market rate</span><b style="font-size:12px;opacity:.7">' + fmt(L.usd) + '</b></div></div>' : '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND (market)' + badge(L.usd, P && P.usd) + '</div><div class="gf-big">' + fmt(L.usd) + '</div></div>') + '</div>' +
-            '<div class="gf-note">Updated ' + when + (GOLDFX_GID ? ' \u00b7 Google Sheet' : ' \u00b7 live API') + '</div>';
-        var b = document.getElementById('gf-reload'); if (b) b.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
+        if (!d) { host.innerHTML = '<div class="gv-empty">' + (err ? 'Không tải được giá vàng / tỷ giá' : 'Đang tải...') + '</div>'; return; }
+        var daily = d.daily, L = d.last, today = daily[daily.length - 1];
+        // latest point that has the domestic price for the selected type
+        var cur = null; for (var i = daily.length - 1; i >= 0; i--) { if (daily[i][ui.type][1]) { cur = daily[i]; break; } }
+        var prev = null; if (cur) { for (var j = daily.indexOf(cur) - 1; j >= 0; j--) { if (daily[j][ui.type][1]) { prev = daily[j]; break; } } }
+        var dom = cur ? cur[ui.type] : [0, 0], domS = dom[1];
+        var xau = L.xau || today.xau, fx = fxOf(L) || fxOf(today);
+        var worldV = xau && fx ? xau * OZ_PER_LUONG * fx : 0, diff = domS && worldV ? domS - worldV : 0, pct = worldV ? diff / worldV * 100 : 0;
+        var when = L.t.toLocaleString('en-GB', { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+        var name = ui.type === 'sjc' ? 'Vàng miếng SJC' : 'Vàng PNJ 999.9';
+        var typeBtn = function (k, label) { return '<button type="button" class="gv-seg' + (ui.type === k ? ' on' : '') + '" data-gv-type="' + k + '">' + label + '</button>'; };
+        var barW = domS && worldV ? Math.min(100, worldV / Math.max(domS, worldV) * 100) : 0, domW = domS && worldV && domS >= worldV ? 100 : (domS && worldV ? domS / worldV * 100 : 0);
+        var maxV = Math.max(domS, worldV) || 1; barW = worldV / maxV * 100; domW = domS / maxV * 100;
+
+        // ----- chart data for the selected range -----
+        var days = (RANGES.filter(function (r) { return r[0] === ui.range; })[0] || RANGES[1])[2];
+        var cut = new Date(today.t.getTime() - days * 86400000), ser = daily.filter(function (p) { return p.t >= cut; });
+        var labels = ser.map(function (p) { return p.k; });
+        var domV = ser.map(function (p) { return p[ui.type][1] ? p[ui.type][1] / 1e6 : null; });
+        var wV = ser.map(function (p) { var w = worldVnd(p); return w ? w / 1e6 : null; });
+        var pctV = ser.map(function (p, ix) { return domV[ix] != null && wV[ix] ? (domV[ix] - wV[ix]) / wV[ix] * 100 : null; });
+        var domPts = domV.filter(function (x) { return x != null; }).length;
+        var c1 = chart(labels, [{ c: '#e8c468', v: domV, area: false }, { c: '#cbd5e1', v: wV }], { gap: true, fy: function (v) { return v.toFixed(1); } });
+        var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: pctV, area: true }], { h: 150, fy: function (v) { return v.toFixed(1) + '%'; } }) : '<div class="gv-empty">Giá trong nước mới bắt đầu lưu từ ' + (function () { for (var q = 0; q < daily.length; q++) if (daily[q].sjc[1] || daily[q].pnj[1]) return dlab(daily[q].k); return '-'; })() + ' nên chưa đủ điểm để vẽ chênh lệch. Biểu đồ sẽ tự đầy dần theo ngày.</div>';
+
+        var usdBlock = L.vcb && L.vcb[2] ? '<div class="gv-row"><span>Bán</span><b>' + fmt(L.vcb[2]) + '</b></div><div class="gv-row"><span>Mua (TM)</span><b>' + fmt(L.vcb[0]) + '</b></div><div class="gv-row"><span>Chuyển khoản</span><b>' + fmt(L.vcb[1]) + '</b></div><div class="gv-row sub"><span>Thị trường</span><b>' + fmt(L.usd) + '</b></div>' : '<div class="gv-big sm">' + fmt(L.usd || today.usd) + ' <small>đ</small></div>';
+
+        host.innerHTML =
+            '<div class="gv-head"><div class="gv-title"><i class="bi bi-gem"></i>Giá vàng</div><div class="gv-seg-wrap">' + typeBtn('sjc', 'SJC') + typeBtn('pnj', 'PNJ') + '<button type="button" id="gf-reload" class="gv-ic" title="Làm mới"><i class="bi bi-arrow-clockwise"></i></button></div></div>' +
+            '<div class="gv-layout"><div class="gv-col">' +
+            '<div class="gv-card"><div class="gv-lbl">Vàng thế giới</div><div class="gv-line"><div class="gv-big">' + (xau ? xau.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-') + ' <small>$/oz</small></div><div class="gv-aside">\u2248 ' + fmt(worldV) + ' đ/lượng</div></div></div>' +
+            '<div class="gv-card"><div class="gv-lbl">' + name + ' \u00b7 trong nước ' + (prev ? badge(domS - prev[ui.type][1]) : '') + '</div><div class="gv-big">' + fmt(domS) + ' <small>đ/lượng</small></div><div class="gv-sub2"><span>Mua vào <b>' + fmt(dom[0]) + '</b></span><span>Bán ra <b>' + fmt(domS) + '</b></span><span>Chênh mua-bán <b>' + fmt(domS - dom[0]) + '</b></span></div></div>' +
+            '<div class="gv-card gv-hi"><div class="gv-lbl">Chênh lệch <b>(' + (diff < 0 ? '\u2212' : '') + Math.abs(pct).toFixed(2) + '%)</b></div><div class="gv-line"><span class="gv-hv">' + (diff >= 0 ? 'Cao hơn' : 'Thấp hơn') + '</span><div class="gv-big gold">' + fmt(Math.abs(diff)) + ' <small>đ/lượng</small></div></div></div>' +
+            '<div class="gv-bars"><div class="gv-bl">Thế giới</div><div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + mil(worldV) + ' triệu</span></div>' +
+            '<div class="gv-bl">Trong nước</div><div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + mil(domS) + ' triệu</span></div>' +
+            '<div class="gv-bd">' + (diff >= 0 ? 'Cao hơn ' : 'Thấp hơn ') + mil(Math.abs(diff)) + ' triệu</div></div>' +
+            '</div><div class="gv-col">' +
+            '<div class="gv-card"><div class="gv-ch-t">Diễn biến theo ngày <small>triệu đ/lượng</small></div><div class="gv-rng">' + RANGES.map(function (r) { return '<button type="button" class="gv-r' + (r[0] === ui.range ? ' on' : '') + '" data-gv-range="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
+            '<div class="gv-leg"><span><i style="background:#e8c468"></i>Trong nước (' + (ui.type === 'sjc' ? 'SJC' : 'PNJ') + ' bán)</span><span><i style="background:#cbd5e1"></i>Thế giới quy đổi</span></div>' + c1 +
+            (domPts < 2 ? '<div class="gv-hint">Giá trong nước mới lưu từ hôm nay; giá thế giới có lịch sử từ ' + (labels.length ? dlab(labels[0]) : '-') + ' (hợp đồng tương lai COMEX, sát giá giao ngay).</div>' : '') + '</div>' +
+            '<div class="gv-card"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div>' + c2 + '</div>' +
+            '<div class="gv-card gv-fx"><div class="gv-lbl">USD / VND' + (L.vcb && L.vcb[2] ? ' \u00b7 Vietcombank' : ' \u00b7 thị trường') + '</div>' + usdBlock + '</div>' +
+            '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 quy đổi thế giới theo ' + (L.vcb && L.vcb[2] ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37.5g</div>';
+
+        host.querySelectorAll('[data-gv-type]').forEach(function (b) { b.onclick = function () { ui.type = b.getAttribute('data-gv-type'); try { localStorage.setItem('gf-type', ui.type); } catch (e) {} draw(state); }; });
+        host.querySelectorAll('[data-gv-range]').forEach(function (b) { b.onclick = function () { ui.range = b.getAttribute('data-gv-range'); try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
+        var rb = document.getElementById('gf-reload'); if (rb) rb.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
     }
     window.renderGoldFx = function (force) {
         if (state) draw(state); else draw(null);
