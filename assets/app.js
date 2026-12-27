@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.75";
+      const APP_VERSION = "v1.76";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3453,6 +3453,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 }
             }
         }
+        window.__wlItems = items; window.__wlIndex = vnindexItem;
 
         if (vnindexItem) {
     var badgeEl = document.getElementById("vnindex-header-badge");
@@ -9553,6 +9554,16 @@ outgoingPane.style.transform = 'translateX(100%)';
         }
         return out;
     }
+    window.__jpEventsBetween = function (daysAhead) {
+        const t0 = new Date(NOW_Y, NOW_M, NOW_D), out = [];
+        for (let i = 0; i <= daysAhead; i++) {
+            const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i);
+            (holidaysByDate[dKey(d.getFullYear(), d.getMonth(), d.getDate())] || []).forEach(it => {
+                out.push({ diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), name: it.name || "", sub: it.div ? (it.sub || "") : it.virtual ? "Renewal" : (it.type || ""), group: it.virtual && !it.div ? "subscription" : groupOf(it), icon: it.icon || "" });
+            });
+        }
+        return out;
+    };
     function whenText(diff) { return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : diff === -1 ? "Yesterday" : -diff + " days ago"; }
     function refreshReminderUI() {
         const list = upcomingReminders(14, 3), soon = list.filter(x => x.diff >= 0 && x.diff <= 3 && !x.it.div).length;
@@ -10292,6 +10303,8 @@ outgoingPane.style.transform = 'translateX(100%)';
         host.querySelectorAll('[data-gv-r]').forEach(function (b) { b.onclick = function () { ui.range = b.getAttribute('data-gv-r'); try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
         var rb = document.getElementById('gf-reload'); if (rb) rb.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
     }
+    window.__gfGet = function () { return state; };
+    window.__gfLoad = function () { return state && Date.now() - lastLoad < 120000 ? Promise.resolve(state) : load(); };
     window.renderGoldFx = function (force) {
         if (state) draw(state); else draw(null);
         if (!force && Date.now() - lastLoad < 120000) return;
