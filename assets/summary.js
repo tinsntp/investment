@@ -185,7 +185,7 @@
             '<div class="ov-line">' + bd("p", "yellow", "calendar-range", t.span + (t.span > 1 ? " days" : " day")) + bd("p", "white", "calendar-event", rng(t)) + (t.n ? bd("p", "orange", "briefcase-fill", t.n + " PTO") : "") + '</div>' +
             (t.note ? '<div class="ov-line mut ov-nm">' + esc(t.note) + '</div>' : "");
         tr.slice(1, 3).forEach(function (x) {
-            body += '<div class="ov-line">' + bd("c", "white", "airplane-fill") + '<span class="ov-nm"><b>' + esc(nameOf(x)) + '</b> <span class="mut">' + esc(rng(x)) + '</span></span>' + bd("p", "white", "calendar-range", x.span + "d") + bd("p", "orange", "hourglass-split", whenOf(x)) + '</div>';
+            body += '<div class="ov-line">' + bd("c", "white", "airplane-fill") + '<span class="ov-nm"><b>' + esc(nameOf(x)) + '</b> <span class="mut">' + esc(rng(x)) + ' \u00b7 ' + x.span + 'd</span></span>' + bd("p", "orange", "hourglass-split", whenOf(x)) + '</div>';
         });
         var st = /^https?:/i.test(t.imageUrl || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.imageUrl).replace(/"/g, "'") + ")" : "";
         return panel("green", bd("c", "white", "airplane-fill"), "Trip", body, "trip", bd("p", t.diff <= 0 ? "red" : "white", "hourglass-split", whenOf(t)), st);
@@ -325,12 +325,13 @@
     };
     Row.prototype.stop = function () { this.alive = false; clearTimeout(this.t); clearTimeout(this.jt); };
 
+    function refit() { [60, 350, 900, 2000].forEach(function (ms) { setTimeout(function () { if (modal && modal.classList.contains("open")) fit(modal); }, ms); }); }
     function render() {
         var box = modal.querySelector(".ov-sheet");
         rows.forEach(function (r, k) { savedIdx[k] = r.i % r.n; r.stop(); });
         box.innerHTML = build();
         box.querySelectorAll(".ov-b").forEach(function (b) { b.style.setProperty("--d", (Math.random() * 6).toFixed(2)); });
-        fit(box);
+        fit(box); refit();
         rows = Array.prototype.map.call(box.querySelectorAll(".ov-row"), function (el, k) { var r = new Row(el, k * 2200); r.start(savedIdx[k] || 0); return r; });
     }
     function close() {
@@ -358,9 +359,9 @@
         modal.style.display = "flex";
         render();
         void modal.offsetWidth;
-        modal.classList.add("open");
+        modal.classList.add("open"); refit();
         document.addEventListener("keydown", onKey); window.addEventListener("resize", onResize);
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (modal.classList.contains("open")) fit(modal); });
+        if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(function () { if (modal.classList.contains("open")) fit(modal); }); if (document.fonts.addEventListener && !modal.__fl) { modal.__fl = 1; document.fonts.addEventListener("loadingdone", function () { if (modal.classList.contains("open")) fit(modal); }); } }
         var again = function () { if (modal.classList.contains("open")) render(); };
         // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
         var sig = function () { try { return (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
