@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.59";
+      const APP_VERSION = "v1.60";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10080,7 +10080,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     function logo(key, alt, cls) { var u = typeof A === 'function' ? A(key) : ''; return u ? '<img class="' + (cls || 'gv-logo') + '" src="' + u + '" alt="' + alt + '"/>' : ''; }
     function draw(d, err) {
         var host = document.getElementById('watchlist-view-gold-mode'); if (!host) return;
-        if (!d) { host.innerHTML = '<div class="gv-empty">' + (err ? 'Không tải được giá vàng / tỷ giá' : 'Đang tải...') + '</div>'; return; }
+        if (!d) { host.innerHTML = err ? '<div class="gv-empty">Không tải được giá vàng / tỷ giá</div>' : '<div class="gv-head"><div class="gv-usd gv-sk" style="height:40px;flex:1"></div><div class="gv-sk" style="width:104px;height:40px;border-radius:999px"></div></div><div class="gv-card gv-sk" style="height:178px"></div><div class="gv-card gv-sk" style="height:210px"></div>'; return; }
         var daily = d.daily, L = d.last, today = daily[daily.length - 1];
         var cur = null; for (var i = daily.length - 1; i >= 0; i--) { if (daily[i][ui.type][1]) { cur = daily[i]; break; } }
         var prev = null; if (cur) { for (var j = daily.indexOf(cur) - 1; j >= 0; j--) { if (daily[j][ui.type][1]) { prev = daily[j]; break; } } }
@@ -10092,7 +10092,8 @@ outgoingPane.style.transform = 'translateX(100%)';
 
         // USD/VND mini card (like the VNI badge): source logo + title + rate + change + %
         var pd = null; for (var q = daily.length - 2; q >= 0; q--) { var okSrc = srcVcb ? !!(daily[q].vcb && daily[q].vcb[2]) : !(daily[q].vcb && daily[q].vcb[2]) && daily[q].usd; if (okSrc && daily[q].k !== dkey(L.t)) { pd = daily[q]; break; } }
-        var fxCh = pd ? fx - fxOf(pd) : 0, fxPct = pd && fxOf(pd) ? fxCh / fxOf(pd) * 100 : 0, fxCol = fxCh >= 0 ? '#14b8a6' : '#ff69b4', srcName = srcVcb ? 'VCB' : 'Thị trường';
+        var fxBase = pd ? fxOf(pd) : 0, fxCur = fx; if (!pd) { for (var q2 = daily.length - 2; q2 >= 0; q2--) { if (daily[q2].usd && daily[q2].k !== dkey(L.t) && (L.usd || today.usd)) { fxBase = daily[q2].usd; fxCur = L.usd || today.usd; break; } } }
+        var fxCh = fxBase ? fxCur - fxBase : 0, fxPct = fxBase ? fxCh / fxBase * 100 : 0, fxCol = fxCh >= 0 ? '#14b8a6' : '#ff69b4', srcName = srcVcb ? 'VCB' : 'Thị trường';
         var usdCard = '<div class="gv-usd">' + (logo(srcVcb ? 'logo-vcb' : 'logo-fx', srcName, 'gv-logo r') || '<span class="gv-src">' + srcName + '</span>') + '<span class="gv-usd-t">USD</span><span class="gv-usd-p">' + fmt(fx) + '</span>' +
             '<span class="gv-usd-c" style="color:' + fxCol + '">' + (fxCh >= 0 ? '+' : '\u2212') + fmt(Math.abs(fxCh)) + '</span><span class="gv-usd-pc" style="color:' + fxCol + '">' + (fxCh >= 0 ? '+' : '\u2212') + Math.abs(fxPct).toFixed(2) + '%</span></div>';
         var typeBtn = function (k, label) { return '<button type="button" class="gv-seg' + (ui.type === k ? ' on' : '') + '" data-gv-type="' + k + '">' + logo('logo-' + k, label, 'gv-logo') + '<span>' + label + '</span></button>'; };
@@ -10106,7 +10107,6 @@ outgoingPane.style.transform = 'translateX(100%)';
         var pctV = ser.map(function (p, ix) { return domV[ix] != null && wV[ix] ? (domV[ix] - wV[ix]) / wV[ix] * 100 : null; });
         var domPts = domV.filter(function (x) { return x != null; }).length;
         var firstDom = '-'; for (var z = 0; z < daily.length; z++) { if (daily[z].sjc[1] || daily[z].pnj[1]) { firstDom = dlab(daily[z].k); break; } }
-        var c1 = chart(labels, [{ c: '#e8c468', v: domV }, { c: '#cbd5e1', v: wV }], { gap: true, h: 140, fy: function (v) { return v.toFixed(1); } });
         var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: pctV, area: true }], { h: 140, fy: function (v) { return v.toFixed(1) + '%'; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
         var ri = 0; RANGES.forEach(function (r, ix) { if (r[0] === ui.range) ri = ix; });
         var rcur = RANGES[ri];
@@ -10118,13 +10118,9 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
             '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
             '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
-            '<div class="gv-sub2"><span>Mua/Bán</span><span class="gv-pill t">' + mil(dom[0]) + '</span><span class="gv-pill p">' + mil(domS) + '</span><span class="gv-sp">Chênh <b>' + mil(domS - dom[0]) + '</b></span></div>' +
-            '<div class="gv-bd">' + (diff >= 0 ? 'Cao hơn ' : 'Thấp hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></div>' +
+            '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ ' + mil(domS - dom[0]) + '</span><span class="gv-bd">' + (diff < 0 ? '\u2212' : '+') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></div>' +
             '</div></div><div class="gv-col">' +
-            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Diễn biến giá</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' +
-            '<div class="gv-leg"><span><i style="background:#e8c468"></i>Trong nước (' + tname + ' bán)</span><span><i style="background:#cbd5e1"></i>Thế giới (quy đổi)</span></div>' + c1 +
-            (domPts < 2 ? '<div class="gv-hint">Giá trong nước được lưu từ ' + firstDom + '. Giá thế giới có từ ' + (labels.length ? dlab(labels[0]) : '-') + ' (hợp đồng tương lai COMEX, sát giá giao ngay).</div>' : '') + '</div>' +
-            '<div class="gv-card"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div>' + c2 + '</div>' +
+            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + c2 + '</div>' +
             '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 vàng thế giới quy đổi theo ' + (srcVcb ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37,5 g</div>';
 
         host.querySelectorAll('[data-gv-type]').forEach(function (b) { b.onclick = function () { ui.type = b.getAttribute('data-gv-type'); try { localStorage.setItem('gf-type', ui.type); } catch (e) {} draw(state); }; });
