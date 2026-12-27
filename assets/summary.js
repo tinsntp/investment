@@ -92,7 +92,7 @@
         var now = new Date(), inc = seriesAt(window.incomeSeries, now.getFullYear(), now.getMonth()), a = inc ? inc.amount : 0;
         var body = '<div class="ov-line big"><b class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</b><span>\u20ab</span>' +
             (mom != null ? bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true) + " MoM") : "") + '</div>' +
-            (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="mut ov-nm">of ' + vnd(goal) + '</span>' + (debt ? 'Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>' : "") + '</div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' :
+            (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="ov-nm"></span>' + (debt ? 'Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>' : "") + '</div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' :
                 (debt ? '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b></div>' : ""));
         if (a) {
             var saved = a - st.spend, rate = a ? saved / a * 100 : 0;
