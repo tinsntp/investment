@@ -101,3 +101,10 @@ function updateEcon() {
   }
   Logger.log("ECON_US rows: " + out.length + " (ff " + ff.length + ", feeds failed " + failed + ")");
 }
+
+// Monthly refresh instead of every 6 hours (requested): runs on the 1st of each month.
+function installEconMonthly() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "updateEcon") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("updateEcon").timeBased().onMonthDay(1).atHour(6).create();
+  Logger.log("updateEcon trigger: monthly (day 1, ~06:00)");
+}
