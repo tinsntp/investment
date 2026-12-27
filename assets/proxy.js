@@ -138,10 +138,15 @@
               const url = typeof input === "string" ? input : input && input.url;
               // Write endpoints (other Apps Script web apps): send the passcode as ?token= so they can reject strangers.
               if (url && url.startsWith("https://script.google.com/macros/") && !url.startsWith(SHEET_PROXY_URL) && !/[?&]token=/.test(url) && readToken())
-                  return nativeFetch(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(readToken()), init);
+                  {
+                  // a write: drop every cached sheet now and again once the write finished, so the next read is never stale
+                  cache.clear();
+                  return nativeFetch(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(readToken()), init).then(r => { cache.clear(); return r; }, e => { cache.clear(); throw e; });
+              }
               if (!url || !url.startsWith("sheet://")) return nativeFetch(input, init);
               const gid = (url.match(/[?&]gid=(\d+)/) || [])[1];
               if (!gid) return Promise.reject(new Error("sheet url without gid"));
+              if (/[?&]fresh=1/.test(url)) cache.delete(gid);
               return loadSheet(gid).then(csvResponse);
           };
       })();
