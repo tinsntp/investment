@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.67";
+      const APP_VERSION = "v1.68";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10014,16 +10014,18 @@ outgoingPane.style.transform = 'translateX(100%)';
     function parse(text) {
         var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return parseCSVLine(l); }).map(function (r) {
             var d = new Date(r[0]);
-            return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]), vcb: [num(r[6]), num(r[7]), num(r[8])], xau: num(r[9]) };
+            return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]), vcb: [num(r[6]), num(r[7]), num(r[8])], xau: num(r[9]), lo: num(r[10]), hi: num(r[11]) };
         }).filter(function (r) { return r.t && (r.sjc[1] || r.pnj[1] || r.xau); });
         if (!rows.length) throw new Error('empty sheet');
         // one point per day (last row of the day wins; blanks fall back to the day's earlier values)
         var days = {}, order = [];
         rows.forEach(function (r) {
             var k = dkey(r.t), d = days[k];
-            if (!d) { d = days[k] = { k: k, t: r.t, sjc: [0, 0], pnj: [0, 0], usd: 0, vcb: [0, 0, 0], xau: 0 }; order.push(k); }
+            if (!d) { d = days[k] = { k: k, t: r.t, sjc: [0, 0], pnj: [0, 0], usd: 0, vcb: [0, 0, 0], xau: 0, lo: 0, hi: 0 }; order.push(k); }
             d.t = r.t;
             if (r.sjc[1]) d.sjc = r.sjc; if (r.pnj[1]) d.pnj = r.pnj; if (r.usd) d.usd = r.usd; if (r.vcb[2]) d.vcb = r.vcb; if (r.xau) d.xau = r.xau;
+            var cl = [r.lo, r.xau].filter(function (x) { return x > 0; }), ch = [r.hi, r.xau].filter(function (x) { return x > 0; });
+            if (cl.length) d.lo = d.lo ? Math.min(d.lo, Math.min.apply(null, cl)) : Math.min.apply(null, cl); if (ch.length) d.hi = Math.max(d.hi, Math.max.apply(null, ch));
         });
         order.sort();
         var daily = order.map(function (k) { return days[k]; });
@@ -10078,6 +10080,14 @@ outgoingPane.style.transform = 'translateX(100%)';
             });
             s.v.forEach(function (v, i) { if (v != null && (n <= 40 || i === n - 1)) g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 40 ? 2.6 : 3) + '" fill="' + s.c + '"><title>' + dlab(labels[i]) + ': ' + o.fy(v) + '</title></circle>'; });
         });
+        if (o.ext && series[o.ext.s]) {
+            var ev = series[o.ext.s].v, eh = -1, el = -1;
+            ev.forEach(function (v, i) { if (v == null) return; if (o.ext.hi[i] && (eh < 0 || o.ext.hi[i] > o.ext.hi[eh])) eh = i; if (o.ext.lo[i] && (el < 0 || o.ext.lo[i] < o.ext.lo[el])) el = i; });
+            [[eh, 'hi', 'Cao nhất '], [el, 'lo', 'Thấp nhất ']].forEach(function (m) {
+                if (m[0] < 0) return; var i = m[0], x = X(i), y = Y(ev[i]), right = x > W * .55, ax = right ? x - 4 : x + 4;
+                g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.6" fill="#0b0d12" stroke="#cbd5e1" stroke-width="1.8"/><text x="' + ax.toFixed(1) + '" y="' + (y + 13).toFixed(1) + '" text-anchor="' + (right ? 'end' : 'start') + '" class="gv-mk" fill="#cbd5e1">' + m[2] + '$' + Math.round(o.ext[m[1]][i]).toLocaleString('en-US') + '</text>';
+            });
+        }
         if (o.mark && series[0]) {
             var sv = series[0].v, hi = -1, lo = -1;
             sv.forEach(function (v, i) { if (v == null) return; if (hi < 0 || v > sv[hi]) hi = i; if (lo < 0 || v < sv[lo]) lo = i; });
@@ -10123,7 +10133,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         var domPts = domV.filter(function (x) { return x != null; }).length;
         var firstDom = '-'; for (var z = 0; z < daily.length; z++) { if (daily[z].sjc[1] || daily[z].pnj[1]) { firstDom = dlab(daily[z].k); break; } }
         var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#cbd5e1', v: pctV, area: true }], { h: 190, fy: function (v) { return v.toFixed(1) + '%'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', domV[i] != null ? domV[i].toFixed(1) + 'tr' : '-']; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
-        var domPrice = domV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: domV }, { c: '#94a3b8', v: wV }], { h: 190, gap: true, fy: function (v) { return v.toFixed(1) + 'tr'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', pctV[i] != null ? (pctV[i] >= 0 ? '+' : '\u2212') + Math.abs(pctV[i]).toFixed(1) + '%' : '-']; } }) : c2;
+        var domPrice = domV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: domV }, { c: '#94a3b8', v: wV }], { h: 200, gap: true, ext: { s: 1, lo: ser.map(function (p) { return p.lo || p.xau; }), hi: ser.map(function (p) { return p.hi || p.xau; }) }, fy: function (v) { return v.toFixed(1) + 'tr'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', pctV[i] != null ? (pctV[i] >= 0 ? '+' : '\u2212') + Math.abs(pctV[i]).toFixed(1) + '%' : '-']; } }) : c2;
         var viewOpts = [['gap', 'Chênh so với thế giới'], ['price', 'Diễn biến giá']], viewLbl = (viewOpts.filter(function (v) { return v[0] === ui.view; })[0] || viewOpts[0])[1];
         var viewSel = '<div class="gv-dd" data-gv-dd><button type="button" class="gv-dd-b" data-gv-ddb><span>' + viewLbl + '</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="gv-dd-m">' + viewOpts.map(function (v) { return '<button type="button" class="gv-dd-o' + (ui.view === v[0] ? ' on' : '') + '" data-gv-view="' + v[0] + '"><span>' + v[1] + '</span>' + (ui.view === v[0] ? '<svg width="12" height="9" viewBox="0 0 12 9"><path d="M1 4.5l3.5 3.5L11 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</button>'; }).join('') + '</div></div>';
         var legend = '<div class="gv-lg"><span><i style="background:#e8c468"></i>Trong nước (' + tname + ')</span><span><i style="background:#94a3b8"></i>Thế giới (quy đổi VNĐ)</span></div>';

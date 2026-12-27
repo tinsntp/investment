@@ -1,10 +1,10 @@
 // ===== Gold (PNJ + SJC), world gold (XAU) and USD/VND -> sheet tab GOLD_FX =====
 // Run setupGoldFx() once: creates the tab in the spreadsheet the proxy reads, fills it, then refreshes every 30 minutes.
 // Run backfillGoldFx() once to add ~1 year of daily world-gold + USD/VND history (domestic prices only accumulate from the day the script starts).
-// Columns: time | sjc_buy | sjc_sell | pnj_buy | pnj_sell | usd_vnd | vcb_buy | vcb_transfer | vcb_sell | xau_usd
+// Columns: time | sjc_buy | sjc_sell | pnj_buy | pnj_sell | usd_vnd | vcb_buy | vcb_transfer | vcb_sell | xau_usd | xau_low | xau_high
 var GOLDFX_SHEET = "GOLD_FX";
 var GOLDFX_SS_ID = "1lxq_OOJNzigR-kuWDx2toke9ED5nrZcumUvLtBm2jMo"; // spreadsheet read by the sheet-proxy
-var GOLDFX_HEADER = ["time", "sjc_buy", "sjc_sell", "pnj_buy", "pnj_sell", "usd_vnd", "vcb_buy", "vcb_transfer", "vcb_sell", "xau_usd"];
+var GOLDFX_HEADER = ["time", "sjc_buy", "sjc_sell", "pnj_buy", "pnj_sell", "usd_vnd", "vcb_buy", "vcb_transfer", "vcb_sell", "xau_usd", "xau_low", "xau_high"];
 var GOLDFX_MAX_ROWS = 4500;
 
 function setupGoldFx() {
@@ -56,15 +56,16 @@ function updateGoldFx() {
 function backfillGoldFx() {
   var sh = SpreadsheetApp.openById(GOLDFX_SS_ID).getSheetByName(GOLDFX_SHEET);
   if (!sh) throw new Error("run setupGoldFx first");
+  if (sh.getMaxColumns() < GOLDFX_HEADER.length) sh.insertColumnsAfter(sh.getMaxColumns(), GOLDFX_HEADER.length - sh.getMaxColumns());
   sh.getRange(1, 1, 1, GOLDFX_HEADER.length).setValues([GOLDFX_HEADER]);
   var tz = "Asia/Ho_Chi_Minh", dayOf = function (d) { return Utilities.formatDate(d, tz, "yyyy-MM-dd"); };
-  var series = function (sym) {
+  var series = function (sym, field) {
     var r = getJson_("https://query1.finance.yahoo.com/v8/finance/chart/" + sym + "?range=1y&interval=1d").chart.result[0];
-    var out = {}, c = r.indicators.quote[0].close;
+    var out = {}, c = r.indicators.quote[0][field || "close"];
     r.timestamp.forEach(function (t, i) { if (c[i]) out[dayOf(new Date(t * 1000))] = c[i]; });
     return out;
   };
-  var xau = series("GC=F"), vnd = series("VND=X"), sjc = {};
+  var xau = series("GC=F"), xauLo = series("GC=F", "low"), xauHi = series("GC=F", "high"), vnd = series("VND=X"), sjc = {};
   try {
     getJson_("https://apiweb.cafef.vn/api/Goldprice/goldpricehistory/1y").goldPriceWorldHistories.forEach(function (h) {
       if (h.name === "SJC" && h.buyPrice && h.sellPrice) { var k = dayOf(new Date(h.createdAt)); if (!sjc[k] || h.createdAt > sjc[k].at) sjc[k] = { at: h.createdAt, b: Math.round(h.buyPrice * 1e6), s: Math.round(h.sellPrice * 1e6) }; }
@@ -81,7 +82,7 @@ function backfillGoldFx() {
     if (vnd[k]) lastU = Math.round(vnd[k]);
     if (k >= firstKey || !lastX || !lastU) return;
     var j = sjc[k];
-    back.push([new Date(k + "T12:00:00+07:00"), j ? j.b : "", j ? j.s : "", "", "", lastU, "", "", "", lastX]);
+    back.push([new Date(k + "T12:00:00+07:00"), j ? j.b : "", j ? j.s : "", "", "", lastU, "", "", "", lastX, xauLo[k] ? Math.round(xauLo[k] * 100) / 100 : "", xauHi[k] ? Math.round(xauHi[k] * 100) / 100 : ""]);
   });
   var all = back.concat(live.map(function (r) { while (r.length < GOLDFX_HEADER.length) r.push(""); return r; }));
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, GOLDFX_HEADER.length).clearContent();
