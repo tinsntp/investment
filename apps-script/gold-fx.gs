@@ -35,40 +35,59 @@ function updateGoldFx() {
   var usd = "", xau = "";
   try { var fx = getJson_("https://open.er-api.com/v6/latest/USD"); usd = fx && fx.rates ? Math.round(fx.rates.VND) : ""; } catch (e) {}
   try { var g = getJson_("https://api.gold-api.com/price/XAU"); xau = g && g.price ? Number(g.price) : ""; } catch (e) {}
+  // Vietcombank itself does not answer Google servers (the call hangs). CafeF converts world gold to VND with the
+  // Vietcombank USD sell rate and publishes both numbers, so rate / price gives that rate (e.g. 94,920,480 / 3,636.8 = 26,100).
+  var vcbSell = "";
+  try {
+    var cf = getJson_("https://apiweb.cafef.vn/api/Goldprice/goldpricehistory/1w").goldPriceWorlds;
+    if (cf && cf.price && cf.rate) vcbSell = Math.round(cf.rate / cf.price);
+    if (!xau && cf && cf.price) xau = Number(cf.price);
+  } catch (e) {}
   if (!sjc[1] && !pnj[1]) return;
-  // vcb_* stay empty: Vietcombank does not answer requests from Google servers (the call hangs).
-  sh.appendRow([new Date(), sjc[0], sjc[1], pnj[0], pnj[1], usd, "", "", "", xau]);
+  sh.appendRow([new Date(), sjc[0], sjc[1], pnj[0], pnj[1], usd, "", "", vcbSell, xau]);
   var extra = sh.getLastRow() - GOLDFX_MAX_ROWS;
   if (extra > 1) sh.deleteRows(2, extra);
 }
 
-// One-off: daily world gold (COMEX futures, close to spot) + USD/VND for the last year, placed before the live rows.
+// One-off (safe to re-run): last year of daily history placed before the live rows.
+//  - world gold (COMEX futures, close to spot) + USD/VND from Yahoo Finance
+//  - SJC buy/sell from CafeF (apiweb.cafef.vn ... goldpricehistory/1y, values in million VND per luong)
+// Back-filled rows are stamped 12:00:00 (Vietnam time); live rows (any other time) are kept as they are.
 function backfillGoldFx() {
   var sh = SpreadsheetApp.openById(GOLDFX_SS_ID).getSheetByName(GOLDFX_SHEET);
   if (!sh) throw new Error("run setupGoldFx first");
   sh.getRange(1, 1, 1, GOLDFX_HEADER.length).setValues([GOLDFX_HEADER]);
+  var tz = "Asia/Ho_Chi_Minh", dayOf = function (d) { return Utilities.formatDate(d, tz, "yyyy-MM-dd"); };
   var series = function (sym) {
     var r = getJson_("https://query1.finance.yahoo.com/v8/finance/chart/" + sym + "?range=1y&interval=1d").chart.result[0];
     var out = {}, c = r.indicators.quote[0].close;
-    r.timestamp.forEach(function (t, i) { if (c[i]) out[Utilities.formatDate(new Date(t * 1000), "Asia/Ho_Chi_Minh", "yyyy-MM-dd")] = c[i]; });
+    r.timestamp.forEach(function (t, i) { if (c[i]) out[dayOf(new Date(t * 1000))] = c[i]; });
     return out;
   };
-  var xau = series("GC=F"), vnd = series("VND=X");
+  var xau = series("GC=F"), vnd = series("VND=X"), sjc = {};
+  try {
+    getJson_("https://apiweb.cafef.vn/api/Goldprice/goldpricehistory/1y").goldPriceWorldHistories.forEach(function (h) {
+      if (h.name === "SJC" && h.buyPrice && h.sellPrice) { var k = dayOf(new Date(h.createdAt)); if (!sjc[k] || h.createdAt > sjc[k].at) sjc[k] = { at: h.createdAt, b: Math.round(h.buyPrice * 1e6), s: Math.round(h.sellPrice * 1e6) }; }
+    });
+  } catch (e) { Logger.log("cafef history failed: " + e); }
   var last = sh.getLastRow();
-  var live = last > 1 ? sh.getRange(2, 1, last - 1, GOLDFX_HEADER.length).getValues().filter(function (r) { return r[2] || r[4]; }) : [];
-  var firstLive = live.length ? new Date(live[0][0]) : new Date();
-  var firstKey = Utilities.formatDate(firstLive, "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
-  var back = [], lastUsd = "";
-  Object.keys(xau).sort().forEach(function (k) {
-    if (vnd[k]) lastUsd = Math.round(vnd[k]);
-    if (k >= firstKey || !lastUsd) return;
-    back.push([new Date(k + "T12:00:00+07:00"), "", "", "", "", lastUsd, "", "", "", Math.round(xau[k] * 100) / 100]);
+  var all0 = last > 1 ? sh.getRange(2, 1, last - 1, GOLDFX_HEADER.length).getValues() : [];
+  var live = all0.filter(function (r) { return r[0] && Utilities.formatDate(new Date(r[0]), tz, "HH:mm:ss") !== "12:00:00"; });
+  var firstKey = live.length ? dayOf(new Date(live[0][0])) : dayOf(new Date());
+  var keys = {}; Object.keys(xau).concat(Object.keys(sjc)).forEach(function (k) { keys[k] = 1; });
+  var back = [], lastX = "", lastU = "";
+  Object.keys(keys).sort().forEach(function (k) {
+    if (xau[k]) lastX = Math.round(xau[k] * 100) / 100;
+    if (vnd[k]) lastU = Math.round(vnd[k]);
+    if (k >= firstKey || !lastX || !lastU) return;
+    var j = sjc[k];
+    back.push([new Date(k + "T12:00:00+07:00"), j ? j.b : "", j ? j.s : "", "", "", lastU, "", "", "", lastX]);
   });
   var all = back.concat(live.map(function (r) { while (r.length < GOLDFX_HEADER.length) r.push(""); return r; }));
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, GOLDFX_HEADER.length).clearContent();
   if (sh.getMaxRows() < all.length + 1) sh.insertRowsAfter(sh.getMaxRows(), all.length + 1 - sh.getMaxRows());
   sh.getRange(2, 1, all.length, GOLDFX_HEADER.length).setValues(all);
-  Logger.log("backfilled " + back.length + " rows, kept " + live.length + " live rows");
+  Logger.log("backfilled " + back.length + " rows (" + Object.keys(sjc).length + " SJC days), kept " + live.length + " live rows");
 }
 
 // One-off: adds empty rows for the gold-view logos to the Assets tab (fill in the url column).

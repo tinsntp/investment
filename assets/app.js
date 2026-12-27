@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.58";
+      const APP_VERSION = "v1.59";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10000,7 +10000,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     var RANGES = [['1w', '1 tuần', 7], ['1m', '1 tháng', 30], ['3m', '3 tháng', 90], ['6m', '6 tháng', 180], ['1y', '1 năm', 365]];
     var lastLoad = 0, busy = false, state = null;
     var ui = { type: 'sjc', range: '1m' };
-    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; } catch (e) {}
+    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; if (['1m','3m','6m'].indexOf(ui.range) < 0) ui.range = '1m'; } catch (e) {}
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
     var mil = function (n) { return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'tr'; };
     var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
@@ -10091,7 +10091,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         var maxV = Math.max(domS, worldV) || 1, barW = worldV / maxV * 100, domW = domS / maxV * 100;
 
         // USD/VND mini card (like the VNI badge): source logo + title + rate + change + %
-        var pd = null; for (var q = daily.length - 2; q >= 0; q--) { if (fxOf(daily[q]) && daily[q].k !== dkey(L.t)) { pd = daily[q]; break; } }
+        var pd = null; for (var q = daily.length - 2; q >= 0; q--) { var okSrc = srcVcb ? !!(daily[q].vcb && daily[q].vcb[2]) : !(daily[q].vcb && daily[q].vcb[2]) && daily[q].usd; if (okSrc && daily[q].k !== dkey(L.t)) { pd = daily[q]; break; } }
         var fxCh = pd ? fx - fxOf(pd) : 0, fxPct = pd && fxOf(pd) ? fxCh / fxOf(pd) * 100 : 0, fxCol = fxCh >= 0 ? '#14b8a6' : '#ff69b4', srcName = srcVcb ? 'VCB' : 'Thị trường';
         var usdCard = '<div class="gv-usd">' + (logo(srcVcb ? 'logo-vcb' : 'logo-fx', srcName, 'gv-logo r') || '<span class="gv-src">' + srcName + '</span>') + '<span class="gv-usd-t">USD</span><span class="gv-usd-p">' + fmt(fx) + '</span>' +
             '<span class="gv-usd-c" style="color:' + fxCol + '">' + (fxCh >= 0 ? '+' : '\u2212') + fmt(Math.abs(fxCh)) + '</span><span class="gv-usd-pc" style="color:' + fxCol + '">' + (fxCh >= 0 ? '+' : '\u2212') + Math.abs(fxPct).toFixed(2) + '%</span></div>';
@@ -10118,17 +10118,17 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
             '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
             '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
-            '<div class="gv-sub2"><span>Mua vào <b>' + mil(dom[0]) + '</b></span><span>Bán ra <b>' + mil(domS) + '</b></span><span>Chênh mua-bán <b>' + mil(domS - dom[0]) + '</b></span></div>' +
+            '<div class="gv-sub2"><span>Mua/Bán</span><span class="gv-pill t">' + mil(dom[0]) + '</span><span class="gv-pill p">' + mil(domS) + '</span><span class="gv-sp">Chênh <b>' + mil(domS - dom[0]) + '</b></span></div>' +
             '<div class="gv-bd">' + (diff >= 0 ? 'Cao hơn ' : 'Thấp hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></div>' +
             '</div></div><div class="gv-col">' +
-            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Diễn biến giá</div><div class="gv-nav"><button type="button" class="gv-nb" data-gv-step="-1"' + (ri === 0 ? ' disabled' : '') + '>\u2039</button><span>' + rcur[1] + '</span><button type="button" class="gv-nb" data-gv-step="1"' + (ri === RANGES.length - 1 ? ' disabled' : '') + '>\u203a</button></div></div>' +
+            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Diễn biến giá</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' +
             '<div class="gv-leg"><span><i style="background:#e8c468"></i>Trong nước (' + tname + ' bán)</span><span><i style="background:#cbd5e1"></i>Thế giới (quy đổi)</span></div>' + c1 +
             (domPts < 2 ? '<div class="gv-hint">Giá trong nước được lưu từ ' + firstDom + '. Giá thế giới có từ ' + (labels.length ? dlab(labels[0]) : '-') + ' (hợp đồng tương lai COMEX, sát giá giao ngay).</div>' : '') + '</div>' +
             '<div class="gv-card"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div>' + c2 + '</div>' +
             '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 vàng thế giới quy đổi theo ' + (srcVcb ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37,5 g</div>';
 
         host.querySelectorAll('[data-gv-type]').forEach(function (b) { b.onclick = function () { ui.type = b.getAttribute('data-gv-type'); try { localStorage.setItem('gf-type', ui.type); } catch (e) {} draw(state); }; });
-        host.querySelectorAll('[data-gv-step]').forEach(function (b) { b.onclick = function () { var n = ri + Number(b.getAttribute('data-gv-step')); if (n < 0 || n >= RANGES.length) return; ui.range = RANGES[n][0]; try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
+        host.querySelectorAll('[data-gv-r]').forEach(function (b) { b.onclick = function () { ui.range = b.getAttribute('data-gv-r'); try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
         var rb = document.getElementById('gf-reload'); if (rb) rb.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
     }
     window.renderGoldFx = function (force) {
