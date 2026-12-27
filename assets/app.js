@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.80";
+      const APP_VERSION = "v1.81";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9563,6 +9563,32 @@ outgoingPane.style.transform = 'translateX(100%)';
             });
         }
         return out;
+    };
+    /* upcoming PTO rows merged into trips (adjacent PTO days joined across weekends / public holidays) - used by the Overview popup */
+    window.__jpTrips = function (daysAhead) {
+        const t0 = new Date(NOW_Y, NOW_M, NOW_D), byId = {}, rows = [];
+        for (let i = -21; i <= daysAhead; i++) {
+            const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i);
+            (holidaysByDate[dKey(d.getFullYear(), d.getMonth(), d.getDate())] || []).forEach(it => {
+                if (it.virtual || it.div || it.badgeCategory !== "pto") return;
+                let r = byId[it.id];
+                if (!r) { r = byId[it.id] = { start: d, end: d, n: 0, location: it.location || "", note: it.note || "", imageUrl: it.imageUrl || "", name: it.name || "" }; rows.push(r); }
+                r.end = d; r.n++;
+            });
+        }
+        rows.sort((a, b) => a.start - b.start);
+        const off = d => { const w = d.getDay(); if (w === 0 || w === 6) return true; return (holidaysByDate[dKey(d.getFullYear(), d.getMonth(), d.getDate())] || []).some(x => !x.virtual && !x.div && groupOf(x) === "holiday"); };
+        const merged = [];
+        rows.forEach(r => {
+            const L = merged[merged.length - 1];
+            if (L) {
+                let ok = true, gap = 0;
+                for (let c = new Date(L.end.getFullYear(), L.end.getMonth(), L.end.getDate() + 1); c < r.start; c.setDate(c.getDate() + 1)) { gap++; if (gap > 10 || !off(c)) { ok = false; break; } }
+                if (ok) { if (r.end > L.end) L.end = r.end; L.n += r.n; L.location = L.location || r.location; L.note = L.note || r.note; L.imageUrl = L.imageUrl || r.imageUrl; return; }
+            }
+            merged.push(Object.assign({}, r));
+        });
+        return merged.filter(t => t.end >= t0).map(t => ({ diff: Math.round((t.start - t0) / 864e5), span: Math.round((t.end - t.start) / 864e5) + 1, n: t.n, location: t.location, note: t.note, imageUrl: t.imageUrl, name: t.name, sd: t.start.getDate(), sm: t.start.getMonth(), ed: t.end.getDate(), em: t.end.getMonth() }));
     };
     function whenText(diff) { return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : diff === -1 ? "Yesterday" : -diff + " days ago"; }
     function refreshReminderUI() {
