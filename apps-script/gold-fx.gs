@@ -100,7 +100,8 @@ function addGoldAssetKeys() {
     ["logo-sjc", "", "image", "Gold view: SJC logo"],
     ["logo-pnj", "", "image", "Gold view: PNJ logo"],
     ["logo-vcb", "", "image", "Gold view: Vietcombank logo (USD source)"],
-    ["logo-fx", "", "image", "Gold view: market FX logo (USD source when VCB is not available)"]
+    ["logo-fx", "", "image", "Gold view: market FX logo (USD source when VCB is not available)"],
+    ["bg-gold", "", "image", "Gold view: background image for the whole gold container"]
   ].filter(function (r) { return !have[r[0]]; });
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setValues(add);
 }

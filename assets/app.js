@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.60";
+      const APP_VERSION = "v1.61";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10079,6 +10079,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 
     function logo(key, alt, cls) { var u = typeof A === 'function' ? A(key) : ''; return u ? '<img class="' + (cls || 'gv-logo') + '" src="' + u + '" alt="' + alt + '"/>' : ''; }
     function draw(d, err) {
+        try { var bgu = window.A && window.A('bg-gold'); host.style.backgroundImage = bgu ? 'linear-gradient(rgba(10,10,14,.5),rgba(10,10,14,.78)),url("' + bgu + '")' : ''; host.style.backgroundSize = 'cover'; host.style.backgroundPosition = 'center'; host.style.borderRadius = '20px'; host.style.padding = bgu ? '10px' : ''; } catch (e) {}
         var host = document.getElementById('watchlist-view-gold-mode'); if (!host) return;
         if (!d) { host.innerHTML = err ? '<div class="gv-empty">Không tải được giá vàng / tỷ giá</div>' : '<div class="gv-head"><div class="gv-usd gv-sk" style="height:40px;flex:1"></div><div class="gv-sk" style="width:104px;height:40px;border-radius:999px"></div></div><div class="gv-card gv-sk" style="height:178px"></div><div class="gv-card gv-sk" style="height:210px"></div>'; return; }
         var daily = d.daily, L = d.last, today = daily[daily.length - 1];
@@ -10107,7 +10108,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         var pctV = ser.map(function (p, ix) { return domV[ix] != null && wV[ix] ? (domV[ix] - wV[ix]) / wV[ix] * 100 : null; });
         var domPts = domV.filter(function (x) { return x != null; }).length;
         var firstDom = '-'; for (var z = 0; z < daily.length; z++) { if (daily[z].sjc[1] || daily[z].pnj[1]) { firstDom = dlab(daily[z].k); break; } }
-        var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: pctV, area: true }], { h: 140, fy: function (v) { return v.toFixed(1) + '%'; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
+        var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#cbd5e1', v: pctV, area: true }], { h: 140, fy: function (v) { return v.toFixed(1) + '%'; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
         var ri = 0; RANGES.forEach(function (r, ix) { if (r[0] === ui.range) ri = ix; });
         var rcur = RANGES[ri];
 
@@ -10118,7 +10119,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
             '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
             '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
-            '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ ' + mil(domS - dom[0]) + '</span><span class="gv-bd">' + (diff < 0 ? '\u2212' : '+') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></div>' +
+            '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><small>' + (diff < 0 ? 'Thấp hơn' : 'Cao hơn') + '</small><span>' + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
             '</div></div><div class="gv-col">' +
             '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + c2 + '</div>' +
             '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 vàng thế giới quy đổi theo ' + (srcVcb ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37,5 g</div>';
