@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.54";
+      const APP_VERSION = "v1.55";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9995,7 +9995,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 /* ===== Domestic gold (PNJ / SJC) + USD/VND view ===== */
 (function () {
     // gid of the GOLD_FX tab created by apps-script/gold-fx.gs. Empty = read the free APIs directly from the browser.
-    var GOLDFX_GID = "1481651309";
+    var GOLDFX_GID = "273947142";
     var PNJ_URL = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00", FX_URL = "https://open.er-api.com/v6/latest/USD";
     var HIST_KEY = "gf-hist", lastLoad = 0, busy = false, state = null;
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
@@ -10005,7 +10005,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     function fromSheet(text) {
         var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return parseCSVLine(l); }).filter(function (r) { return r.length >= 6 && num(r[2]); });
         if (!rows.length) throw new Error('empty sheet');
-        var pt = function (r) { var d = new Date(r[0]); return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]) }; };
+        var pt = function (r) { var d = new Date(r[0]); return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]), vcb: [num(r[6]), num(r[7]), num(r[8])] }; };
         var all = rows.map(pt), last = all[all.length - 1];
         var dayKey = function (d) { return d ? d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() : ''; };
         var prev = null; for (var i = all.length - 1; i >= 0; i--) { if (dayKey(all[i].t) !== dayKey(last.t)) { prev = all[i]; break; } }
@@ -10055,7 +10055,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         var L = d.last, P = d.prev, when = L.t ? L.t.toLocaleString('en-GB', { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
         host.innerHTML = '<div class="gf-head"><div>Domestic gold &amp; USD/VND<small>VND / luong</small></div><button type="button" id="gf-reload" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button></div><div class="gf-grid">' +
             goldCard('SJC', L.sjc, P && P.sjc, spark(d.series)) + goldCard('PNJ', L.pnj, P && P.pnj, '') +
-            '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND' + badge(L.usd, P && P.usd) + '</div><div class="gf-big">' + fmt(L.usd) + '</div><div class="gf-row"><span>1 luong gold (SJC sell)</span><b style="font-size:12px">' + (L.usd && L.sjc[1] ? '$' + fmt(L.sjc[1] / L.usd) : '-') + '</b></div></div></div>' +
+            (L.vcb && L.vcb[2] ? '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND \u00b7 Vietcombank' + badge(L.vcb[2], P && P.vcb && P.vcb[2]) + '</div><div class="gf-row"><span>Sell</span><b>' + fmt(L.vcb[2]) + '</b></div><div class="gf-row"><span>Buy (cash)</span><b>' + fmt(L.vcb[0]) + '</b></div><div class="gf-row"><span>Transfer</span><b style="font-size:12px;opacity:.85">' + fmt(L.vcb[1]) + '</b></div><div class="gf-row"><span>Market rate</span><b style="font-size:12px;opacity:.7">' + fmt(L.usd) + '</b></div></div>' : '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND (market)' + badge(L.usd, P && P.usd) + '</div><div class="gf-big">' + fmt(L.usd) + '</div></div>') + '</div>' +
             '<div class="gf-note">Updated ' + when + (GOLDFX_GID ? ' \u00b7 Google Sheet' : ' \u00b7 live API') + '</div>';
         var b = document.getElementById('gf-reload'); if (b) b.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
     }
