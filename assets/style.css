@@ -1875,3 +1875,13 @@ body.det-alt #col-hdr,body.det-alt #cat-list{display:none!important}
 #watchlist-view-gold-mode .gv-dd-o.on{background:rgba(232,196,104,.14);color:#e8c468}
 #watchlist-view-gold-mode .gv-lg{display:flex;gap:14px;margin:2px 0 4px;font-size:11px;color:#94a3b8}
 #watchlist-view-gold-mode .gv-lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+.gv-bar em{background:linear-gradient(135deg,rgba(240,196,81,.75) 25%,rgba(120,92,40,.7) 25% 50%,rgba(240,196,81,.75) 50% 75%,rgba(120,92,40,.7) 75%);background-size:17px 17px;animation:gvstripe 1.1s linear infinite,gvglow 2.2s ease-in-out infinite}
+@keyframes gvstripe{to{background-position:17px 0}}
+@keyframes gvglow{0%,100%{box-shadow:inset 2px 0 0 #fff,0 0 0 rgba(240,196,81,0)}50%{box-shadow:inset 2px 0 0 #fff,0 0 12px rgba(240,196,81,.65)}}
+.gv-bar.gv-in i{animation:gvgrow .9s cubic-bezier(.2,.8,.2,1) both}
+.gv-bar.gv-in em{animation:gvem .5s .85s ease both,gvstripe 1.1s linear infinite,gvglow 2.2s 1.4s ease-in-out infinite}
+@keyframes gvgrow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes gvem{from{opacity:0;transform:scaleX(.2);transform-origin:left}to{opacity:1;transform:none}}
+.gv-sub2 .gv-bd span{animation:gvpulse 2.4s ease-in-out infinite}
+@keyframes gvpulse{0%,100%{opacity:1}50%{opacity:.72}}

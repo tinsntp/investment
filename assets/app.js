@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.68";
+      const APP_VERSION = "v1.69";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10003,8 +10003,8 @@ outgoingPane.style.transform = 'translateX(100%)';
     var OZ_PER_LUONG = 37.5 / 31.1035;
     var RANGES = [['1w', '1 tuần', 7], ['1m', '1 tháng', 30], ['3m', '3 tháng', 90], ['6m', '6 tháng', 180], ['1y', '1 năm', 365]];
     var lastLoad = 0, busy = false, state = null;
-    var ui = { type: 'sjc', range: '1m', view: 'gap' };
-    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; if (['1m','3m','6m','1y'].indexOf(ui.range) < 0) ui.range = '1m'; ui.view = localStorage.getItem('gf-view') === 'price' ? 'price' : 'gap'; } catch (e) {}
+    var ui = { type: 'sjc', range: '1m', view: 'price' };
+    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; if (['1m','3m','6m','1y'].indexOf(ui.range) < 0) ui.range = '1m'; ui.view = localStorage.getItem('gf-view2') === 'gap' ? 'gap' : 'price'; } catch (e) {}
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
     var mil = function (n) { return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'tr'; };
     var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
@@ -10080,24 +10080,44 @@ outgoingPane.style.transform = 'translateX(100%)';
             });
             s.v.forEach(function (v, i) { if (v != null && (n <= 40 || i === n - 1)) g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 40 ? 2.6 : 3) + '" fill="' + s.c + '"><title>' + dlab(labels[i]) + ': ' + o.fy(v) + '</title></circle>'; });
         });
-        if (o.ext && series[o.ext.s]) {
-            var ev = series[o.ext.s].v, eh = -1, el = -1;
-            ev.forEach(function (v, i) { if (v == null) return; if (o.ext.hi[i] && (eh < 0 || o.ext.hi[i] > o.ext.hi[eh])) eh = i; if (o.ext.lo[i] && (el < 0 || o.ext.lo[i] < o.ext.lo[el])) el = i; });
-            [[eh, 'hi', 'Cao nhất '], [el, 'lo', 'Thấp nhất ']].forEach(function (m) {
-                if (m[0] < 0) return; var i = m[0], x = X(i), y = Y(ev[i]), right = x > W * .55, ax = right ? x - 4 : x + 4;
-                g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.6" fill="#0b0d12" stroke="#cbd5e1" stroke-width="1.8"/><text x="' + ax.toFixed(1) + '" y="' + (y + 13).toFixed(1) + '" text-anchor="' + (right ? 'end' : 'start') + '" class="gv-mk" fill="#cbd5e1">' + m[2] + '$' + Math.round(o.ext[m[1]][i]).toLocaleString('en-US') + '</text>';
+        // ----- high / low markers with collision-free label placement -----
+        var marks = [];
+        var extremes = function (arr, hiArr, loArr) { var hi = -1, lo = -1; arr.forEach(function (v, i) { if (v == null) return; var h = hiArr ? hiArr[i] : v, l = loArr ? loArr[i] : v; if (hi < 0 || h > (hiArr ? hiArr[hi] : arr[hi])) hi = i; if (lo < 0 || l < (loArr ? loArr[lo] : arr[lo])) lo = i; }); return [hi, lo]; };
+        if (o.mark && series[0]) {
+            var e0 = extremes(series[0].v);
+            if (e0[0] >= 0 && e0[1] >= 0 && e0[0] !== e0[1]) [[e0[0], 'hi'], [e0[1], 'lo']].forEach(function (m) {
+                var i = m[0], up = m[1] === 'hi', mm = o.mark(i) || [];
+                marks.push({ i: i, s: 0, up: up, col: up ? '#14b8a6' : '#ff69b4', l1: (up ? 'Cao nhất ' : 'Thấp nhất ') + o.fy(series[0].v[i]), l2: (mm[0] || '') + ' \u00b7 ' + (mm[1] || ''), ring: true });
             });
         }
-        if (o.mark && series[0]) {
-            var sv = series[0].v, hi = -1, lo = -1;
-            sv.forEach(function (v, i) { if (v == null) return; if (hi < 0 || v > sv[hi]) hi = i; if (lo < 0 || v < sv[lo]) lo = i; });
-            if (hi >= 0 && lo >= 0 && hi !== lo) {
-                [[hi, 'hi'], [lo, 'lo']].forEach(function (m) {
-                    var i = m[0], x = X(i), y = Y(sv[i]), right = x > W * .55, ax = right ? x - 4 : x + 4, anc = right ? 'end' : 'start', up = m[1] === 'hi', ty = up ? y - 21 : y + 14, col = up ? '#14b8a6' : '#ff69b4', mm = o.mark(i) || [];
-                    g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.2" fill="#0b0d12" stroke="' + col + '" stroke-width="2"/>' +
-                        '<text x="' + ax.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" class="gv-mk" fill="' + col + '"><tspan x="' + ax.toFixed(1) + '" font-weight="700">' + (up ? 'Cao nhất ' : 'Thấp nhất ') + o.fy(sv[i]) + '</tspan><tspan x="' + ax.toFixed(1) + '" dy="10" class="gv-mk2">' + (mm[0] || '') + ' · ' + (mm[1] || '') + '</tspan></text>';
+        if (o.ext && series[o.ext.s]) {
+            var ev = series[o.ext.s].v, e1 = extremes(ev, o.ext.hi, o.ext.lo);
+            [[e1[0], 'hi'], [e1[1], 'lo']].forEach(function (m) {
+                if (m[0] < 0) return; var up = m[1] === 'hi';
+                marks.push({ i: m[0], s: o.ext.s, up: up, col: '#cbd5e1', l1: (up ? 'Cao nhất $' : 'Thấp nhất $') + Math.round(o.ext[m[1]][m[0]]).toLocaleString('en-US'), l2: '', ring: false });
+            });
+        }
+        if (marks.length) {
+            var pts = []; series.forEach(function (sr) { sr.v.forEach(function (v, i) { if (v != null) pts.push([X(i), Y(v)]); }); });
+            var placed = [];
+            marks.forEach(function (m) {
+                var x = X(m.i), y = Y(series[m.s].v[m.i]), w = Math.max(m.l1.length, m.l2.length) * 5.3 + 4, h = m.l2 ? 22 : 11;
+                var vs = m.up ? ['u', 'd'] : ['d', 'u'], sides = x > W * .5 ? ['e', 's'] : ['s', 'e'], cands = [];
+                vs.forEach(function (v) { sides.forEach(function (sd) { cands.push([v, sd]); }); });
+                [10, 20, 30].forEach(function (extra) { vs.forEach(function (v) { sides.forEach(function (sd) { cands.push([v, sd, extra]); }); }); });
+                var best = null;
+                cands.forEach(function (c) {
+                    var gap = 7 + (c[2] || 0), bx = c[1] === 'e' ? x - 5 - w : x + 5, by = c[0] === 'u' ? y - gap - h : y + gap;
+                    bx = Math.max(pl, Math.min(W - 2 - w, bx)); by = Math.max(2, Math.min(H - 14 - h, by));
+                    var hit = 0; pts.forEach(function (q) { if (q[0] > bx - 3 && q[0] < bx + w + 3 && q[1] > by - 3 && q[1] < by + h + 3) hit++; });
+                    placed.forEach(function (r) { if (bx < r[0] + r[2] + 3 && bx + w + 3 > r[0] && by < r[1] + r[3] + 3 && by + h + 3 > r[1]) hit += 50; });
+                    if (!best || hit < best.hit) best = { hit: hit, bx: bx, by: by, c: c };
                 });
-            }
+                placed.push([best.bx, best.by, w, h]);
+                var anc = best.c[1] === 'e' ? 'end' : 'start', tx = anc === 'end' ? best.bx + w - 2 : best.bx + 2, ty = best.by + 8;
+                g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (m.ring ? 4.2 : 3.4) + '" fill="#0b0d12" stroke="' + m.col + '" stroke-width="' + (m.ring ? 2 : 1.8) + '"/>' +
+                    '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" class="gv-mk" fill="' + m.col + '" paint-order="stroke" stroke="#12141c" stroke-width="3" stroke-linejoin="round"><tspan x="' + tx.toFixed(1) + '" font-weight="700">' + m.l1 + '</tspan>' + (m.l2 ? '<tspan x="' + tx.toFixed(1) + '" dy="10" class="gv-mk2">' + m.l2 + '</tspan>' : '') + '</text>';
+            });
         }
         return '<svg class="gv-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img"><defs><linearGradient id="gvArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c468" stop-opacity=".28"/><stop offset="1" stop-color="#e8c468" stop-opacity="0"/></linearGradient></defs>' + g + '</svg>';
     }
@@ -10134,6 +10154,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         var firstDom = '-'; for (var z = 0; z < daily.length; z++) { if (daily[z].sjc[1] || daily[z].pnj[1]) { firstDom = dlab(daily[z].k); break; } }
         var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#cbd5e1', v: pctV, area: true }], { h: 190, fy: function (v) { return v.toFixed(1) + '%'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', domV[i] != null ? domV[i].toFixed(1) + 'tr' : '-']; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
         var domPrice = domV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: domV }, { c: '#94a3b8', v: wV }], { h: 200, gap: true, ext: { s: 1, lo: ser.map(function (p) { return p.lo || p.xau; }), hi: ser.map(function (p) { return p.hi || p.xau; }) }, fy: function (v) { return v.toFixed(1) + 'tr'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', pctV[i] != null ? (pctV[i] >= 0 ? '+' : '\u2212') + Math.abs(pctV[i]).toFixed(1) + '%' : '-']; } }) : c2;
+        var gin = window.__gvAnim ? '' : ' gv-in'; window.__gvAnim = true;
         var viewOpts = [['gap', 'Chênh so với thế giới'], ['price', 'Diễn biến giá']], viewLbl = (viewOpts.filter(function (v) { return v[0] === ui.view; })[0] || viewOpts[0])[1];
         var viewSel = '<div class="gv-dd" data-gv-dd><button type="button" class="gv-dd-b" data-gv-ddb><span>' + viewLbl + '</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="gv-dd-m">' + viewOpts.map(function (v) { return '<button type="button" class="gv-dd-o' + (ui.view === v[0] ? ' on' : '') + '" data-gv-view="' + v[0] + '"><span>' + v[1] + '</span>' + (ui.view === v[0] ? '<svg width="12" height="9" viewBox="0 0 12 9"><path d="M1 4.5l3.5 3.5L11 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</button>'; }).join('') + '</div></div>';
         var legend = '<div class="gv-lg"><span><i style="background:#e8c468"></i>Trong nước (' + tname + ')</span><span><i style="background:#94a3b8"></i>Thế giới (quy đổi VNĐ)</span></div>';
@@ -10144,9 +10165,9 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-head">' + usdCard + '<div class="gv-seg-wrap">' + typeBtn('sjc', 'SJC') + typeBtn('pnj', 'PNJ') + '</div></div>' +
             '<div class="gv-layout"><div class="gv-col"><div class="gv-card gv-bars">' +
             '<div class="gv-bl"><span>Vàng thế giới</span><span class="gv-bv">$' + (xau ? xau.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-') + ' <small>/oz</small></span></div>' +
-            '<div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
+            '<div class="gv-bar' + gin + '"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
             '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
-            '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
+            '<div class="gv-bar' + gin + '"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
             '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><span>' + (diff < 0 ? 'Thấp hơn ' : 'Cao hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
             '</div></div><div class="gv-col">' +
             '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">' + viewSel + '</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M'],['1y','12M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + (ui.view === 'price' ? legend + domPrice : c2) + '</div>' +
@@ -10154,7 +10175,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 
         host.querySelectorAll('[data-gv-type]').forEach(function (b) { b.onclick = function () { ui.type = b.getAttribute('data-gv-type'); try { localStorage.setItem('gf-type', ui.type); } catch (e) {} draw(state); }; });
         host.querySelectorAll('[data-gv-ddb]').forEach(function (bt) { bt.onclick = function (ev) { ev.stopPropagation(); bt.parentNode.classList.toggle('open'); }; });
-        host.querySelectorAll('[data-gv-view]').forEach(function (o) { o.onclick = function (ev) { ev.stopPropagation(); ui.view = o.getAttribute('data-gv-view') === 'price' ? 'price' : 'gap'; try { localStorage.setItem('gf-view', ui.view); } catch (e) {} draw(state); }; });
+        host.querySelectorAll('[data-gv-view]').forEach(function (o) { o.onclick = function (ev) { ev.stopPropagation(); ui.view = o.getAttribute('data-gv-view') === 'price' ? 'price' : 'gap'; try { localStorage.setItem('gf-view2', ui.view); } catch (e) {} draw(state); }; });
         if (!window.__gvDdClose) { window.__gvDdClose = true; document.addEventListener('click', function () { document.querySelectorAll('.gv-dd.open').forEach(function (d) { d.classList.remove('open'); }); }); }
         host.querySelectorAll('[data-gv-r]').forEach(function (b) { b.onclick = function () { ui.range = b.getAttribute('data-gv-r'); try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
         var rb = document.getElementById('gf-reload'); if (rb) rb.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
