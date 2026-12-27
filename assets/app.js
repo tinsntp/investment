@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.50";
+      const APP_VERSION = "v1.51";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3620,6 +3620,25 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 trades.push({ sym: g.symbol, type: ty, pnl: r.actualPnl || 0, cost: r.costValue || 0, entry: dmy(r.entryDate), exit: dmy(r.exitDate), open: isOpen });
             });
         });
+        // Saving realized = the Saving PNL shown on the overview card (read straight from its text)
+        (function () {
+            var domVal = null;
+            Array.prototype.forEach.call(document.querySelectorAll('#nav-stat-list .nav-stat-item'), function (it) {
+                var lb = it.querySelector('.nav-stat-label'), pn = it.querySelector('.nav-stat-pnl');
+                if (!lb || !pn || !/^\s*saving/i.test(lb.textContent)) return;
+                var m = pn.textContent.replace(/\(.*$/, '').match(/([+\-\u2212])?\s*([\d.,]+)/);
+                if (!m) return;
+                var num = parseFloat(m[2].replace(/[.,]/g, '')); if (isNaN(num)) return;
+                domVal = (m[1] === '-' || m[1] === '\u2212') ? -num : num;
+            });
+            if (domVal == null) return;
+            var sv = trades.filter(function (t) { return t.type.toLowerCase() === 'saving' && !t.open; });
+            var cur = sv.reduce(function (a, t) { return a + t.pnl; }, 0), diff = domVal - cur;
+            if (!diff) return;
+            var tg = sv.slice().sort(function (a, b) { return Math.abs(b.pnl) - Math.abs(a.pnl); })[0];
+            if (!tg) { var gs = groups.filter(function (g) { return (g.accountType || '').toLowerCase() === 'saving'; })[0]; tg = { sym: gs ? gs.symbol : 'Saving', type: gs ? gs.accountType : 'Saving', pnl: 0, cost: 0, entry: null, exit: new Date(), open: false }; trades.push(tg); typeSeen[tg.type] = true; symInfo[tg.sym] = symInfo[tg.sym] || { pnl: 0, icon: (gs && gs.iconUrl) || typeIcon(tg.type), real: 0, n: 0 }; symInfo[tg.sym].n++; }
+            tg.pnl += diff; if (symInfo[tg.sym]) symInfo[tg.sym].pnl += diff;
+        })();
         Object.keys(symInfo).forEach(function (k) { if (!symInfo[k].n && !symInfo[k].pnl) { /* nothing */ } });
         if (!trades.length) { host.innerHTML = '<div class="pf-empty">No data yet</div>'; return; }
 
