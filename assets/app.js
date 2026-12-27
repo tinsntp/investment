@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.65";
+      const APP_VERSION = "v1.66";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10003,8 +10003,8 @@ outgoingPane.style.transform = 'translateX(100%)';
     var OZ_PER_LUONG = 37.5 / 31.1035;
     var RANGES = [['1w', '1 tuần', 7], ['1m', '1 tháng', 30], ['3m', '3 tháng', 90], ['6m', '6 tháng', 180], ['1y', '1 năm', 365]];
     var lastLoad = 0, busy = false, state = null;
-    var ui = { type: 'sjc', range: '1m' };
-    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; if (['1m','3m','6m'].indexOf(ui.range) < 0) ui.range = '1m'; } catch (e) {}
+    var ui = { type: 'sjc', range: '1m', view: 'gap' };
+    try { ui.type = localStorage.getItem('gf-type') === 'pnj' ? 'pnj' : 'sjc'; ui.range = localStorage.getItem('gf-range') || '1m'; if (['1m','3m','6m','1y'].indexOf(ui.range) < 0) ui.range = '1m'; ui.view = localStorage.getItem('gf-view') === 'price' ? 'price' : 'gap'; } catch (e) {}
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
     var mil = function (n) { return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'tr'; };
     var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
@@ -10048,7 +10048,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     }
     function chart(labels, series, o) {
         o = o || {};
-        var W = 340, H = o.h || 168, pl = 6, pr = 46, pt = 8, pb = 22, n = labels.length, all = [];
+        var W = 340, H = o.h || 168, pl = 6, pr = 46, pt = o.mark ? 30 : 8, pb = o.mark ? 46 : 22, n = labels.length, all = [];
         series.forEach(function (s) { s.v.forEach(function (x) { if (x != null) all.push(x); }); });
         if (!all.length) return '<div class="gv-empty">Chưa có dữ liệu</div>';
         var mn = Math.min.apply(null, all), mx = Math.max.apply(null, all); if (mx === mn) { mx += 1; mn -= 1; }
@@ -10083,8 +10083,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             sv.forEach(function (v, i) { if (v == null) return; if (hi < 0 || v > sv[hi]) hi = i; if (lo < 0 || v < sv[lo]) lo = i; });
             if (hi >= 0 && lo >= 0 && hi !== lo) {
                 [[hi, 'hi'], [lo, 'lo']].forEach(function (m) {
-                    var i = m[0], x = X(i), y = Y(sv[i]), right = x > W * .55, ax = right ? x - 4 : x + 4, anc = right ? 'end' : 'start', up = m[1] === 'hi', ty = up ? y - 22 : y + 11, col = up ? '#14b8a6' : '#ff69b4', mm = o.mark(i) || [];
-                    if (ty < 9) ty = y + 11; if (ty > H - pb - 14) ty = y - 22;
+                    var i = m[0], x = X(i), y = Y(sv[i]), right = x > W * .55, ax = right ? x - 4 : x + 4, anc = right ? 'end' : 'start', up = m[1] === 'hi', ty = up ? y - 21 : y + 14, col = up ? '#14b8a6' : '#ff69b4', mm = o.mark(i) || [];
                     g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.2" fill="#0b0d12" stroke="' + col + '" stroke-width="2"/>' +
                         '<text x="' + ax.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" class="gv-mk" fill="' + col + '"><tspan x="' + ax.toFixed(1) + '" font-weight="700">' + (up ? 'Cao nhất ' : 'Thấp nhất ') + o.fy(sv[i]) + '</tspan><tspan x="' + ax.toFixed(1) + '" dy="10" class="gv-mk2">' + (mm[0] || '') + ' · ' + (mm[1] || '') + '</tspan></text>';
                 });
@@ -10123,7 +10122,9 @@ outgoingPane.style.transform = 'translateX(100%)';
         var pctV = ser.map(function (p, ix) { return domV[ix] != null && wV[ix] ? (domV[ix] - wV[ix]) / wV[ix] * 100 : null; });
         var domPts = domV.filter(function (x) { return x != null; }).length;
         var firstDom = '-'; for (var z = 0; z < daily.length; z++) { if (daily[z].sjc[1] || daily[z].pnj[1]) { firstDom = dlab(daily[z].k); break; } }
-        var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#cbd5e1', v: pctV, area: true }], { h: 168, fy: function (v) { return v.toFixed(1) + '%'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', domV[i] != null ? domV[i].toFixed(1) + 'tr' : '-']; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
+        var c2 = pctV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#cbd5e1', v: pctV, area: true }], { h: 190, fy: function (v) { return v.toFixed(1) + '%'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', domV[i] != null ? domV[i].toFixed(1) + 'tr' : '-']; } }) : '<div class="gv-empty">Giá trong nước mới được lưu từ ' + firstDom + ' nên chưa đủ điểm để vẽ biểu đồ chênh lệch. Biểu đồ sẽ đầy dần theo từng ngày.</div>';
+        var domPrice = domV.filter(function (x) { return x != null; }).length > 1 ? chart(labels, [{ c: '#e8c468', v: domV }, { c: '#94a3b8', v: wV }], { h: 190, gap: true, fy: function (v) { return v.toFixed(1) + 'tr'; }, mark: function (i) { var xv = ser[i].xau; return [xv ? '$' + Math.round(xv).toLocaleString('en-US') : '-', pctV[i] != null ? (pctV[i] >= 0 ? '+' : '\u2212') + Math.abs(pctV[i]).toFixed(1) + '%' : '-']; } }) : c2;
+        var viewSel = '<select class="gv-view" data-gv-view><option value="gap"' + (ui.view === 'gap' ? ' selected' : '') + '>Chênh so với thế giới</option><option value="price"' + (ui.view === 'price' ? ' selected' : '') + '>Diễn biến giá</option></select>';
         var ri = 0; RANGES.forEach(function (r, ix) { if (r[0] === ui.range) ri = ix; });
         var rcur = RANGES[ri];
 
@@ -10136,10 +10137,11 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
             '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><span>' + (diff < 0 ? 'Thấp hơn ' : 'Cao hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
             '</div></div><div class="gv-col">' +
-            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Chênh so với thế giới</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M'],['1y','12M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + c2 + '</div>' +
+            '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">' + viewSel + '</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M'],['1y','12M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + (ui.view === 'price' ? domPrice : c2) + '</div>' +
             '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 vàng thế giới quy đổi theo ' + (srcVcb ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37,5 g</div>';
 
         host.querySelectorAll('[data-gv-type]').forEach(function (b) { b.onclick = function () { ui.type = b.getAttribute('data-gv-type'); try { localStorage.setItem('gf-type', ui.type); } catch (e) {} draw(state); }; });
+        host.querySelectorAll('[data-gv-view]').forEach(function (sl) { sl.onchange = function () { ui.view = sl.value === 'price' ? 'price' : 'gap'; try { localStorage.setItem('gf-view', ui.view); } catch (e) {} draw(state); }; });
         host.querySelectorAll('[data-gv-r]').forEach(function (b) { b.onclick = function () { ui.range = b.getAttribute('data-gv-r'); try { localStorage.setItem('gf-range', ui.range); } catch (e) {} draw(state); }; });
         var rb = document.getElementById('gf-reload'); if (rb) rb.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
     }
