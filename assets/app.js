@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.95";
+      const APP_VERSION = "v1.96";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9597,9 +9597,21 @@ outgoingPane.style.transform = 'translateX(100%)';
     };
     /* picture for an event title: keyword = Holiday tab column B (name), url = column F (image) - longest keyword contained in the title wins */
     window.__jpImgFor = function (text) {
-        const t = String(text || "").toLowerCase(); let best = null;
-        (rawHolidayRows || []).forEach(r => { const n = String(r[1] || "").trim().toLowerCase(), u = String(r[5] || "").trim(); if (n && /^https?:\/\//i.test(u) && t.includes(n) && (!best || n.length > best.n.length)) best = { n, u }; });
-        return best ? best.u : "";
+        let t = String(text || "").toLowerCase();
+        if (/nfp|non-?farm|payroll|employment change/.test(t)) t += " non-farm payrolls";
+        if (/fomc|federal|\bfed\b|rate decision|interest rate|lãi suất/.test(t)) t += " fomc fed";
+        if (/\bism\b|purchasing|\bpmi\b/.test(t)) t += " pmi";
+        const STOP = new Set(["quyết", "định", "lãi", "suất", "lõi", "the", "and", "day", "birthday", "holiday", "tết", "ngày", "lễ"]);
+        const toks = n => n.toLowerCase().replace(/#\d+/g, " ").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !STOP.has(w));
+        let best = null, bestScore = 0;
+        (rawHolidayRows || []).forEach(r => {
+            const n = String(r[1] || "").trim().toLowerCase(), u = String(r[5] || "").trim();
+            if (!n || !/^https?:\/\//i.test(u)) return;
+            let score = t.includes(n) ? 100 + n.length : 0;
+            if (!score && /^economic$/i.test(String(r[6] || "").trim())) score = toks(n).filter(w => t.includes(w)).length;
+            if (score > bestScore) { bestScore = score; best = u; }
+        });
+        return best || "";
     };
     window.__jpImgRows = function () { return (rawHolidayRows || []).map(r => [r[1], r[6], r[5]]); };
     function whenText(diff) { return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : diff === -1 ? "Yesterday" : -diff + " days ago"; }
