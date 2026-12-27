@@ -72,6 +72,7 @@
     }
     function dots(cols) { return '<div class="ov-dots2">' + cols.map(function (c) { return '<i style="background:' + PAL[c] + (c === "white" ? ";box-shadow:inset 0 0 0 1px #ddd" : "") + '"></i>'; }).join("") + '</div>'; }
     function card(cols, title, titleBadge, body, tone) {
+        cols = cols.map(function (c) { return PAL[c] === ({ blue: PAL.blue, pink: PAL.pink, yellow: PAL.yellow, green: PAL.green, black: PAL.black, orange: PAL.orange }[tone]) ? "white" : c; });
         return '<section class="ov-card t-' + (tone || "white") + '">' + dots(cols) + '<h3>' + title + (titleBadge || "") + '</h3><div class="ov-txt">' + body + '</div></section>';
     }
     function sgn(n) { return n >= 0 ? "up-right" : "down-right"; }
@@ -81,8 +82,8 @@
         if (bal == null) return "";
         var goal = window.goalTarget || 0, g = goal > 0 ? Math.max(0, Math.min(100, bal / goal * 100)) : 0;
         var de = seriesAt(window.debtSeries, new Date().getFullYear(), new Date().getMonth()), debt = de ? Math.abs(de.total || 0) : 0;
-        var body = 'Balance ' + bd("c", "blue", "wallet2") + ' <b class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</b>₫' +
-            (mom != null ? ' ' + bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true)) + ' <span class="mut">this month</span>' : "") +
+        var body = '<b class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</b>₫' +
+            (mom != null ? ' ' + bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true)) + ' <span class="mut">vs last month</span>' : "") +
             (debt ? '<br>Debt ' + bd("s", "black", "credit-card-2-front-fill") + ' <b>' + vnd(debt) + '</b>' : "") +
             (goal ? ' &nbsp;Goal ' + bd("c", "yellow", "bullseye") + ' <b>' + g.toFixed(1) + '%</b> <span class="mut">of ' + vnd(goal) + '</span>' : "");
         var bar = goal ? '<div class="ov-bar"><i style="width:' + g.toFixed(1) + '%"></i></div>' : "";
