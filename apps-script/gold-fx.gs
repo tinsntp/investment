@@ -70,3 +70,18 @@ function backfillGoldFx() {
   sh.getRange(2, 1, all.length, GOLDFX_HEADER.length).setValues(all);
   Logger.log("backfilled " + back.length + " rows, kept " + live.length + " live rows");
 }
+
+// One-off: adds empty rows for the gold-view logos to the Assets tab (fill in the url column).
+function addGoldAssetKeys() {
+  var ss = SpreadsheetApp.openById(GOLDFX_SS_ID);
+  var sh = ss.getSheets().filter(function (s) { return String(s.getSheetId()) === "1373230751"; })[0];
+  var vals = sh.getDataRange().getValues();
+  var have = {}; vals.forEach(function (r) { have[String(r[0]).trim()] = true; });
+  var add = [
+    ["logo-sjc", "", "image", "Gold view: SJC logo"],
+    ["logo-pnj", "", "image", "Gold view: PNJ logo"],
+    ["logo-vcb", "", "image", "Gold view: Vietcombank logo (USD source)"],
+    ["logo-fx", "", "image", "Gold view: market FX logo (USD source when VCB is not available)"]
+  ].filter(function (r) { return !have[r[0]]; });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setValues(add);
+}
