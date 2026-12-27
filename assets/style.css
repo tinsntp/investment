@@ -2042,3 +2042,12 @@ body.det-alt #col-hdr,body.det-alt #cat-list{display:none!important}
 .ov-loc{-webkit-line-clamp:3;line-clamp:3;font-size:2em}
 .ov-loc{display:block;white-space:nowrap;-webkit-line-clamp:unset;line-clamp:unset;overflow:hidden;text-overflow:ellipsis;font-size:1.9em}
 #overview-modal.ov-quiet .ov-sheet,#overview-modal.ov-quiet .ov-sheet *{transition:none!important}#overview-modal.ov-quiet .ov-top,#overview-modal.ov-quiet .ov-row{animation:none!important}
+/* Overview size knobs: change these two numbers to scale all text / all icons (1 = default) */
+#overview-modal{--ov-text:1;--ov-icon:1}
+.ov-panel{font-size:calc(var(--fs,1) * var(--ov-text,1) * clamp(13px,3.7vw,17px))}
+@media(min-width:700px){.ov-panel{font-size:calc(var(--fs,1) * var(--ov-text,1) * 17px)}}
+.ov-b{--s:calc(1.9em * var(--ov-icon,1))}
+.ov-b i{font-size:calc(.95em * var(--ov-icon,1))}
+.ov-line.lg .ov-b{--s:calc(2.3em * var(--ov-icon,1))}
+.ov-line.ev .ov-b.c,.ov-line.ev .ov-b.s{--s:calc(2.3em * var(--ov-icon,1))}
+.ov-top-b .ov-b,.ov-rh h2 .ov-b{--s:1.7em}

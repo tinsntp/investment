@@ -162,8 +162,9 @@
         var diff = Math.round((dt - t1) / 864e5), rel = diff <= 0 ? "Hôm nay" : diff === 1 ? "Ngày mai" : diff + " ngày";
         var when = DOW[dt.getDay()] + " " + (+d[2]) + "/" + (+d[1]) + " \u00b7 " + e.time;
         var num = [e.actual ? "A " + e.actual : "", e.forecast ? "F " + e.forecast : "", e.previous ? "P " + e.previous : ""].filter(Boolean).join(" \u00b7 ");
-        var col = ic[1] === "orange" ? "white" : ic[1];
-        return '<div class="ov-line ev">' + bd(col === "yellow" || col === "pink" || col === "white" ? "c" : "s", col, ic[0]) + '<span class="ov-evm"><b>' + esc(e.title) + '</b><small>' + esc(when + (num ? "  " + num : "")) + '</small></span>' +
+        var col = ic[1] === "orange" ? "white" : ic[1], pic = "";
+        try { pic = (window.__jpImgFor && (window.__jpImgFor(e.titleEn) || window.__jpImgFor(e.title))) || ""; } catch (x) { }
+        return '<div class="ov-line ev">' + bd(col === "yellow" || col === "pink" || col === "white" ? "c" : "s", col, ic[0], "", pic) + '<span class="ov-evm"><b>' + esc(e.title) + '</b><small>' + esc(when + (num ? "  " + num : "")) + '</small></span>' +
             bd("p", diff <= 1 ? "black" : "white", "clock-fill", rel) + '</div>';
     }
     function econCard() {

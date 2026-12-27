@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.94";
+      const APP_VERSION = "v1.95";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9595,6 +9595,13 @@ outgoingPane.style.transform = 'translateX(100%)';
         });
         return merged.filter(t => t.end >= t0).map(t => ({ diff: Math.round((t.start - t0) / 864e5), span: Math.round((t.end - t.start) / 864e5) + 1, n: t.n, location: t.location, note: t.note, imageUrl: t.imageUrl, name: t.name, sd: t.start.getDate(), sm: t.start.getMonth(), ed: t.end.getDate(), em: t.end.getMonth() }));
     };
+    /* picture for an event title: keyword = Holiday tab column B (name), url = column F (image) - longest keyword contained in the title wins */
+    window.__jpImgFor = function (text) {
+        const t = String(text || "").toLowerCase(); let best = null;
+        (rawHolidayRows || []).forEach(r => { const n = String(r[1] || "").trim().toLowerCase(), u = String(r[5] || "").trim(); if (n && /^https?:\/\//i.test(u) && t.includes(n) && (!best || n.length > best.n.length)) best = { n, u }; });
+        return best ? best.u : "";
+    };
+    window.__jpImgRows = function () { return (rawHolidayRows || []).map(r => [r[1], r[6], r[5]]); };
     function whenText(diff) { return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : diff === -1 ? "Yesterday" : -diff + " days ago"; }
     function refreshReminderUI() {
         const list = upcomingReminders(14, 3), soon = list.filter(x => x.diff >= 0 && x.diff <= 3 && !x.it.div).length;
