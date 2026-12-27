@@ -94,7 +94,7 @@
             (mom != null ? bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true) + " MoM") : "") + '</div>' +
             (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="mut">of ' + vnd(goal) + '</span></div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' : "");
         if (inc) body += '<div class="ov-line">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>Expense ' + bd("s", "pink", "basket-fill") + '<b>' + vnd(exp) + '</b></div>';
-        if (debt != null && cash != null) body += '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>Cashflow ' + bd("s", "yellow", "safe2-fill") + '<b>' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0)) : "") + '</div>';
+        if (debt != null && cash != null) body += '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>Cashflow ' + bd("s", "yellow", "safe2-fill") + '<b>' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "%") : "") + '</div>';
         return panel("blue", bd("c", "white", "wallet2"), "Balance \u00b7 Month", body);
     }
     function pSpend(st, goal) {
