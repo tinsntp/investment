@@ -32,7 +32,8 @@ var ALLOWED_GIDS = [
   '567554335',
   '1373230751', // Assets: icon/image urls (key | url | type | note)
   '273947142',  // GOLD_FX: PNJ/SJC gold + USD/VND
-  '1345059241'  // DIVIDENDS: watchlist dividend events
+  '1345059241', // DIVIDENDS: watchlist dividend events
+  '1310750897'  // ECON_US: US economic calendar
 ];
 
 var CACHE_SECONDS = 30; // short edge cache: faster loads, still near-live
