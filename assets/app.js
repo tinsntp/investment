@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.52";
+      const APP_VERSION = "v1.53";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9995,7 +9995,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 /* ===== Domestic gold (PNJ / SJC) + USD/VND view ===== */
 (function () {
     // gid of the GOLD_FX tab created by apps-script/gold-fx.gs. Empty = read the free APIs directly from the browser.
-    var GOLDFX_GID = "";
+    var GOLDFX_GID = "1481651309";
     var PNJ_URL = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00", FX_URL = "https://open.er-api.com/v6/latest/USD";
     var HIST_KEY = "gf-hist", lastLoad = 0, busy = false, state = null;
     var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
@@ -10003,7 +10003,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
 
     function fromSheet(text) {
-        var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return l.split(',').map(function (x) { return x.replace(/^"|"$/g, ''); }); }).filter(function (r) { return r.length >= 6 && num(r[2]); });
+        var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return parseCSVLine(l); }).filter(function (r) { return r.length >= 6 && num(r[2]); });
         if (!rows.length) throw new Error('empty sheet');
         var pt = function (r) { var d = new Date(r[0]); return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]) }; };
         var all = rows.map(pt), last = all[all.length - 1];
