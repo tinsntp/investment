@@ -38,7 +38,7 @@
           }
 
           const csvResponse = text => new Response(text, { status: 200, headers: { "Content-Type": "text/csv" } });
-          const TTL = 20000, TIMEOUT = 30000, cache = new Map();   // gid -> { t, text }: tab switches reuse data fetched in the last 20 s
+          const TTL = 20000, TIMEOUT = 30000, cache = new Map(); let freshUntil = 0;   // gid -> { t, text }: tab switches reuse data fetched in the last 20 s
 
           // Small status chip so a slow or failing load is visible instead of an endless spinner.
           let pending = 0, failed = [], chip = null;
@@ -59,7 +59,7 @@
               const token = readToken() || await askToken(retried ? "Wrong passcode, try again" : "");
               const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), TIMEOUT);
               try {
-                  const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token), { signal: ctl.signal })).text();
+                  const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token) + (Date.now() < freshUntil ? "&fresh=1" : ""), { signal: ctl.signal })).text();
                   if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(gid, true); throw new Error("wrong passcode"); }
                   if (text === "not allowed" || text === "tab not found") throw new Error(text + " (gid " + gid + ")");
                   return text;
@@ -140,8 +140,9 @@
               if (url && url.startsWith("https://script.google.com/macros/") && !url.startsWith(SHEET_PROXY_URL) && !/[?&]token=/.test(url) && readToken())
                   {
                   // a write: drop every cached sheet now and again once the write finished, so the next read is never stale
-                  cache.clear();
-                  return nativeFetch(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(readToken()), init).then(r => { cache.clear(); return r; }, e => { cache.clear(); throw e; });
+                  // the proxy also keeps a 30 s server-side cache: reads right after a write must bypass it (fresh=1) or the old row comes back
+                  cache.clear(); freshUntil = Date.now() + 60000;
+                  return nativeFetch(url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(readToken()), init).then(r => { cache.clear(); freshUntil = Date.now() + 30000; return r; }, e => { cache.clear(); throw e; });
               }
               if (!url || !url.startsWith("sheet://")) return nativeFetch(input, init);
               const gid = (url.match(/[?&]gid=(\d+)/) || [])[1];
