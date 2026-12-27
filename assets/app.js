@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.72";
+      const APP_VERSION = "v1.73";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -1696,7 +1696,7 @@
         try{var arr=window.allParsedItems||[],idx=-1;for(var ai=0;ai<arr.length;ai++){if(arr[ai].date===targetItem.date&&(arr[ai].rawDetail===targetItem.detail||arr[ai].detail===targetItem.detail)&&Math.abs(Math.abs(parseFloat(arr[ai].amount))-Math.abs(Number(targetItem.amount)))<1){idx=ai;break}}idx>-1&&(arr.splice(idx,1),idx<window.loadedCount&&window.loadedCount--)}catch(err0){}
         if(rowContainer){var rc=rowContainer;rc.style.pointerEvents="none",rc.style.overflow="hidden",rc.style.transition="max-height .22s ease, opacity .18s ease, margin .22s ease",rc.style.maxHeight=rc.offsetHeight+"px",requestAnimationFrame(function(){rc.style.maxHeight="0px",rc.style.opacity="0",rc.style.marginTop="0",rc.style.marginBottom="0"}),setTimeout(function(){rc.remove()},240)}
         "function"==typeof triggerPaperFirework&&triggerPaperFirework(null);
-        fetch(EXPENSE_APPS_SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(delPayload)}).then(function(){"function"==typeof loadExpenses?loadExpenses():"function"==typeof loadTransactions&&loadTransactions()}).catch(function(err){alert("Failed to delete transaction: "+err.message),"function"==typeof loadRecent&&loadRecent()})})}
+        fetch(EXPENSE_APPS_SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(delPayload)}).then(function(){"function"==typeof loadExpenses?loadExpenses():"function"==typeof loadTransactions&&loadTransactions()}).catch(function(err){console.warn("Delete request error:",err&&err.message);var tt=document.createElement("div");tt.textContent="M\u1ea5t k\u1ebft n\u1ed1i khi g\u1eedi l\u1ec7nh xo\u00e1 (server c\u00f3 th\u1ec3 \u0111\u00e3 x\u1eed l\u00fd). \u0110ang ki\u1ec3m tra l\u1ea1i...";tt.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100000;max-width:90vw;padding:10px 14px;border-radius:12px;background:rgba(30,34,44,.96);color:#fff;font:600 12px/1.4 Lexend,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)";document.body.appendChild(tt);setTimeout(function(){tt.remove()},6000);setTimeout(function(){"function"==typeof loadRecent&&loadRecent()},4000)})})}
     function editTx(elementOrItem) {
       var targetItem = null;
       var rowContainer = null;
