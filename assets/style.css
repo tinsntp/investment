@@ -1932,3 +1932,7 @@ body.det-alt #col-hdr,body.det-alt #cat-list{display:none!important}
 .jpf-dots i{width:3.5px;height:3.5px;border-radius:50%;display:block}
 @media(max-width:480px){.jpf-year-grid{grid-template-columns:repeat(2,1fr);gap:8px}.jpf-d{height:24px}}
 .dvd-slot.abs{position:absolute;bottom:4px;left:5px;margin:0}
+
+/* Swipe-to-reveal: show Edit/Delete buttons while the finger is still dragging (they sit behind the row), not only after release */
+.sub-swipe-container.swiping .sub-edit-action,.sub-swipe-container.swiping .sub-delete-action{opacity:1!important;visibility:visible!important;transition:none!important}
+.sub-swipe-container.swiping .row,.sub-swipe-container.swiping .ca-history-row{will-change:transform;touch-action:pan-y}
