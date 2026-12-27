@@ -88,18 +88,14 @@
         var idx = curIdx(), pts = window.currentXY || [], p = pts[idx] || {}, bal = p.balance, mom = p.momDelta;
         if (bal == null) return "";
         var goal = window.goalTarget || 0, g = goal > 0 ? Math.max(0, Math.min(100, bal / goal * 100)) : 0;
-        var dd = (window.currentDebtTotalXY || [])[idx], debt = dd && dd.amount ? Math.abs(dd.amount) : 0;
-        var now = new Date(), inc = seriesAt(window.incomeSeries, now.getFullYear(), now.getMonth()), a = inc ? inc.amount : 0;
+        var inc = (window.incomeSeries && window.incomeSeries[idx]) ? window.incomeSeries[idx].amount : 0, exp = st.spend;
+        var fb = window.__fbCur, debt = fb ? fb.debt : null, cash = fb ? fb.cashflow : (inc ? inc - exp : null);
         var body = '<div class="ov-line big"><b class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</b><span>\u20ab</span>' +
             (mom != null ? bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true) + " MoM") : "") + '</div>' +
-            (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="ov-nm"></span>' + (debt ? 'Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>' : "") + '</div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' :
-                (debt ? '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b></div>' : ""));
-        if (a) {
-            var saved = a - st.spend, rate = a ? saved / a * 100 : 0;
-            body += '<div class="ov-line">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(a) + '</b>Kept ' + bd("s", saved >= 0 ? "yellow" : "pink", "safe2-fill") + '<b>' + vnd(saved) + '</b></div>' +
-                '<div class="ov-line">' + bd("p", rate >= 30 ? "yellow" : "pink", "percent", rate.toFixed(0) + "% saved") + '<span class="mut">of this month\'s income</span></div>';
-        }
-        return panel("blue", bd("c", "white", "wallet2"), "Balance \u00b7 Income", body);
+            (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="mut">of ' + vnd(goal) + '</span></div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' : "");
+        if (inc) body += '<div class="ov-line">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>Expense ' + bd("s", "pink", "basket-fill") + '<b>' + vnd(exp) + '</b></div>';
+        if (debt != null && cash != null) body += '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>Cashflow ' + bd("s", "yellow", "safe2-fill") + '<b>' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0)) : "") + '</div>';
+        return panel("blue", bd("c", "white", "wallet2"), "Balance \u00b7 Month", body);
     }
     function pSpend(st, goal) {
         if (!st.any) return "";
@@ -221,6 +217,12 @@
     /* ---------- assemble ---------- */
     function build() {
         var st = spendStats(), goal = window.monthlyExpenseGoal || 0, now = new Date();
+        // month expense = the app's own monthly figure (same as the wallet summary), not a re-sum of transactions
+        var ei = curIdx(), es = window.expenseSeries;
+        if (es && es[ei] && es[ei].amount > 0) {
+            var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), el = now.getDate();
+            st.spend = es[ei].amount; st.prev = es[ei - 1] ? es[ei - 1].amount : st.prev; st.perDay = st.spend / el; st.proj = st.spend / el * dim; st.any = true;
+        }
         var money = [pBalance(st), pSpend(st, goal), pInvestAll()].filter(Boolean);
         var agenda = [econCard(), tripCard(), pMine()].filter(Boolean);
         if (!money.length) money = [panel("glass", bd("c", "white", "hourglass-split"), "Loading", '<span class="mut">Đang tải dữ liệu...</span>')];
