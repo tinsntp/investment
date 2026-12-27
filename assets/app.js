@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.62";
+      const APP_VERSION = "v1.63";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10117,7 +10117,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-bar"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
             '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
             '<div class="gv-bar"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
-            '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><span>' + (diff < 0 ? 'Thấp hơn ' : 'Cao hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
+            '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><span>' + (diff < 0 ? 'Thấp hơn ' : 'Cao hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
             '</div></div><div class="gv-col">' +
             '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">Chênh lệch so với thế giới <small>%</small></div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + c2 + '</div>' +
             '</div></div><div class="gv-note">Cập nhật ' + when + ' \u00b7 vàng thế giới quy đổi theo ' + (srcVcb ? 'giá bán VCB' : 'tỷ giá thị trường') + ' ' + fmt(fx) + ' \u00b7 1 lượng = 37,5 g</div>';
