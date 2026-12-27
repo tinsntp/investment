@@ -159,11 +159,13 @@
         return ["globe-americas", "yellow"];
     }
     function econLine(e, today) {
-        var ic = econIcon(e.titleEn || e.title), d = e.date.split("-"), dt = new Date(+d[0], +d[1] - 1, +d[2]);
-        var when = e.date === today ? "Hôm nay " + e.time : DOW[dt.getDay()] + " " + (+d[2]) + "/" + (+d[1]) + " \u00b7 " + e.time;
-        var num = [e.actual ? "A " + e.actual : "", e.forecast ? "F " + e.forecast : "", e.previous ? "P " + e.previous : ""].filter(Boolean).join("   ");
-        return '<div class="ov-line ev">' + bd(ic[1] === "yellow" || ic[1] === "pink" ? "c" : "s", ic[1], ic[0]) + '<span class="ov-evm"><b>' + esc(e.title) + '</b>' + (num ? '<small>' + esc(num) + '</small>' : "") + '</span>' +
-            bd("p", e.date === today ? "orange" : "white", "clock-fill", when) + '</div>';
+        var ic = econIcon(e.titleEn || e.title), d = e.date.split("-"), dt = new Date(+d[0], +d[1] - 1, +d[2]), t0 = new Date(), t1 = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
+        var diff = Math.round((dt - t1) / 864e5), rel = diff <= 0 ? "Hôm nay" : diff === 1 ? "Ngày mai" : diff + " ngày";
+        var when = DOW[dt.getDay()] + " " + (+d[2]) + "/" + (+d[1]) + " \u00b7 " + e.time;
+        var num = [e.actual ? "A " + e.actual : "", e.forecast ? "F " + e.forecast : "", e.previous ? "P " + e.previous : ""].filter(Boolean).join(" \u00b7 ");
+        var col = ic[1] === "orange" ? "white" : ic[1];
+        return '<div class="ov-line ev">' + bd(col === "yellow" || col === "pink" || col === "white" ? "c" : "s", col, ic[0]) + '<span class="ov-evm"><b>' + esc(e.title) + '</b><small>' + esc(when + (num ? "  " + num : "")) + '</small></span>' +
+            bd("p", diff <= 1 ? "black" : "white", "clock-fill", rel) + '</div>';
     }
     function econCard() {
         var E = window.EconData, ico = bd("c", "white", "globe-americas"), now = new Date(), today = ymd(now), last = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
@@ -239,9 +241,9 @@
     /* ---------- fit: shrink a card's type scale until nothing wraps or overflows ---------- */
     function fit(root) {
         root.querySelectorAll(".ov-panel").forEach(function (p) {
-            var fs = 1; p.style.setProperty("--fs", "1");
-            for (var k = 0; k < 14; k++) {
-                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line,.ov-loc,.ov-ph"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
+            var fs = 1.2; p.style.setProperty("--fs", "1.2");
+            for (var k = 0; k < 22; k++) {
+                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-loc,.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
                 if (!over) break;
                 fs -= 0.04; if (fs < 0.55) break;
                 p.style.setProperty("--fs", fs.toFixed(2));
