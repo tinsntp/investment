@@ -336,21 +336,27 @@
         this.el.classList.toggle("paused", on);
         if (on) clearTimeout(this.t); else this.schedule();
     };
-    Row.prototype.start = function (idx) {
+    Row.prototype.start = function (idx, quiet) {
         var self = this; this.i = Math.min(idx || 0, this.n - 1);
         this.track.classList.add("nt"); this.pos(this.i); void this.track.offsetWidth; this.track.classList.remove("nt");
+        if (quiet) { this.cards()[this.i].classList.add("ov-in"); this.mark(); this.schedule(DWELL); return; } // data refresh: show the same card instantly, no replay
         setTimeout(function () { if (!self.alive) return; self.activate(); self.schedule(DWELL + self.startDelay); }, 250 + this.startDelay * 0.15);
     };
     Row.prototype.stop = function () { this.alive = false; clearTimeout(this.t); clearTimeout(this.jt); };
 
     function refit() { [60, 350, 900, 2000].forEach(function (ms) { setTimeout(function () { if (modal && modal.classList.contains("open")) fit(modal); }, ms); }); }
-    function render() {
-        var box = modal.querySelector(".ov-sheet");
+    var lastHtml = "";
+    function render(quiet) {
+        var box = modal.querySelector(".ov-sheet"), html = build();
+        if (quiet && html === lastHtml) return;           // nothing changed -> no redraw, no flash
+        lastHtml = html;
         rows.forEach(function (r, k) { savedIdx[k] = r.i % r.n; r.stop(); });
-        box.innerHTML = build();
+        if (quiet) modal.classList.add("ov-quiet");
+        box.innerHTML = html;
         box.querySelectorAll(".ov-b").forEach(function (b) { b.style.setProperty("--d", (Math.random() * 6).toFixed(2)); });
         fit(box); refit();
-        rows = Array.prototype.map.call(box.querySelectorAll(".ov-row"), function (el, k) { var r = new Row(el, k * 2200); r.start(savedIdx[k] || 0); return r; });
+        rows = Array.prototype.map.call(box.querySelectorAll(".ov-row"), function (el, k) { var r = new Row(el, k * 2200); r.start(savedIdx[k] || 0, quiet); return r; });
+        if (quiet) requestAnimationFrame(function () { requestAnimationFrame(function () { modal.classList.remove("ov-quiet"); }); });
     }
     function close() {
         if (!modal) return;
@@ -380,11 +386,11 @@
         modal.classList.add("open"); refit();
         document.addEventListener("keydown", onKey); window.addEventListener("resize", onResize);
         if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(function () { if (modal.classList.contains("open")) fit(modal); }); if (document.fonts.addEventListener && !modal.__fl) { modal.__fl = 1; document.fonts.addEventListener("loadingdone", function () { if (modal.classList.contains("open")) fit(modal); }); } }
-        var again = function () { if (modal.classList.contains("open")) render(); };
+        var again = function () { if (modal.classList.contains("open")) render(true); };
         // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
         var sig = function () { try { return (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
         var s0 = sig(); clearInterval(sigT);
-        sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(); } }, 1500);
+        sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(true); } }, 1500);
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
         if (window.EconData) window.EconData.load().then(again);
     };
