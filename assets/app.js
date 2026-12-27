@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.51";
+      const APP_VERSION = "v1.52";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3602,6 +3602,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             var recs = g.records || [];
             var open = 0;
             if (isSav) {
+                open = recs.filter(function (r) { return /on-?going/i.test(r.status || ''); }).reduce(function (x, r) { return x + (r.actualPnl || 0); }, 0) + (g.mainRecord ? g.mainRecord.actualPnl : 0);
                 // Saving PNL is recognised as it accrues: use the Portfolio card value (MAIN row) as realized, nothing is "open"
                 var gp = main ? main.actualPnl : recs.reduce(function (a, r) { return a + (r.actualPnl || 0); }, 0);
                 var es = recs.map(function (r) { return dmy(r.entryDate); }).filter(Boolean), xs = recs.map(function (r) { return savEnd(r); }).filter(Boolean);
@@ -9970,7 +9971,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 })();
 
     function renderWorldMarketWidget(){const host=document.getElementById("watchlist-view-world-mode");if(host){if(!document.getElementById("tv-world-market-summary-mod")){const script=document.createElement("script");script.id="tv-world-market-summary-mod",script.type="module",script.src="https://widgets.tradingview-widget.com/w/en/tv-world-market-summary.js",document.head.appendChild(script)}host.dataset.worldMounted||(host.dataset.worldMounted="1",host.innerHTML='<tv-world-market-summary theme="dark" hide-legend style="display: block; width: 100%; height: 360px;"></tv-world-market-summary>'),requestAnimationFrame(()=>window.dispatchEvent(new Event("resize")))}}
-    window.switchWatchlistView=function(mode){const views={heatmap:{el:document.getElementById("watchlist-view-heatmap-mode"),display:"grid"},world:{el:document.getElementById("watchlist-view-world-mode"),display:"block"},table:{el:document.getElementById("watchlist-view-table-mode"),display:"block"}},buttons={heatmap:document.getElementById("btn-watchlist-heatmap"),world:document.getElementById("btn-watchlist-world"),table:document.getElementById("btn-watchlist-table")};const both=window.innerWidth>=481&&("heatmap"===mode||"world"===mode);Object.entries(views).forEach(([key,cfg])=>{cfg.el&&(cfg.el.style.display=key===mode||both&&("heatmap"===key||"world"===key)?cfg.display:"none")}),Object.entries(buttons).forEach(([key,btn])=>{if(!btn)return;const active=key===mode||both&&("heatmap"===key||"world"===key);btn.style.background=active?"#374151":"transparent",btn.style.color=active?"#ffffff":"#94a3b8"}),("world"===mode||both)&&renderWorldMarketWidget()};
+    window.switchWatchlistView=function(mode){if("world"===mode)mode="heatmap";const views={heatmap:[{el:document.getElementById("watchlist-view-heatmap-mode"),display:"grid"},{el:document.getElementById("watchlist-view-world-mode"),display:"block"}],gold:[{el:document.getElementById("watchlist-view-gold-mode"),display:"block"}],table:[{el:document.getElementById("watchlist-view-table-mode"),display:"block"}]},buttons={heatmap:document.getElementById("btn-watchlist-heatmap"),gold:document.getElementById("btn-watchlist-world"),table:document.getElementById("btn-watchlist-table")};Object.keys(views).forEach(function(k){views[k].forEach(function(cfg){cfg.el&&(cfg.el.style.display=k===mode?cfg.display:"none")})}),Object.keys(buttons).forEach(function(k){var btn=buttons[k];if(!btn)return;var active=k===mode;btn.style.background=active?"#374151":"transparent",btn.style.color=active?"#ffffff":"#94a3b8"}),"heatmap"===mode&&renderWorldMarketWidget(),"gold"===mode&&window.renderGoldFx&&window.renderGoldFx()};
 
 
     
@@ -9989,3 +9990,78 @@ outgoingPane.style.transform = 'translateX(100%)';
     setInterval(loadBalanceHistoryTC,60000);
     setInterval(fetchOrderSheetCSV,60000);
     setInterval(updateMarketStatusDot, 60000);
+
+
+/* ===== Domestic gold (PNJ / SJC) + USD/VND view ===== */
+(function () {
+    // gid of the GOLD_FX tab created by apps-script/gold-fx.gs. Empty = read the free APIs directly from the browser.
+    var GOLDFX_GID = "";
+    var PNJ_URL = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00", FX_URL = "https://open.er-api.com/v6/latest/USD";
+    var HIST_KEY = "gf-hist", lastLoad = 0, busy = false, state = null;
+    var fmt = function (n) { return n ? Math.round(n).toLocaleString('en-US') : '-'; };
+    var money = function (n) { return n ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : '-'; };
+    var num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; };
+
+    function fromSheet(text) {
+        var rows = text.trim().split(/\r?\n/).slice(1).map(function (l) { return l.split(',').map(function (x) { return x.replace(/^"|"$/g, ''); }); }).filter(function (r) { return r.length >= 6 && num(r[2]); });
+        if (!rows.length) throw new Error('empty sheet');
+        var pt = function (r) { var d = new Date(r[0]); return { t: isNaN(d) ? null : d, sjc: [num(r[1]), num(r[2])], pnj: [num(r[3]), num(r[4])], usd: num(r[5]) }; };
+        var all = rows.map(pt), last = all[all.length - 1];
+        var dayKey = function (d) { return d ? d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() : ''; };
+        var prev = null; for (var i = all.length - 1; i >= 0; i--) { if (dayKey(all[i].t) !== dayKey(last.t)) { prev = all[i]; break; } }
+        return { last: last, prev: prev, series: all.slice(-120) };
+    }
+    function fromApis() {
+        return Promise.all([fetch(PNJ_URL).then(function (r) { return r.json(); }), fetch(FX_URL).then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (res) {
+            var list = (res[0] && res[0].data) || [], pick = function (c) { var it = list.filter(function (x) { return x.masp === c; })[0]; return it ? [num(it.giamua) * 1e4, num(it.giaban) * 1e4] : [0, 0]; };
+            var cur = { t: new Date(), sjc: pick('SJC'), pnj: pick('PNJ'), usd: res[1] && res[1].rates ? Math.round(res[1].rates.VND) : 0 };
+            if (!cur.sjc[1] && !cur.pnj[1]) throw new Error('no price');
+            var hist = {}; try { hist = JSON.parse(localStorage.getItem(HIST_KEY) || '{}'); } catch (e) {}
+            var key = cur.t.toISOString().slice(0, 10), keys = Object.keys(hist).filter(function (k) { return k < key; }).sort(), prev = keys.length ? hist[keys[keys.length - 1]] : null;
+            hist[key] = { sjc: cur.sjc, pnj: cur.pnj, usd: cur.usd };
+            Object.keys(hist).sort().slice(0, -10).forEach(function (k) { delete hist[k]; });
+            try { localStorage.setItem(HIST_KEY, JSON.stringify(hist)); } catch (e) {}
+            return { last: cur, prev: prev, series: [] };
+        });
+    }
+    function load() {
+        if (busy) return Promise.resolve(state);
+        busy = true;
+        var p = GOLDFX_GID ? fetch('sheet://csv?output=csv&gid=' + GOLDFX_GID + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(fromSheet) : fromApis();
+        return p.then(function (d) { state = d; lastLoad = Date.now(); return d; }).finally(function () { busy = false; });
+    }
+    function badge(cur, prev) {
+        if (!prev || !cur) return '';
+        var d = cur - prev; if (!d) return '<span class="gf-b" style="background:rgba(148,163,184,.15);color:#94a3b8">0</span>';
+        var up = d > 0, c = up ? '#14b8a6' : '#ff69b4';
+        return '<span class="gf-b" style="background:' + (up ? 'rgba(20,184,166,.16)' : 'rgba(255,105,180,.16)') + ';color:' + c + '">' + (up ? '+' : '\u2212') + (Math.abs(d) >= 1e5 ? money(Math.abs(d)) : fmt(Math.abs(d))) + '</span>';
+    }
+    function spark(series, idx) {
+        var v = series.map(function (p) { return p.sjc[1]; }).filter(Boolean);
+        if (v.length < 3) return '';
+        var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v) || 1; if (mx === mn) mx += 1;
+        var pts = v.map(function (x, i) { return (i / (v.length - 1) * 100).toFixed(1) + ',' + (28 - (x - mn) / (mx - mn) * 26).toFixed(1); }).join(' ');
+        return '<svg class="gf-spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline fill="none" stroke="#facc15" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>';
+    }
+    function goldCard(name, cur, prev, series) {
+        var sp = cur[1] && cur[0] ? cur[1] - cur[0] : 0;
+        return '<div class="gf-card"><div class="gf-t"><i class="bi bi-gem"></i>' + name + badge(cur[1], prev && prev[1]) + '</div>' +
+            '<div class="gf-row"><span>Sell</span><b>' + fmt(cur[1]) + '</b></div><div class="gf-row"><span>Buy</span><b>' + fmt(cur[0]) + '</b></div>' +
+            '<div class="gf-row"><span>Spread</span><b style="font-size:12px;opacity:.8">' + fmt(sp) + '</b></div>' + (series || '') + '</div>';
+    }
+    function draw(d, err) {
+        var host = document.getElementById('watchlist-view-gold-mode'); if (!host) return;
+        if (!d) { host.innerHTML = '<div class="gf-empty">' + (err ? 'Could not load gold / FX prices' : 'Loading...') + '</div>'; return; }
+        var L = d.last, P = d.prev, when = L.t ? L.t.toLocaleString('en-GB', { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        host.innerHTML = '<div class="gf-head"><div>Domestic gold &amp; USD/VND<small>VND / luong</small></div><button type="button" id="gf-reload" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button></div><div class="gf-grid">' +
+            goldCard('SJC', L.sjc, P && P.sjc, spark(d.series)) + goldCard('PNJ', L.pnj, P && P.pnj, '') +
+            '<div class="gf-card"><div class="gf-t"><i class="bi bi-currency-exchange"></i>USD / VND' + badge(L.usd, P && P.usd) + '</div><div class="gf-big">' + fmt(L.usd) + '</div><div class="gf-row"><span>1 luong gold (SJC sell)</span><b style="font-size:12px">' + (L.usd && L.sjc[1] ? '$' + fmt(L.sjc[1] / L.usd) : '-') + '</b></div></div></div>' +
+            '<div class="gf-note">Updated ' + when + (GOLDFX_GID ? ' \u00b7 Google Sheet' : ' \u00b7 live API') + '</div>';
+        var b = document.getElementById('gf-reload'); if (b) b.onclick = function () { lastLoad = 0; window.renderGoldFx(true); };
+    }
+    window.renderGoldFx = function (force) {
+        if (state) draw(state); else draw(null);
+        if (!force && Date.now() - lastLoad < 120000) return;
+        load().then(function (d) { draw(d); }).catch(function () { draw(state, true); });
+    };
+})();
