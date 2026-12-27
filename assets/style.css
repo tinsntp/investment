@@ -1865,5 +1865,13 @@ body.det-alt #col-hdr,body.det-alt #cat-list{display:none!important}
 .gv-mk{font-size:9.5px}
 .gv-mk2{font-size:9px;font-weight:500;fill:#cbd5e1}
 
-#watchlist-view-gold-mode .gv-view{appearance:none;-webkit-appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23cbd5e1' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 2px center;color:#f8fafc;font-family:"Playfair Display",Georgia,serif;font-size:17px;font-weight:700;padding:0 18px 0 0;margin:0;outline:none;cursor:pointer;max-width:100%}
-#watchlist-view-gold-mode .gv-view option{background:#1c1f26;color:#f8fafc;font-size:14px}
+#watchlist-view-gold-mode .gv-dd{position:relative;display:inline-block}
+#watchlist-view-gold-mode .gv-dd-b{display:inline-flex;align-items:center;gap:7px;background:transparent;color:#f8fafc;font-family:"Playfair Display",Georgia,serif;font-size:17px;font-weight:700;padding:0;cursor:pointer;text-align:left}
+#watchlist-view-gold-mode .gv-dd-b svg{opacity:.7;transition:transform .18s}
+#watchlist-view-gold-mode .gv-dd.open .gv-dd-b svg{transform:rotate(180deg)}
+#watchlist-view-gold-mode .gv-dd-m{position:absolute;left:-8px;top:calc(100% + 8px);z-index:30;min-width:200px;padding:6px;border-radius:14px;background:rgba(32,35,44,.96);box-shadow:0 12px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .15s,transform .15s}
+#watchlist-view-gold-mode .gv-dd.open .gv-dd-m{opacity:1;transform:none;pointer-events:auto}
+#watchlist-view-gold-mode .gv-dd-o{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:9px 10px;border-radius:10px;background:transparent;color:#cbd5e1;font-family:system-ui,sans-serif;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer}
+#watchlist-view-gold-mode .gv-dd-o.on{background:rgba(232,196,104,.14);color:#e8c468}
+#watchlist-view-gold-mode .gv-lg{display:flex;gap:14px;margin:2px 0 4px;font-size:11px;color:#94a3b8}
+#watchlist-view-gold-mode .gv-lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
