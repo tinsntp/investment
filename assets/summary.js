@@ -125,11 +125,12 @@
         }).join("");
         if (cats) body += '<div class="ov-line wrapok lg">' + cats + '</div>';
         var pills = [], s = window.__gfGet && window.__gfGet();
+        function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (keys market-sjc / market-usd / market-xauusd)
         if (s && s.daily && s.daily.length) {
             var d = s.daily, last = d[d.length - 1], prev = d.length > 1 ? d[d.length - 2] : null, sell = last.sjc[1], chg = prev && prev.sjc[1] ? sell - prev.sjc[1] : 0, usd = (last.vcb && last.vcb[2]) || last.usd;
-            if (sell) pills.push(bd("p", "brown", "gem", "SJC " + (sell / 1e6).toFixed(2) + "tr" + (chg ? " " + vnd(chg, true) : "")));
-            if (usd) pills.push(bd("p", "green", "currency-dollar", "USD " + full(usd)));
-            if (last.xau) pills.push(bd("p", "yellow", "brightness-high-fill", "XAU $" + full(last.xau)));
+            if (sell) pills.push(bd("p", "brown", "gem", "SJC " + (sell / 1e6).toFixed(2) + "tr" + (chg ? " " + vnd(chg, true) : ""), ai("market-sjc")));
+            if (usd) pills.push(bd("p", "green", "currency-dollar", "USD " + full(usd), ai("market-usd")));
+            if (last.xau) pills.push(bd("p", "yellow", "brightness-high-fill", "XAUUSD $" + full(last.xau), ai("market-xauusd")));
         }
         var items = window.__wlItems, idx = window.__wlIndex;
         function sp(x) { return (x.isPositive ? 1 : x.isZero ? 0 : -1) * (x.absPct != null ? x.absPct : Math.abs(x.pctVal || 0)); }
@@ -255,11 +256,15 @@
         root.querySelectorAll(".ov-panel").forEach(function (p) {
             var fs = 1.2; p.style.setProperty("--fs", "1.2");
             for (var k = 0; k < 22; k++) {
-                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-loc,.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
+                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
                 if (!over) break;
                 fs -= 0.04; if (fs < 0.55) break;
                 p.style.setProperty("--fs", fs.toFixed(2));
             }
+        });
+        root.querySelectorAll(".ov-loc").forEach(function (l) { // trip title: one line, shrink only the title
+            var z = 1.9; l.style.fontSize = z + "em";
+            for (var k = 0; k < 30 && l.scrollWidth > l.clientWidth + 1 && z > 0.9; k++) { z -= 0.05; l.style.fontSize = z.toFixed(2) + "em"; }
         });
         modal.classList.remove("ov-fitting");
     }
