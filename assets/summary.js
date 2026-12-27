@@ -240,6 +240,7 @@
 
     /* ---------- fit: shrink a card's type scale until nothing wraps or overflows ---------- */
     function fit(root) {
+        modal.classList.add("ov-fitting"); // neutralise slide-in transforms while measuring
         root.querySelectorAll(".ov-panel").forEach(function (p) {
             var fs = 1.2; p.style.setProperty("--fs", "1.2");
             for (var k = 0; k < 22; k++) {
@@ -249,6 +250,7 @@
                 p.style.setProperty("--fs", fs.toFixed(2));
             }
         });
+        modal.classList.remove("ov-fitting");
     }
 
     /* ---------- carousel rows ---------- */
