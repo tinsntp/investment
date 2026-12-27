@@ -173,7 +173,7 @@
         return ["globe-americas", "yellow"];
     }
     function econLine(e, today) {
-        var ic = econIcon(e.title), d = e.date.split("-"), dt = new Date(+d[0], +d[1] - 1, +d[2]);
+        var ic = econIcon(e.titleEn || e.title), d = e.date.split("-"), dt = new Date(+d[0], +d[1] - 1, +d[2]);
         var when = e.date === today ? "Today " + e.time : DOW[dt.getDay()] + " " + (+d[2]) + "/" + (+d[1]) + " \u00b7 " + e.time;
         var num = [e.actual ? "A " + e.actual : "", e.forecast ? "F " + e.forecast : "", e.previous ? "P " + e.previous : ""].filter(Boolean).join("   ");
         return '<div class="ov-line ev">' + bd(ic[1] === "yellow" || ic[1] === "pink" ? "c" : "s", ic[1], ic[0]) + '<span class="ov-evm"><b>' + esc(e.title) + '</b>' + (num ? '<small>' + esc(num) + '</small>' : "") + '</span>' +
@@ -194,16 +194,16 @@
         var lastEnd = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
         var rows = E.all().filter(function (e) { return e.date >= today; });
         var secs = [
-            ["This week", rows.filter(function (e) { return e.date <= wkEnd; }), 5],
-            ["Next week", rows.filter(function (e) { return e.date > wkEnd && e.date <= nxEnd; }), 6],
-            ["Next 30 days", rows.filter(function (e) { return e.date > nxEnd && e.date <= lastEnd; }), 7]
+            ["Tuần này", rows.filter(function (e) { return e.date <= wkEnd; }), 5],
+            ["Tuần kế", rows.filter(function (e) { return e.date > wkEnd && e.date <= nxEnd; }), 6],
+            ["30 ngày tới", rows.filter(function (e) { return e.date > nxEnd && e.date <= lastEnd; }), 7]
         ];
         var body = secs.map(function (s) {
             var shown = pickEvents(s[1], s[2]);
             var h = '<div class="ov-sec">' + s[0] + ' <em>' + s[1].length + '</em></div>';
-            return h + (shown.length ? shown.map(function (e) { return econLine(e, today); }).join("") + (s[1].length > shown.length ? '<div class="ov-line mut">+' + (s[1].length - shown.length) + ' more</div>' : "") : '<div class="ov-line mut">Nothing scheduled yet</div>');
+            return h + (shown.length ? shown.map(function (e) { return econLine(e, today); }).join("") + (s[1].length > shown.length ? '<div class="ov-line mut">+' + (s[1].length - shown.length) + ' more</div>' : "") : '<div class="ov-line mut">Chưa có tin quan trọng</div>');
         }).join("");
-        return panel("orange", ico, "US economy", body + '<div class="ov-note">Vietnam time \u00b7 A actual \u00b7 F forecast \u00b7 P previous</div>', "econ");
+        return panel("orange", ico, "US economy", body + '<div class="ov-note">Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', "econ");
     }
     function pMine() {
         var ev = (window.__jpEventsBetween ? window.__jpEventsBetween(14) : []), im = iconMaps();
@@ -227,7 +227,7 @@
     function nextEconText() {
         var E = window.EconData; if (!E || !E.isLoaded()) return [];
         var today = ymd(new Date()), hi = E.all().filter(function (e) { return e.date >= today && e.impact === "High"; }).slice(0, 3);
-        return hi.map(function (e) { var d = e.date.split("-"); return (+d[2]) + "/" + (+d[1]) + " " + e.title.split(" ").slice(0, 3).join(" ").toUpperCase(); });
+        return hi.map(function (e) { var d = e.date.split("-"); return (+d[2]) + "/" + (+d[1]) + " " + e.title.split(" ").slice(0, 4).join(" ").toUpperCase(); });
     }
     function build() {
         var st = spendStats(), goal = window.monthlyExpenseGoal || 0, now = new Date();
