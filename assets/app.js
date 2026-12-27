@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.87";
+      const APP_VERSION = "v1.88";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -7784,6 +7784,7 @@ function renderAccordion(portfolioGroups) {
     const PALETTE = ['#f2a341','#5b9cf2','#b184f2','#4fd8b0','#ff8fa3','#e2c14d','#7dd3fc','#f2789e','#9ae6b4','#c4b5fd'];
  
     let trips=[],dayObserver=null,stickyCleanup=null,LOCATION_MAP={},monthBackgroundMap={},monthStayMap={},monthTypeMap={};function parseCSV(text){const rows=[];let row=[],field="",inQuotes=!1;for(let i=0;i<text.length;i++){const c=text[i];inQuotes?'"'===c?'"'===text[i+1]?(field+='"',i++):inQuotes=!1:field+=c:'"'===c?inQuotes=!0:","===c?(row.push(field),field=""):"\n"===c?(row.push(field),rows.push(row),row=[],field=""):"\r"===c||(field+=c)}return(field.length||row.length)&&(row.push(field),rows.push(row)),monthBackgroundMap={},monthStayMap={},monthTypeMap={},rows.forEach(r=>{if(r[13]){const timeKey=r[13].trim().replace(/\s+/g," ");timeKey&&(r[14]&&r[14].trim()&&(monthStayMap[timeKey]=r[14].trim()),r[15]&&/^https?:\/\//i.test(r[15].trim())&&(monthBackgroundMap[timeKey]=r[15].trim()),r[16]&&r[16].trim()&&(monthTypeMap[timeKey]=r[16].trim()))}}),rows}function parseAmount(s){if(!s)return 0;if(!(s=s.trim()))return 0;const cleaned=s.replace(/,/g,""),n=parseFloat(cleaned);return isNaN(n)?0:n}function parseDate(s){if(!s)return null;const d=new Date(s.trim());return isNaN(d.getTime())?null:d}
+    window.__travelTrips = function () { return trips; }; /* Travel tab data, read by the Overview popup */
     let EXCLUDE_CODES = new Set();
     const DEFAULT_ICON_URL = A("travel-default-icon");
     const DEFAULT_COVER_URL = A("travel-default-cover");
@@ -9559,7 +9560,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         for (let i = 0; i <= daysAhead; i++) {
             const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i);
             (holidaysByDate[dKey(d.getFullYear(), d.getMonth(), d.getDate())] || []).forEach(it => {
-                out.push({ diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), name: it.name || "", sub: it.div ? (it.sub || "") : it.virtual ? "Renewal" : (it.type || ""), group: it.virtual && !it.div ? "subscription" : groupOf(it), icon: it.icon || "" });
+                out.push({ diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), name: it.name || "", sub: it.div ? (it.sub || "") : it.virtual ? "Renewal" : (it.type || ""), group: it.virtual && !it.div ? "subscription" : groupOf(it), icon: it.icon || "", img: it.imageUrl || "" });
             });
         }
         return out;

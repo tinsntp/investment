@@ -6,7 +6,7 @@
     var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     var TRANSFER = { "bank transfer": 1, "withdraw": 1, "e-wallet": 1, "": 1 };
-    var FAMILY = /(mom|mommy|mother|dad|father|brother|sister|family|gia dinh|\bcat\b|\bdog\b|pet)/i;
+    var FAMILY = /(mom|mommy|mother|dad|father|brother|sister|family|gia dinh|\bcat\b|\bdog\b|pet|anh b[aạ]n th[aâ]n|b[aạ]n th[aâ]n|\brental\b|\brent\b)/i;
     var DWELL = 5200, GAP = 10;
     var modal = null, rows = [], savedIdx = [0, 0], sigT = null;
 
@@ -112,20 +112,22 @@
             '<div class="ov-line"><b>' + st.noSpend + '</b> no-spend days ' + bd("c", "white", "moon-stars-fill") + (st.busiest ? 'Priciest ' + bd("p", "white", "calendar-week", st.busiest) : "") + '</div>' +
             '<div class="ov-line">Pace ' + bd("s", "orange", "speedometer2") + '<b>' + vnd(st.proj) + '</b><span class="mut">by month end</span></div>';
         var cols = ["brown", "blue", "black"];
-        if (st.top.length) body += '<div class="ov-line wrapok">' + st.top.slice(0, 3).map(function (c, i) { return bd("p", cols[i], catIcon(c.name), c.name + " " + vnd(c.sum), c.icon); }).join("") + '</div>';
+        if (st.top.length) body += '<div class="ov-line wrapok lg">' + st.top.slice(0, 3).map(function (c, i) { return bd("p", cols[i], catIcon(c.name), c.name + " " + vnd(c.sum), c.icon); }).join("") + '</div>';
         return panel("pink", bd("s", "white", "credit-card-fill"), "Spending \u00b7 Top", body);
     }
     function pInvestAll() {
         var b = window.navCategoryBalances, total = window.navFullTotalValue;
         if (!b || !total) return "";
-        var pn = window.navCategoryPnls || {}, im = window.navFullCategoryIconMap || {};
-        var order = [["STOCK", "Stock", "graph-up-arrow", "yellow", "s", "Stock"], ["CRYPTO", "Crypto", "currency-bitcoin", "orange", "c", ""], ["FOREX", "Forex", "currency-exchange", "blue", "s", "Forex"], ["SAVING", "Saving", "bank2", "green", "c", "Saving"]];
-        var body = '<div class="ov-line big"><b class="ov-cnt" data-n="' + Math.round(total) + '" data-fmt="vnd">' + vnd(total) + '</b><span class="mut">invested</span></div>' + order.map(function (o) {
+        var pn = window.navCategoryPnls || {}, im = window.navFullCategoryIconMap || {}, cryptoImg = "";
+        try { cryptoImg = A("cat-crypto"); } catch (e) { }
+        var order = [["STOCK", "Stock", "graph-up-arrow", "yellow", im.Stock], ["CRYPTO", "Crypto", "currency-bitcoin", "orange", cryptoImg], ["FOREX", "Forex", "currency-exchange", "blue", im.Forex], ["SAVING", "Saving", "bank2", "green", im.Saving]];
+        var body = '<div class="ov-line big"><b class="ov-cnt" data-n="' + Math.round(total) + '" data-fmt="vnd">' + vnd(total) + '</b><span class="mut">invested</span></div>';
+        var cats = order.map(function (o) {
             var v = b[o[0]] || 0; if (!v) return "";
-            var pl = pn[o[0]], badge = pl ? bd("p", pl >= 0 ? "green" : "pink", "arrow-" + sgn(pl), vnd(pl, true)) : "";
-            return '<div class="ov-line">' + bd(o[4], o[3], o[2], "", o[5] ? im[o[5]] : "") + '<span class="ov-nm">' + o[1] + '</span><b>' + vnd(v) + '</b>' + badge + '</div>';
+            var pl = pn[o[0]];
+            return bd("p", o[3], o[2], o[1] + " " + vnd(v) + (pl ? " " + vnd(pl, true) : ""), o[4]);
         }).join("");
-        // markets as pills
+        if (cats) body += '<div class="ov-line wrapok lg">' + cats + '</div>';
         var pills = [], s = window.__gfGet && window.__gfGet();
         if (s && s.daily && s.daily.length) {
             var d = s.daily, last = d[d.length - 1], prev = d.length > 1 ? d[d.length - 2] : null, sell = last.sjc[1], chg = prev && prev.sjc[1] ? sell - prev.sjc[1] : 0, usd = (last.vcb && last.vcb[2]) || last.usd;
@@ -143,7 +145,7 @@
             pills.push(bd("p", "green", "trophy-fill", up.s + " " + pct(up.p, 1), up.u));
             pills.push(bd("p", "pink", "emoji-frown-fill", dn.s + " " + pct(dn.p, 1), dn.u));
         }
-        if (pills.length) body += '<div class="ov-line wrapok">' + pills.join("") + '</div>';
+        if (pills.length) body += '<div class="ov-line wrapok lg">' + pills.join("") + '</div>';
         return panel("black", bd("c", "blue", "pie-chart-fill"), "Invest \u00b7 Markets", body);
     }
 
@@ -175,37 +177,44 @@
         return panel("orange", ico, "US economy \u00b7 High", body + '<div class="ov-note">Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', "econ");
     }
     function tripCard() {
-        var tr = window.__jpTrips ? window.__jpTrips(400) : [];
-        if (!tr.length) return "";
-        function rng(t) { return t.sd + " " + MONTHS[t.sm].slice(0, 3) + (t.sm !== t.em || t.sd !== t.ed ? " - " + t.ed + " " + MONTHS[t.em].slice(0, 3) : ""); }
-        function whenOf(t) { return t.diff <= 0 ? "Đang nghỉ" : t.diff === 1 ? "Ngày mai" : "Còn " + t.diff + " ngày"; }
-        function nameOf(t) { return (t.location || "").trim() || "Time off"; }
-        var t = tr[0], loc = (t.location || "").trim();
-        var body = '<div class="ov-kick">' + (loc ? "Trip to" : "Next break") + '</div><div class="ov-loc" data-fit="1">' + esc(nameOf(t)) + '</div>' +
-            '<div class="ov-line">' + bd("p", "yellow", "calendar-range", t.span + (t.span > 1 ? " days" : " day")) + bd("p", "white", "calendar-event", rng(t)) + (t.n ? bd("p", "orange", "briefcase-fill", t.n + " PTO") : "") + '</div>' +
-            (t.note ? '<div class="ov-line mut ov-nm">' + esc(t.note) + '</div>' : "");
-        tr.slice(1, 3).forEach(function (x) {
-            body += '<div class="ov-line">' + bd("c", "white", "airplane-fill") + '<span class="ov-nm"><b>' + esc(nameOf(x)) + '</b> <span class="mut">' + esc(rng(x)) + ' \u00b7 ' + x.span + 'd</span></span>' + bd("p", "orange", "hourglass-split", whenOf(x)) + '</div>';
-        });
-        var st = /^https?:/i.test(t.imageUrl || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.imageUrl).replace(/"/g, "'") + ")" : "";
-        return panel("green", bd("c", "white", "airplane-fill"), "Trip", body, "trip", bd("p", t.diff <= 0 ? "red" : "white", "hourglass-split", whenOf(t)), st);
+        var all = window.__travelTrips ? window.__travelTrips() : [], now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var up = (all || []).filter(function (t) { return t.end && !t.isCompany && t.end >= t0; }).sort(function (a, b) { return a.start - b.start; });
+        if (!up.length) return "";
+        var t = up[0], diff = Math.round((t.start - t0) / 864e5), ongoing = diff <= 0;
+        var fm = function (d) { return d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3); };
+        var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
+        var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
+        var body = '<div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
+            '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", vnd(t.total)) : "") + '</div>' +
+            (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
+        var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
+        return panel("green", bd("c", "white", "airplane-fill"), "Trip", body, "trip", bd("p", ongoing ? "red" : "white", "hourglass-split", when), st);
     }
     function pMine() {
         var ev = (window.__jpEventsBetween ? window.__jpEventsBetween(14) : []), im = iconMaps();
+        var active = {};
+        (window.currentPortfolioGroups || []).forEach(function (g) { if (g.symbol && !/close/i.test(g.status || "")) active[String(g.symbol).toUpperCase()] = 1; });
         var rank = { subscription: 0, dividend: 1, economic: 2, holiday: 4, birthday: 5 };
-        ev = ev.filter(function (e) { return e.group !== "event" && e.group !== "pto"; });
-        ev.sort(function (a, b) { return a.diff - b.diff || (rank[a.group] == null ? 9 : rank[a.group]) - (rank[b.group] == null ? 9 : rank[b.group]); });
-        var ico0 = bd("c", "orange", "calendar-event-fill");
-        if (!ev.length) return panel("glass", ico0, "My calendar \u00b7 14 ngày", '<div class="ov-line mut">Không có gì trong 14 ngày tới</div>');
-        var ico = { subscription: ["blue", "arrow-repeat", "s"], dividend: ["green", "cash-coin", "c"], economic: ["orange", "percent", "s"], holiday: ["yellow", "flag-fill", "s"], birthday: ["pink", "gift-fill", "c"] };
-        var seen = {}, rs = [];
-        ev.forEach(function (e) { var k = e.diff + e.name + e.group; if (!seen[k]) { seen[k] = 1; rs.push(e); } });
-        var body = rs.slice(0, 6).map(function (e) {
-            var i = ico[e.group] || ["black", "star-fill", "s"], when = e.diff === 0 ? "Hôm nay" : e.diff === 1 ? "Ngày mai" : e.d + "/" + (e.m + 1), url = "";
-            if (e.group === "dividend") url = im.sym[String(e.name).split(" ")[0].toUpperCase()] || "";
+        var list = [];
+        ev.forEach(function (e) {
+            if (e.group === "event" || e.group === "pto") return;
+            var url = "";
+            if (e.group === "dividend") { var sym = String(e.name).split(" ")[0].toUpperCase(); if (!active[sym]) return; url = im.sym[sym] || ""; }
             else if (e.group === "subscription") { var n = String(e.name).toLowerCase(); im.subs.forEach(function (s) { if (!url && s.n && (n.indexOf(s.n) >= 0 || s.n.indexOf(n) >= 0)) url = s.u; }); }
-            return '<div class="ov-line ev">' + bd(i[2], i[0], i[1], "", url) + '<span class="ov-evm"><b>' + esc(e.name) + '</b>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : "") + '</span>' + bd("p", e.diff <= 1 ? "orange" : "white", "clock-fill", when) + '</div>';
-        }).join("") + (rs.length > 6 ? '<div class="ov-line mut">+' + (rs.length - 6) + ' mục nữa</div>' : "");
+            else url = e.img || "";
+            if (!/^https?:/i.test(url || "")) return; // no picture -> not shown
+            list.push({ e: e, url: url });
+        });
+        var ico0 = bd("c", "orange", "calendar-event-fill");
+        if (!list.length) return "";
+        list.sort(function (a, b) { return a.e.diff - b.e.diff || (rank[a.e.group] == null ? 9 : rank[a.e.group]) - (rank[b.e.group] == null ? 9 : rank[b.e.group]); });
+        var ico = { subscription: ["blue", "s"], dividend: ["green", "c"], economic: ["orange", "s"], holiday: ["yellow", "s"], birthday: ["pink", "c"] };
+        var seen = {}, rs = [];
+        list.forEach(function (x) { var k = x.e.diff + x.e.name + x.e.group; if (!seen[k]) { seen[k] = 1; rs.push(x); } });
+        var body = rs.slice(0, 5).map(function (x) {
+            var e = x.e, i = ico[e.group] || ["black", "s"], when = e.diff === 0 ? "Hôm nay" : e.diff === 1 ? "Ngày mai" : e.d + "/" + (e.m + 1);
+            return '<div class="ov-line ev">' + bd(i[1], i[0], "star-fill", "", x.url) + '<span class="ov-evm"><b>' + esc(e.name) + '</b>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : "") + '</span>' + bd("p", e.diff <= 1 ? "orange" : "white", "clock-fill", when) + '</div>';
+        }).join("") + (rs.length > 5 ? '<div class="ov-line mut">+' + (rs.length - 5) + ' mục nữa</div>' : "");
         return panel("glass", ico0, "My calendar \u00b7 14 ngày", body);
     }
 
