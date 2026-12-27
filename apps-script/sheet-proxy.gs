@@ -21,16 +21,18 @@ var ALLOWED_GIDS = [
   '1997456175', // drill-down
   '1492221762', // recent / transaction detail
   '1737926422', // CSV_URL
-  '523826078',  // BTC / VN-Index
+  '523826078',  // BTC / VN-Index / watchlist
   '1815442176', // FIRE
   '488369714',  // orders
   '1012065455', // symbol icons
   '271989628',  // debt
   '236507518',  // holidays
   '1158462025', // misc
-  '841568857',  // travel
-  '567554335',  // travel
-  '1373230751'  // Assets: icon/image urls (key | url | type | note)
+  '841568857',
+  '567554335',
+  '1373230751', // Assets: icon/image urls (key | url | type | note)
+  '273947142',  // GOLD_FX: PNJ/SJC gold + USD/VND
+  '1345059241'  // DIVIDENDS: watchlist dividend events
 ];
 
 var CACHE_SECONDS = 30; // short edge cache: faster loads, still near-live

@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.69";
+      const APP_VERSION = "v1.70";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3513,7 +3513,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                     <img class="tv-item-icon" src="${item.iconUrl}" onerror="this.src='https://via.placeholder.com/32'" />
                     <div class="tv-item-symbol-wrap">
                       <div class="tv-symbol-title">
-                        ${item.symbol}
+                        ${item.symbol}<span class="dvd-slot" data-dvd-slot="${item.symbol}"></span>
                         ${liveIndicatorHtml}
                       </div>
                       <div class="tv-symbol-desc" title="${item.desc}">${item.desc}</div>
@@ -3530,10 +3530,10 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             `;
 
             heatmapHtml += `
-                <div style="${gridSpan} ${cellStyle} padding: 5px 7px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; cursor: pointer; border-radius: 6px; overflow: hidden; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.08)'" onmouseout="this.style.filter='brightness(1)'" title="${item.symbol} - ${item.desc}">
+                <div style="${gridSpan} ${cellStyle} padding: 5px 7px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; cursor: pointer; border-radius: 6px; overflow: hidden; position: relative; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.08)'" onmouseout="this.style.filter='brightness(1)'" title="${item.symbol} - ${item.desc}">
                     <div style="display: flex; align-items: center; gap: 4px; overflow: hidden;">
                         <img src="${item.iconUrl}" style="width: ${iconSize}; height: ${iconSize}; object-fit: contain; border-radius: 50%; background: rgba(var(--k-255-255-255),0.92); padding: 1px; flex-shrink: 0;" onerror="this.src='https://via.placeholder.com/14'" />
-                        <span style="font-weight: 800; color: rgb(var(--k-255-255-255)); font-size: ${symSize}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.symbol}</span>
+                        <span style="font-weight: 800; color: rgb(var(--k-255-255-255)); font-size: ${symSize}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.symbol}</span><span class="dvd-slot sm abs" data-dvd-max="1" data-dvd-slot="${item.symbol}"></span>
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 0px; align-items: flex-end; text-align: right; white-space: nowrap;">
                         <span style="font-size: ${priceSize}; font-weight: 600; color: rgba(var(--k-255-255-255),0.88); line-height: 1.05;">${item.price}</span>
@@ -3545,6 +3545,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
 
         if (container) container.innerHTML = listHtml || '<div style="text-align:center; color: #94a3b8; padding: 20px;">No watchlist items found.</div>';
         if (heatmapContainer) heatmapContainer.innerHTML = heatmapHtml || '<div style="text-align:center; color: #f43f5e; padding: 20px; grid-column: 1 / -1;">Failed to load heatmap.</div>';
+        if (window.dvdFill) window.dvdFill();
     }).catch(function (err) {
         console.error("Watchlist fetch error:", err);
         if (container) container.innerHTML = '<div style="text-align:center; color: #f43f5e; padding: 20px;">Failed to load watchlist.</div>';
@@ -9072,6 +9073,14 @@ outgoingPane.style.transform = 'translateX(100%)';
     const now = new Date();
     const NOW_Y = now.getFullYear(), NOW_M = now.getMonth(), NOW_D = now.getDate(), NOW_ABS = NOW_Y * 12 + NOW_M;
     let holidayEffectCol = 8, rawHolidayRows = [], holidaysByDate = {}, holidaysLoaded = false, availableYears = [NOW_Y], currentAbsMonth = NOW_ABS, loadedAbsMonths = [], modalEl = null, crudModalEl = null, userHoveredDetail = false;
+    /* view mode (month scroll / whole-year zoom-out) + type filters */
+    const JPF_GROUPS = [["holiday", "Holiday", "#facc15"], ["pto", "PTO", "#fb923c"], ["birthday", "Birthday", "#f472b6"], ["economic", "Economic", "#a78bfa"], ["dividend", "Dividend", "#2dd4bf"], ["event", "Event", "#94a3b8"]];
+    const JPF_COLOR = Object.fromEntries(JPF_GROUPS.map(g => [g[0], g[2]]));
+    let viewMode = (() => { try { return localStorage.getItem("jp-cal-view") === "year" ? "year" : "month"; } catch (e) { return "month"; } })();
+    let jpfOff = (() => { try { return JSON.parse(localStorage.getItem("jp-cal-off") || "{}") || {}; } catch (e) { return {}; } })();
+    let jpfBarKey = "", jpfDataVer = 0, selDayKey = "";
+    const groupOf = it => { if (it.div) return "dividend"; const c = it.badgeCategory; return c === "yellow" || c === "blue" || c === "green" ? "holiday" : c === "pink" ? "birthday" : c === "pto" ? "pto" : c === "economic" ? "economic" : "event"; };
+    const visList = k => (holidaysByDate[k] || []).filter(it => !jpfOff[groupOf(it)]);
 
     const INT = Math.floor;
     const pad2 = n => String(n).padStart(2, "0");
@@ -9366,6 +9375,68 @@ outgoingPane.style.transform = 'translateX(100%)';
         if (lbl) lbl.textContent = fmtFullMY(currentAbsMonth);
         renderTopSummary(currentAbsMonth);
         renderMonthDropdownItems();
+        renderFilterBar();
+    }
+
+    function setViewMode(v) {
+        if (v === viewMode) return;
+        viewMode = v; try { localStorage.setItem("jp-cal-view", v); } catch (e) {}
+        const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return;
+        sa.classList.toggle("jpf-year-mode", v === "year");
+        loadedAbsMonths = []; sa.innerHTML = "";
+        jpfBarKey = "";
+        if (v === "year") renderYear(splitM(currentAbsMonth).y, currentAbsMonth);
+        else { appendAbsMonth(currentAbsMonth); appendAbsMonth(currentAbsMonth + 1); const el = document.getElementById("jp-cal-m-" + currentAbsMonth); if (el) sa.scrollTop = getTop(el, sa); userHoveredDetail = false; renderDetailBox(findHolidayInAbsMonth(currentAbsMonth), currentAbsMonth); }
+        renderFilterBar();
+    }
+
+    function yearCounts(y) {
+        const c = {};
+        for (let m = 0; m < 12; m++) { const days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) (holidaysByDate[dKey(y, m, d)] || []).forEach(it => { const g = groupOf(it); c[g] = (c[g] || 0) + 1; }); }
+        return c;
+    }
+
+    function renderFilterBar() {
+        const bar = document.getElementById("jpf-bar"); if (!bar) return;
+        const y = splitM(currentAbsMonth).y, key = [y, viewMode, JSON.stringify(jpfOff), jpfDataVer].join("|");
+        if (key === jpfBarKey) return;
+        jpfBarKey = key;
+        const c = yearCounts(y);
+        bar.innerHTML = `<div class="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" class="${viewMode === "month" ? "on" : ""}" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" class="${viewMode === "year" ? "on" : ""}" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button></div>` +
+            JPF_GROUPS.map(g => `<button type="button" class="jpf-chip${jpfOff[g[0]] ? " off" : ""}" data-jpf-g="${g[0]}" style="--c:${g[2]}" title="${g[1]} (${y})"><i class="dot"></i>${g[1]}<b>${c[g[0]] || 0}</b></button>`).join("");
+    }
+
+    function renderYear(y, focusAbs) {
+        const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return;
+        sa.classList.add("jpf-year-mode");
+        const todayK = dKey(NOW_Y, NOW_M, NOW_D);
+        let html = `<div class="jpf-year-head">${y}</div><div class="jpf-year-grid">`;
+        for (let m = 0; m < 12; m++) {
+            const abs = y * 12 + m, lead = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+            let cells = "";
+            for (let i = 0; i < lead; i++) cells += '<span class="jpf-e"></span>';
+            for (let d = 1; d <= days; d++) {
+                const k = dKey(y, m, d), l = visList(k), gs = [...new Set(l.map(groupOf))], dow = (lead + d - 1) % 7;
+                const dots = gs.slice(0, 3).map(g => `<i style="background:${JPF_COLOR[g]}"></i>`).join("");
+                cells += `<button type="button" class="jpf-d${k === todayK ? " today" : ""}${dow > 4 ? " we" : ""}${gs.length ? " has" : ""}${k === selDayKey ? " sel" : ""}" data-d="${y}-${m}-${d}"${gs.length ? ` style="--c:${JPF_COLOR[gs[0]]}"` : ""} title="${l.length ? escAttr(l.map(it => it.name).slice(0, 6).join(", ")) : fmtDMY(y, m, d)}">${d}<span class="jpf-dots">${dots}</span></button>`;
+            }
+            html += `<div class="jpf-mm${abs === (focusAbs ?? -1) ? " focus" : ""}"><button type="button" class="jpf-mm-t" data-abs="${abs}">${M_FULL[m]}</button><div class="jpf-mm-wd"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="jpf-mm-g">${cells}</div></div>`;
+        }
+        sa.innerHTML = html + "</div>";
+        if (focusAbs != null) { const f = sa.querySelector(".jpf-mm.focus"); if (f) sa.scrollTop = Math.max(0, f.offsetTop - 40); } else sa.scrollTop = 0;
+        const de = document.getElementById("jp-cal-detail");
+        if (de && !selDayKey) de.innerHTML = '<div class="jp-cal-detail-title">' + y + '</div><div class="jp-cal-detail-meta">Tap a day for details, tap a month name to zoom in.</div>';
+    }
+
+    /* dividends -> virtual calendar items */
+    function injectDividends() {
+        if (!window.DivData) return;
+        const today = new Date(NOW_Y, NOW_M, NOW_D);
+        DivData.all().forEach((e, i) => {
+            const [y, m0, d] = e.date.split("-").map(Number), m = m0 - 1, k = dKey(y, m, d);
+            const diff = Math.round((new Date(y, m, d) - today) / 86400000);
+            (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "div_" + i, rowIndex: null, virtual: true, div: true, code: e.code, ev: e.ev, diff, name: e.code + " \u00b7 " + (e.ev === "ex" ? "Ex-dividend" : "Dividend payment"), icon: e.kind === "stock" ? "gift-fill" : "cash-coin", dateRangeText: fmtDMY(y, m, d), daysCount: "", note: e.text + (e.row.note && e.kind === "issue" ? " \u00b7 " + e.row.note : ""), sub: (e.ev === "ex" ? "GDKHQ" : "Thanh toan") + " \u00b7 " + e.text, imageUrl: "", type: "Dividend", location: "", effect: "", badgeCategory: "dividend", theme: { bg: e.ev === "ex" ? "#0f766e" : "#115e59", fg: "#f0fdfa" } });
+        });
     }
 
     function ensurePopup() {
@@ -9395,6 +9466,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                         <button type="button" class="jp-cal-close-btn" id="jp-close-cal" title="Close" style="display:none" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                     </div>
                 </div>
+                <div class="jpf-bar" id="jpf-bar"></div>
                 <div class="jp-cal-notice" id="jp-cal-notice" style="display:none"></div>
                 <div class="jp-cal-scroll-area" id="jp-cal-scroll-area"></div>
                 <div class="jp-cal-detail" id="jp-cal-detail"><div class="jp-cal-detail-meta">Loading holidays...</div></div>
@@ -9409,9 +9481,29 @@ outgoingPane.style.transform = 'translateX(100%)';
         ddToggle.addEventListener("click", e => { e.stopPropagation(); ddToggle.setAttribute("aria-expanded", String(ddWrap.classList.toggle("open"))); });
         modalEl.querySelector(".jp-cal-card").addEventListener("click", e => { if (!e.target.closest("#jp-month-dd")) closeDD(); });
         document.getElementById("jp-close-cal").addEventListener("click", closePopup);
-        document.getElementById("jp-prev-month").addEventListener("click", () => goToAbsMonth(Math.max(allMonths()[0] ?? currentAbsMonth, currentAbsMonth - 1)));
-        document.getElementById("jp-next-month").addEventListener("click", () => { const m = allMonths(); goToAbsMonth(Math.min(m.at(-1) ?? currentAbsMonth, currentAbsMonth + 1)); });
+        document.getElementById("jp-prev-month").addEventListener("click", () => goToAbsMonth(Math.max(allMonths()[0] ?? currentAbsMonth, currentAbsMonth - (viewMode === "year" ? 12 : 1))));
+        document.getElementById("jp-next-month").addEventListener("click", () => { const m = allMonths(); goToAbsMonth(Math.min(m.at(-1) ?? currentAbsMonth, currentAbsMonth + (viewMode === "year" ? 12 : 1))); });
+        document.getElementById("jpf-bar").addEventListener("click", e => {
+            const sg = e.target.closest("[data-jpf-view]"), ch = e.target.closest("[data-jpf-g]");
+            if (sg) setViewMode(sg.dataset.jpfView);
+            else if (ch) { const g = ch.dataset.jpfG; if (jpfOff[g]) delete jpfOff[g]; else jpfOff[g] = 1; try { localStorage.setItem("jp-cal-off", JSON.stringify(jpfOff)); } catch (e2) {} jpfBarKey = ""; renderFilterBar(); refreshRenderedMonths(); refreshReminderUI(); }
+        });
+        scrollArea.addEventListener("click", e => {
+            if (viewMode !== "year") return;
+            const t = e.target.closest(".jpf-mm-t"), dEl = e.target.closest(".jpf-d");
+            if (t) { setViewMode("month"); goToAbsMonth(+t.dataset.abs); return; }
+            if (!dEl) return;
+            const [yy, mm, dd] = dEl.dataset.d.split("-").map(Number), k = dKey(yy, mm, dd);
+            if (selDayKey === k) { openCellCrudModal(yy, mm, dd); return; }
+            selDayKey = k;
+            scrollArea.querySelectorAll(".jpf-d.sel").forEach(x => x.classList.remove("sel")); dEl.classList.add("sel");
+            userHoveredDetail = true;
+            const l = visList(k);
+            if (l.length) renderDetailBox(l, yy * 12 + mm);
+            else { const de = document.getElementById("jp-cal-detail"); if (de) de.innerHTML = `<div class="jp-cal-detail-title">${fmtDMY(yy, mm, dd)}</div><div class="jp-cal-detail-meta">Nothing scheduled. Tap the day again to add.</div>`; }
+        });
         scrollArea.addEventListener("scroll", () => {
+            if (viewMode === "year") return;
             userHoveredDetail = false;
             if (scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 90) appendNextAbsMonth();
             syncPickerAndDetailWithScroll();
@@ -9438,6 +9530,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     const FIN_TYPES = ["dividend", "interest", "maturity"];
     function subMoney(v) { return v ? Number(v).toLocaleString("en-US") + "\u20ab" : ""; }
     function injectSubRenewals() {
+        jpfDataVer++;
         Object.keys(holidaysByDate).forEach(k => { const l = holidaysByDate[k].filter(x => !x.virtual); if (l.length) holidaysByDate[k] = l; else delete holidaysByDate[k]; });
         const subs = (typeof globalSubItems !== "undefined" && globalSubItems) || [];
         subs.forEach((it, i) => {
@@ -9446,6 +9539,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             const y = ex.getFullYear(), m = ex.getMonth(), d = ex.getDate(), k = dKey(y, m, d);
             (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "sub_" + (it.id ?? i), rowIndex: null, virtual: true, name: it.name || "Subscription", icon: "arrow-repeat", dateRangeText: fmtDMY(y, m, d), daysCount: "", note: "Subscription renewal" + (it.price ? " \u00b7 " + subMoney(it.price) : ""), imageUrl: "", type: "Renewal", location: "", effect: "", badgeCategory: "economic", theme: { bg: "#000000", fg: "#f8fafc" } });
         });
+        injectDividends();
     }
     function upcomingReminders(daysAhead, daysBack) {
         const t0 = new Date(NOW_Y, NOW_M, NOW_D), out = [];
@@ -9453,14 +9547,15 @@ outgoingPane.style.transform = 'translateX(100%)';
             const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i);
             (holidaysByDate[dKey(d.getFullYear(), d.getMonth(), d.getDate())] || []).forEach(it => {
                 const t = String(it.type || "").trim().toLowerCase();
-                if (it.virtual || FIN_TYPES.includes(t)) out.push({ it, diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate() });
+                if (it.div) { if (!jpfOff.dividend && i >= 0 && i <= (it.ev === "ex" ? 5 : 3)) out.push({ it, diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }); }
+                else if (it.virtual || FIN_TYPES.includes(t)) out.push({ it, diff: i, y: d.getFullYear(), m: d.getMonth(), d: d.getDate() });
             });
         }
         return out;
     }
     function whenText(diff) { return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 0 ? "in " + diff + " days" : diff === -1 ? "Yesterday" : -diff + " days ago"; }
     function refreshReminderUI() {
-        const list = upcomingReminders(14, 3), soon = list.filter(x => x.diff >= 0 && x.diff <= 3).length;
+        const list = upcomingReminders(14, 3), soon = list.filter(x => x.diff >= 0 && x.diff <= 3 && !x.it.div).length;
         const trig = document.getElementById("today-jp");
         if (trig) {
             trig.style.position = trig.style.position || "relative";
@@ -9474,15 +9569,29 @@ outgoingPane.style.transform = 'translateX(100%)';
         host.style.display = "";
         host.innerHTML = `<div class="jp-notice-h"><i class="bi bi-bell-fill"></i> Upcoming <b>${list.length}</b></div><div class="jp-notice-list">` + list.map((x, i) => {
             const t = String(x.it.type || "").toLowerCase(), cls = x.diff < 0 ? " late" : x.diff <= 1 ? " soon" : "";
-            const label = x.it.virtual ? "Renewal" : (x.it.type || "");
-            const note = x.it.virtual ? (x.it.note.split(" \u00b7 ")[1] || "") : "";
-            return `<button type="button" class="jp-notice-item${cls}" data-i="${i}"><span class="jp-ni-t"><i class="bi bi-${x.it.virtual ? "arrow-repeat" : t === "dividend" ? "cash-coin" : t === "interest" ? "percent" : "hourglass-split"}"></i> ${escAttr(x.it.name)}<small>${escAttr(label)}${!x.it.virtual && x.it.note ? " \u00b7 " + escAttr(x.it.note) : ""}</small></span><span class="jp-ni-w">${whenText(x.diff)}${note ? "<b>" + escAttr(note) + "</b>" : ""}</span></button>`;
+            const label = x.it.div ? x.it.sub : x.it.virtual ? "Renewal" : (x.it.type || "");
+            const note = x.it.div ? "" : x.it.virtual ? (x.it.note.split(" \u00b7 ")[1] || "") : "";
+            return `<button type="button" class="jp-notice-item${cls}" data-i="${i}"><span class="jp-ni-t"><i class="bi bi-${x.it.div ? x.it.icon : x.it.virtual ? "arrow-repeat" : t === "dividend" ? "cash-coin" : t === "interest" ? "percent" : "hourglass-split"}"></i> ${escAttr(x.it.name)}<small>${escAttr(label)}${!x.it.virtual && x.it.note ? " \u00b7 " + escAttr(x.it.note) : ""}</small></span><span class="jp-ni-w">${whenText(x.diff)}${note ? "<b>" + escAttr(note) + "</b>" : ""}</span></button>`;
         }).join("") + "</div>";
         host.querySelectorAll(".jp-notice-item").forEach(btn => btn.addEventListener("click", () => {
             const x = list[+btn.dataset.i]; if (!x) return;
             userHoveredDetail = true; goToAbsMonth(x.y * 12 + x.m); renderDetailBox([x.it], x.y * 12 + x.m);
         }));
     }
+    window.__jpDivChanged = function () {
+        if (!holidaysLoaded) return;
+        injectSubRenewals();
+        if (window.DivData) DivData.years().forEach(y => { if (!availableYears.includes(y)) availableYears.push(y); });
+        availableYears.sort((a, b) => a - b);
+        jpfBarKey = ""; renderFilterBar(); setActiveMonthUI(currentAbsMonth); refreshRenderedMonths(); refreshReminderUI(); syncTodayJpStyle();
+    };
+    if (window.DivData) { DivData.onChange(() => window.__jpDivChanged()); }
+    window.__jpOpenAt = function (dateStr) {
+        const [y, m0, d] = String(dateStr).split("-").map(Number), m = m0 - 1;
+        if (!y) return;
+        const go = () => { if (viewMode === "year") setViewMode("month"); currentAbsMonth = y * 12 + m; openPopup(); userHoveredDetail = true; selDayKey = ""; goToAbsMonth(y * 12 + m); const l = visList(dKey(y, m, d)); if (l.length) renderDetailBox(l, y * 12 + m); };
+        go();
+    };
     window.__jpSubsChanged = function () { injectSubRenewals(); if (holidaysLoaded) refreshRenderedMonths(); refreshReminderUI(); };
     setInterval(refreshReminderUI, 600000);
 
@@ -9516,6 +9625,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             }
         });
         injectSubRenewals();
+        if (window.DivData) DivData.years().forEach(y => years.add(y));
         availableYears = Array.from(years).sort((a, b) => a - b);
         const minA = 12 * availableYears[0], maxA = 12 * availableYears.at(-1) + 11;
         if (currentAbsMonth < minA || currentAbsMonth > maxA) currentAbsMonth = NOW_ABS;
@@ -9913,7 +10023,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         const gridEl = document.createElement("div"); gridEl.className = "jp-cal-grid";
         const leading = (new Date(y, m, 1).getDay() + 6) % 7, daysInM = new Date(y, m + 1, 0).getDate(), prevDays = new Date(y, m, 0).getDate(), cells = [];
         for (let i = leading - 1; i >= 0; i--) { const d = prevDays - i, pm = m === 0 ? 11 : m - 1, py = m === 0 ? y - 1 : y; cells.push({ y: py, m: pm, day: d, lunar: getLunarInfo(py, pm, d), muted: true, holidays: [] }); }
-        for (let d = 1; d <= daysInM; d++) cells.push({ y, m, day: d, lunar: getLunarInfo(y, m, d), muted: false, holidays: holidaysByDate[dKey(y, m, d)] || [] });
+        for (let d = 1; d <= daysInM; d++) cells.push({ y, m, day: d, lunar: getLunarInfo(y, m, d), muted: false, holidays: visList(dKey(y, m, d)).slice().sort((a, b) => (a.div ? 1 : 0) - (b.div ? 1 : 0)) });
         for (let t = 1; cells.length % 7 !== 0; t++) { const nm = m === 11 ? 0 : m + 1, ny = m === 11 ? y + 1 : y; cells.push({ y: ny, m: nm, day: t, lunar: getLunarInfo(ny, nm, t), muted: true, holidays: [] }); }
 
         cells.forEach(c => {
@@ -9926,7 +10036,9 @@ outgoingPane.style.transform = 'translateX(100%)';
                 cell.classList.add("is-holiday");
                 cell.style.backgroundColor = pH.theme.bg; cell.style.color = pH.theme.fg;
                 if (bgImg) { cell.classList.add("has-bg-img"); cell.style.backgroundImage = `url("${bgImg}")`; }
-                const tag = document.createElement("div"); tag.className = "jp-cal-tag"; tag.innerHTML = c.holidays.map(it => (it.icon ? `<i class="bi bi-${it.icon}"></i> ` : "") + escAttr(it.name)).join(" • ");
+                const tag = document.createElement("div"); tag.className = "jp-cal-tag";
+                const realIt = c.holidays.filter(it => !it.div), divIt = c.holidays.filter(it => it.div), codes = [...new Set(divIt.map(it => it.code))];
+                tag.innerHTML = realIt.map(it => (it.icon ? `<i class="bi bi-${it.icon}"></i> ` : "") + escAttr(it.name)).join(" • ") + (divIt.length ? (realIt.length ? " • " : "") + '<i class="bi bi-cash-coin"></i> ' + escAttr(codes.join(", ")) : "");
                 cell.appendChild(tag);
                 cell.addEventListener("mouseenter", () => { userHoveredDetail = true; renderDetailBox(c.holidays, absM); });
             }
@@ -9944,9 +10056,9 @@ outgoingPane.style.transform = 'translateX(100%)';
 
     function appendAbsMonth(absM) { const sa = document.getElementById("jp-cal-scroll-area"); if (sa && !loadedAbsMonths.includes(absM)) { loadedAbsMonths.push(absM); sa.appendChild(buildMonthCard(absM)); } }
     function appendNextAbsMonth() { const maxA = allMonths().at(-1), last = loadedAbsMonths.at(-1); if (!loadedAbsMonths.length) { appendAbsMonth(currentAbsMonth); if (maxA === undefined || currentAbsMonth < maxA) appendAbsMonth(currentAbsMonth + 1); } else if (maxA === undefined || last < maxA) appendAbsMonth(last + 1); }
-    function findHolidayInAbsMonth(absM) { const { y, m } = splitM(absM), days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) { const l = holidaysByDate[dKey(y, m, d)]; if (l?.length) return l; } return null; }
-    function refreshRenderedMonths() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; const prevScroll = sa.scrollTop, toRender = loadedAbsMonths.length ? loadedAbsMonths.slice() : [currentAbsMonth, currentAbsMonth + 1]; loadedAbsMonths = []; sa.innerHTML = ""; toRender.forEach(appendAbsMonth); sa.scrollTop = prevScroll; if (holidaysLoaded && !userHoveredDetail) syncPickerAndDetailWithScroll(); }
-    function goToAbsMonth(targetAbsM) { const all = allMonths(), minA = all[0] ?? targetAbsM, maxA = all.at(-1) ?? targetAbsM, target = Math.max(minA, Math.min(maxA, targetAbsM)), sa = document.getElementById("jp-cal-scroll-area"); setActiveMonthUI(target); if (loadedAbsMonths.includes(target)) { if (target === loadedAbsMonths.at(-1) && target < maxA) appendAbsMonth(target + 1); } else { loadedAbsMonths = []; for (let m = target; m <= Math.min(maxA, target + 1); m++) appendAbsMonth(m); } const el = document.getElementById("jp-cal-m-" + target); if (el && sa) sa.scrollTop = getTop(el, sa); if (holidaysLoaded) { userHoveredDetail = false; renderDetailBox(findHolidayInAbsMonth(target), target); } }
+    function findHolidayInAbsMonth(absM) { const { y, m } = splitM(absM), days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) { const l = visList(dKey(y, m, d)); if (l.length) return l; } return null; }
+    function refreshRenderedMonths() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; if (viewMode === "year") { renderYear(splitM(currentAbsMonth).y); return; } const prevScroll = sa.scrollTop, toRender = loadedAbsMonths.length ? loadedAbsMonths.slice() : [currentAbsMonth, currentAbsMonth + 1]; loadedAbsMonths = []; sa.innerHTML = ""; toRender.forEach(appendAbsMonth); sa.scrollTop = prevScroll; if (holidaysLoaded && !userHoveredDetail) syncPickerAndDetailWithScroll(); }
+    function goToAbsMonth(targetAbsM) { const all = allMonths(), minA = all[0] ?? targetAbsM, maxA = all.at(-1) ?? targetAbsM, target = Math.max(minA, Math.min(maxA, targetAbsM)), sa = document.getElementById("jp-cal-scroll-area"); setActiveMonthUI(target); if (viewMode === "year") { renderYear(splitM(target).y, target); return; } if (loadedAbsMonths.includes(target)) { if (target === loadedAbsMonths.at(-1) && target < maxA) appendAbsMonth(target + 1); } else { loadedAbsMonths = []; for (let m = target; m <= Math.min(maxA, target + 1); m++) appendAbsMonth(m); } const el = document.getElementById("jp-cal-m-" + target); if (el && sa) sa.scrollTop = getTop(el, sa); if (holidaysLoaded) { userHoveredDetail = false; renderDetailBox(findHolidayInAbsMonth(target), target); } }
     function syncPickerAndDetailWithScroll() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; const blocks = Array.from(sa.querySelectorAll(".jp-month-block")); if (!blocks.length) return; const viewTop = sa.scrollTop, viewBottom = viewTop + sa.clientHeight; let activeBlock = blocks[0]; for (const b of blocks) if (getTop(b, sa) <= viewTop + Math.min(80, 0.25 * sa.clientHeight)) activeBlock = b; const absM = parseInt(activeBlock.dataset.absMonth, 10); setActiveMonthUI(absM); if (holidaysLoaded && !userHoveredDetail) { let visibleHoliday = null; for (const cell of sa.querySelectorAll(".jp-cal-cell.is-holiday")) { const cardEl = cell.closest(".jp-month-block"), cTop = (cardEl ? getTop(cardEl, sa) : 0) + cell.offsetTop; if (cTop + cell.offsetHeight >= viewTop + 8 && cTop <= viewBottom - 8) { const cellAbsM = cardEl ? parseInt(cardEl.dataset.absMonth, 10) : absM, { y, m } = splitM(cellAbsM), dayNum = parseInt(cell.querySelector(".jp-cal-daynum")?.textContent || "0", 10), list = holidaysByDate[dKey(y, m, dayNum)]; if (list?.length) { visibleHoliday = { holidays: list, absM: cellAbsM }; break; } } } renderDetailBox(visibleHoliday ? visibleHoliday.holidays : findHolidayInAbsMonth(absM), visibleHoliday ? visibleHoliday.absM : absM); } }
     function openPopup() { ensurePopup().classList.add("open"); refreshReminderUI(); syncTodayJpStyle(); if (!loadedAbsMonths.length) loadedAbsMonths = [currentAbsMonth, currentAbsMonth + 1]; setActiveMonthUI(loadedAbsMonths[0]); refreshRenderedMonths(); if (!holidaysLoaded) fetchHolidayCSV(); }
     function closePopup() { if (modalEl) modalEl.classList.remove("open"); }
