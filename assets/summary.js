@@ -8,7 +8,7 @@
     var TRANSFER = { "bank transfer": 1, "withdraw": 1, "e-wallet": 1, "": 1 };
     var FAMILY = /(mom|mommy|mother|dad|father|brother|sister|family|gia dinh|\bcat\b|\bdog\b|pet)/i;
     var DWELL = 5200, GAP = 10;
-    var modal = null, rows = [], savedIdx = [0, 0];
+    var modal = null, rows = [], savedIdx = [0, 0], sigT = null;
 
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
     function vnd(n, signed) {
@@ -363,7 +363,7 @@
     function close() {
         if (!modal) return;
         modal.classList.remove("open"); document.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize);
-        rows.forEach(function (r) { r.stop(); }); rows = [];
+        rows.forEach(function (r) { r.stop(); }); rows = []; clearInterval(sigT);
         setTimeout(function () { if (modal && !modal.classList.contains("open")) modal.style.display = "none"; }, 260);
     }
     function onKey(e) { if (e.key === "Escape") close(); }
@@ -389,6 +389,10 @@
         document.addEventListener("keydown", onKey); window.addEventListener("resize", onResize);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (modal.classList.contains("open")) fit(modal); });
         var again = function () { if (modal.classList.contains("open")) render(); };
+        // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
+        var sig = function () { try { return (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
+        var s0 = sig(); clearInterval(sigT);
+        sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(); } }, 1500);
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
         if (window.EconData) window.EconData.load().then(again);
     };

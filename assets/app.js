@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.81";
+      const APP_VERSION = "v1.82";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9587,6 +9587,10 @@ outgoingPane.style.transform = 'translateX(100%)';
                 if (ok) { if (r.end > L.end) L.end = r.end; L.n += r.n; L.location = L.location || r.location; L.note = L.note || r.note; L.imageUrl = L.imageUrl || r.imageUrl; return; }
             }
             merged.push(Object.assign({}, r));
+        });
+        merged.forEach(t => { /* the whole break: extend over the weekends / public holidays touching the PTO days */
+            for (let g = 0; g < 14; g++) { const p = new Date(t.start.getFullYear(), t.start.getMonth(), t.start.getDate() - 1); if (!off(p)) break; t.start = p; }
+            for (let g = 0; g < 14; g++) { const n = new Date(t.end.getFullYear(), t.end.getMonth(), t.end.getDate() + 1); if (!off(n)) break; t.end = n; }
         });
         return merged.filter(t => t.end >= t0).map(t => ({ diff: Math.round((t.start - t0) / 864e5), span: Math.round((t.end - t.start) / 864e5) + 1, n: t.n, location: t.location, note: t.note, imageUrl: t.imageUrl, name: t.name, sd: t.start.getDate(), sm: t.start.getMonth(), ed: t.end.getDate(), em: t.end.getMonth() }));
     };
