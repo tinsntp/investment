@@ -50,7 +50,7 @@
         }
         setOpen(!isOpen);
         if (isOpen) { // bring the search bar + list to the top of the screen once the bar has expanded
-            setTimeout(function () { var h = wrap.closest(".tab-header") || wrap; h.scrollIntoView({ behavior: "smooth", block: "start" }); }, 320);
+            setTimeout(function () { var r = wrap.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, window.pageYOffset + r.top - 70), behavior: "smooth" }); }, 320);
         }
     };
 })();
