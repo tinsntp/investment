@@ -2418,9 +2418,12 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 /* v1.69 VN + US flags joined on the diagonal */
 .ov-b.ov-dual{background:transparent!important;box-shadow:none!important;border:0!important;position:relative;overflow:visible}
 .ov-b.ov-dual img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:0}
-.ov-b.ov-dual img.a{clip-path:polygon(0 0,94% 0,0 94%)}
-.ov-b.ov-dual img.b{clip-path:polygon(100% 6%,100% 100%,6% 100%)}
 /* v1.71 portfolio-table font for symbol figures; flat (no white rim) world-gold icon */
 .ov-rw.hold .ov-it.catx b{font-family:"PT Mono",monospace!important;font-weight:700!important;letter-spacing:-.06em}
 .ov-b.ov-flat{background:transparent!important;padding:0!important;overflow:hidden}
 .ov-b.ov-flat img{width:100%;height:100%;object-fit:cover;border-radius:50%;transform:scale(1.04)}
+
+/* v1.72 two overlapping round flags (VN behind top-left, US in front bottom-right) */
+.ov-b.ov-dual img{position:absolute;width:68%;height:68%;object-fit:cover;border-radius:50%;inset:auto}
+.ov-b.ov-dual img.a{left:0;top:0}
+.ov-b.ov-dual img.b{right:0;bottom:0;box-shadow:0 0 0 .09em #fff;z-index:1}
