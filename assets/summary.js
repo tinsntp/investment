@@ -100,7 +100,7 @@
         return '<div class="ov-it ' + (cls || "") + '">' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
-    function trio(items, n4) { return '<div class="ov-trio' + (n4 ? " n4" : "") + '">' + items.join("") + '</div>'; }
+    function trio(items, n4, cls) { return '<div class="ov-trio' + (n4 ? " n4" : "") + (cls ? " " + cls : "") + '">' + items.join("") + '</div>'; }
     function ud(v) { return v >= 0 ? "up" : "dn"; }
     function ar(v, t) { return '<i class="bi bi-arrow-' + (v >= 0 ? "up" : "down") + '-right"></i>' + esc(t); } // diagonal arrow instead of +/-
 
@@ -112,11 +112,11 @@
         var fb = window.__fbCur, debt = fb ? fb.debt : null, cash = fb ? fb.cashflow : null;
         if (cash == null || !isFinite(cash)) cash = inc ? inc - exp : null;
         var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero");
-        if (goal) o += it(bd("s", "yellow", "bullseye"), "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""]);
-        if (cash != null) o += it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null);
+        if (goal) o += it('<span class="ov-b c black ov-ringb"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.9"></circle><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" style="--v:' + g.toFixed(1) + '"></circle></svg></span>', "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""]);
+        if (cash != null) o += it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        if (inc) o += it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg);
+        if (inc) o += it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         if (debt != null) o += it(stk(banks), "Debt", vnd(debt));
         return o;
@@ -125,9 +125,9 @@
         if (!st.any) return "";
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
-        var o = it(bd("s", "black", "receipt"), "Spent", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null);
+        var o = it(bd("s", "black", "receipt"), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
         if (dlt != null) o += it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), st.n + " buys \u00b7 vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""]);
-        if (st.top.length) o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title"); }));
+        if (st.top.length) o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title"); }), false, "cats");
         return o;
     }
     function walletCash() {
@@ -166,7 +166,7 @@
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
         var o = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null);
-        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), null); }
+        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [esc(share.toFixed(0) + "% invested"), ""]); }
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-sjc / market-usd / market-xauusd)
         if (gs && gs.daily && gs.daily.length) {
@@ -177,7 +177,7 @@
         }
         if (mk.length) o += trio(mk);
         var h = holdings().slice(0, 8);
-        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + ar(x.p, vnd(Math.abs(x.p))) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v"); }), h.length > 6);
+        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v"); }), h.length > 6);
         return o;
     }
 

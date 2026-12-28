@@ -2268,10 +2268,23 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 .ov-it .ov-tag{background:rgba(0,0,0,.28);color:#fff}
 .ov-it .ov-tag.up{background:#12a13a}.ov-it .ov-tag.dn{background:#ffb3d1;color:#3a0820}
 /* Overview v12: fonts (app number fonts), arrows, a bit more transparent Agenda badges/icons */
-#overview-modal .ov-it b{font-family:"DM Sans","Lexend",sans-serif;font-weight:900}
 #overview-modal .ov-it.hero b{font-family:"Libre Baskerville","DM Sans",serif;font-weight:700;letter-spacing:-.03em}
-#overview-modal .ov-lb{font-family:"DM Sans","Lexend",sans-serif}
 .ov-tag i,.ov-pn i{font-style:normal;margin-right:.2em;font-size:.95em}
 .ov-it.title .ov-lb{font-size:1.1em;opacity:1;color:#fff}
 .ov-panel.t-dark .ov-b{opacity:.72}
 .ov-panel.t-dark .ov-b.img img{opacity:.85}
+/* Overview v13: live goal ring, top-3 spending on one row, titles never wrap */
+.ov-ringb{background:rgba(0,0,0,.35)!important;padding:0;overflow:visible!important}
+.ov-ringb svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible;filter:drop-shadow(0 0 .35em rgba(255,212,0,.6))}
+.ov-ringb circle{fill:none;stroke-width:4.2;stroke-linecap:round}
+.ov-ringb .bg{stroke:rgba(255,255,255,.25)}
+.ov-ringb .fg{stroke:#ffd400;stroke-dasharray:var(--v) 100;animation:ovRing 1.6s cubic-bezier(.2,.9,.3,1) both,ovRingGlow 2.6s ease-in-out 1.6s infinite}
+@keyframes ovRing{from{stroke-dasharray:0 100}}
+@keyframes ovRingGlow{50%{stroke:#fff3a3}}
+.ov-ringb::after{display:none}
+.ov-trio.cats{display:flex!important;flex:0 0 100%;flex-wrap:nowrap;gap:.3em;justify-content:space-between}
+.ov-trio.cats .ov-it{flex:1 1 0;min-width:0;gap:.3em}
+.ov-trio.cats .ov-lb{font-size:.8em;opacity:1;overflow:hidden;text-overflow:ellipsis}
+.ov-trio.cats .ov-b{--s:calc(2.2em * var(--ov-icon,1))!important}
+.ov-trio.cats b{font-size:1.25em!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ov-it.title .ov-lb{font-size:.95em}
