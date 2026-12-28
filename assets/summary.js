@@ -108,6 +108,10 @@
         var badge = tag && tag[0] ? '<span class="ov-tag ' + (tag[1] || "") + '">' + tag[0] + '</span>' : "";
         return '<div class="ov-it catx ' + (cls || "") + (isz ? " sz" : "") + '"' + (isz ? ' style="--isz:' + isz.toFixed(2) + 'em"' : "") + '>' + ic + '<span class="ov-cx"><span class="ov-cv"><b style="color:' + col + ';font-size:' + z.toFixed(2) + 'em">' + val + '</b>' + badge + '</span>' + (label ? '<span class="ov-lb">' + label + '</span>' : "") + '</span></div>';
     }
+    function relBadge(diff, color, icon, prefix, todayTxt) { // "Còn <big N> ngày"
+        if (diff <= 0) return bd("p", color, icon, todayTxt || "Hôm nay");
+        return '<span class="ov-b p ' + color + ' ov-rel"><i class="bi bi-' + icon + '"></i><em>' + (prefix ? esc(prefix) + " " : "") + '<b>' + diff + '</b> ngày</em></span>';
+    }
     function ud(v) { return v >= 0 ? "up" : "dn"; }
     function ar(v, t) { return '<i class="bi bi-arrow-' + (v >= 0 ? "up" : "down") + '-right"></i>' + esc(t); } // diagonal arrow instead of +/-
 
@@ -220,7 +224,7 @@
         var col = ic[1] === "orange" ? "white" : ic[1], pic = "";
         try { pic = (window.__jpImgFor && (window.__jpImgFor(e.titleEn) || window.__jpImgFor(e.title))) || ""; } catch (x) { }
         return '<div class="ov-line ev">' + bd(col === "yellow" || col === "pink" || col === "white" ? "c" : "s", col, ic[0], "", pic) + '<span class="ov-evm"><b>' + esc(e.title) + '</b><small>' + esc(when + (num ? "  " + num : "")) + '</small></span>' +
-            bd("p", diff <= 1 ? "black" : "white", "clock-fill", rel) + '</div>';
+            relBadge(diff, diff <= 1 ? "black" : "white", "clock-fill", "Còn") + '</div>';
     }
     function econBg(show) {
         var u = "";
@@ -243,8 +247,8 @@
         var fm = function (d) { return d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3); };
         var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
         var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
-        var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + bd("p", ongoing ? "red" : "white", "hourglass-split", when) + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
-            '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", vnd(t.total)) : "") + '</div>' +
+        var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + relBadge(diff, ongoing ? "red" : "white", "hourglass-split", "Còn", "Đang đi") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
+            '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? '<span class="ov-tot"><i class="bi bi-cash-coin"></i>' + full(t.total) + " \u20ab</span>" : "") + '</div>' +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
         var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
         return blk("trip g14", body, st);
@@ -301,7 +305,7 @@
             '<div class="ov-my"><h2 class="ov-gt" data-cur="-1"></h2></div>' +
             '<button class="ov-x" type="button" data-ov="close" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>';
         var groups = [{ title: 'Money &amp; Invest' + bd("s", "pink", "cash-coin"), cards: [big("blue", money)] }];
-        if (agenda.length) groups.push({ title: 'Agenda' + bd("s", "orange", "calendar-week-fill"), cards: [big("dark", agenda)] });
+        if (agenda.length) groups.push({ title: 'Agenda &amp; Economic' + bd("s", "orange", "calendar-week-fill"), cards: [big("dark", agenda)] });
         return '<div class="ov-bg"><i></i><i></i><i></i></div>' + top + row(groups);
     }
 
