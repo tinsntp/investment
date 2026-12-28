@@ -128,17 +128,18 @@
     function walletCash() {
         var a = window.__walletAccts; if (!a || !a.length) return null;
         // cash already put into open positions (cost of on-going Stock / Forex / Crypto symbols) is not "left to buy with"
-        var used = {};
+        var used = {}, pnlAdd = {};
         (window.currentPortfolioGroups || []).forEach(function (g) {
             if (!/on-going/i.test(g.status || "")) return;
             var cat = String(g.accountType || "").toUpperCase(); if (!cat || /SAVING/.test(cat)) return;
-            var m = g.mainRecord, recs = g.records || [], cost = m ? m.costValue : recs.reduce(function (s, r) { return s + (r.costValue || 0); }, 0);
-            used[cat] = (used[cat] || 0) + (cost || 0);
+            var m = g.mainRecord, recs = g.records || [], cost = m ? m.costValue : recs.reduce(function (s, r) { return s + (r.costValue || 0); }, 0), pnl = m ? m.actualPnl : recs.reduce(function (s, r) { return s + (r.actualPnl || 0); }, 0);
+            if (cat === "FOREX") pnlAdd[cat] = (pnlAdd[cat] || 0) + (pnl || 0); // forex: account balance + open P/L (position cost is margin, not cash spent)
+            else used[cat] = (used[cat] || 0) + (cost || 0);
         });
         var t = 0;
         a.forEach(function (x) {
             var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY") return;
-            t += used[n] ? Math.max(0, x.amount - used[n]) : x.amount;
+            t += Math.max(0, (used[n] ? x.amount - used[n] : x.amount) + (pnlAdd[n] || 0));
         });
         return t;
     }
