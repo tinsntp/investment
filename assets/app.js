@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.19";
+      const APP_VERSION = "v1.20";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9523,7 +9523,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         scrollArea.addEventListener("scroll", () => {
             if (viewMode === "year") return;
             userHoveredDetail = false;
-            if (scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 90) appendNextAbsMonth();
+            if (scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 400) { appendNextAbsMonth(); appendNextAbsMonth(); }
             syncPickerAndDetailWithScroll();
         }, { passive: true });
         document.addEventListener("keydown", e => {
@@ -9660,7 +9660,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         if (!holidaysLoaded) return;
         injectSubRenewals();
         if (window.DivData) DivData.years().forEach(y => { if (!availableYears.includes(y)) availableYears.push(y); });
-        availableYears.sort((a, b) => a - b);
+        availableYears.sort((a, b) => a - b); while (availableYears.at(-1) < NOW_Y + 3) availableYears.push(availableYears.at(-1) + 1);
         jpfBarKey = ""; renderFilterBar(); setActiveMonthUI(currentAbsMonth); refreshRenderedMonths(); refreshReminderUI(); syncTodayJpStyle();
     };
     if (window.DivData) { DivData.onChange(() => window.__jpDivChanged()); }
@@ -9704,7 +9704,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         });
         injectSubRenewals();
         if (window.DivData) DivData.years().forEach(y => years.add(y));
-        availableYears = Array.from(years).sort((a, b) => a - b); if (availableYears.at(-1) < NOW_Y + 1) availableYears.push(NOW_Y + 1);
+        availableYears = Array.from(years).sort((a, b) => a - b); while (availableYears.at(-1) < NOW_Y + 3) availableYears.push(availableYears.at(-1) + 1);
         const minA = 12 * availableYears[0], maxA = 12 * availableYears.at(-1) + 11;
         if (currentAbsMonth < minA || currentAbsMonth > maxA) currentAbsMonth = NOW_ABS;
         syncTodayJpStyle();
