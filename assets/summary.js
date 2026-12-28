@@ -127,7 +127,7 @@
     }
     function walletCash() {
         var a = window.__walletAccts; if (!a || !a.length) return null;
-        var t = 0; a.forEach(function (x) { var n = String(x.account || "").toUpperCase(); if (x.amount > 0 && n !== "SOCIAL" && n !== "SALARY" && !/^(STOCK|CRYPTO|FOREX|GOLD)$/.test(n)) t += x.amount; });
+        var t = 0; a.forEach(function (x) { var n = String(x.account || "").toUpperCase(); if (x.amount > 0 && n !== "SOCIAL" && n !== "SALARY") t += x.amount; });
         return t;
     }
     function holdings() {
