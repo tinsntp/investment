@@ -173,7 +173,7 @@
         }
         if (mk.length) o += trio(mk);
         var h = holdings().slice(0, 8);
-        if (h.length) o += trio(h.map(function (x) { return it(bd("c", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + (x.p >= 0 ? "up" : "dn") + '">' + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)) + '</span>', null, "v"); }), h.length > 6);
+        if (h.length) o += trio(h.map(function (x) { return it(bd("c", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + (x.p >= 0 ? "up" : "dn") + '">' + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)) + '</span>', x.pc != null ? [vnd(x.p, true), ud(x.p)] : null, "v"); }), h.length > 6);
         return o;
     }
 
