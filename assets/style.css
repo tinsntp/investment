@@ -2171,3 +2171,29 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 #tx-search-wrap.open .txs-n:not(:empty){display:flex}
 #tx-search-wrap.open #tx-search-btn{border-radius:0 50% 50% 0}
 .ov-gt .ov-b{display:none!important}
+/* Overview v7: Money group = flat grid of icon + figure items */
+.ov-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:space-evenly;gap:.35em .9em;padding:.2em .35em}
+.ov-it{display:flex;align-items:center;gap:.6em;min-width:0;opacity:0;transform:translateY(10px);transition:opacity .5s,transform .5s cubic-bezier(.2,.9,.3,1);transition-delay:calc(var(--ii,0)*.05s + .1s)}
+.ov-panel.ov-in .ov-it{opacity:1;transform:none}
+.ov-it.hero{grid-column:1/-1}
+.ov-it .ov-b{flex:none;--s:calc(3.1em * var(--ov-icon,1))}
+.ov-it.hero .ov-b{--s:calc(3.6em * var(--ov-icon,1))}
+.ov-itx{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.ov-itx small{font-size:.62em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-itx b{font-size:1.65em;font-weight:900;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-it.hero .ov-itx b{font-size:2.5em}
+.ov-sub{font-style:normal;font-size:.68em;font-weight:800;opacity:.9;margin-top:.15em;white-space:normal}
+.ov-sub.up,.ov-pn.up{color:#86ffb4}.ov-sub.dn,.ov-pn.dn{color:#ffa6c4}
+.ov-trio{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:.4em .5em}
+.ov-trio.n4{grid-template-columns:repeat(4,1fr)}
+.ov-it.v{flex-direction:column;text-align:center;gap:.3em}
+.ov-it.v .ov-b{--s:calc(3.3em * var(--ov-icon,1))}
+.ov-it.v .ov-itx{align-items:center;max-width:100%}
+.ov-it.v .ov-itx b{font-size:1.2em}
+.ov-it.v .ov-sub{white-space:nowrap}
+/* recent search: one rounded pill, English text */
+#tx-search-wrap{border-radius:16px;transition:background .3s}
+#tx-search-wrap.open{background:rgba(var(--k-255-255-255),.12)}
+#tx-search-wrap input{background:none!important;border-radius:0!important;height:30px}
+#tx-search-wrap .txs-n{background:none!important}
+#tx-search-wrap.open #tx-search-btn{border-radius:50%!important}
