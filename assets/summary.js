@@ -127,7 +127,19 @@
     }
     function walletCash() {
         var a = window.__walletAccts; if (!a || !a.length) return null;
-        var t = 0; a.forEach(function (x) { var n = String(x.account || "").toUpperCase(); if (x.amount > 0 && n !== "SOCIAL" && n !== "SALARY") t += x.amount; });
+        // cash already put into open positions (cost of on-going Stock / Forex / Crypto symbols) is not "left to buy with"
+        var used = {};
+        (window.currentPortfolioGroups || []).forEach(function (g) {
+            if (!/on-going/i.test(g.status || "")) return;
+            var cat = String(g.accountType || "").toUpperCase(); if (!cat || /SAVING/.test(cat)) return;
+            var m = g.mainRecord, recs = g.records || [], cost = m ? m.costValue : recs.reduce(function (s, r) { return s + (r.costValue || 0); }, 0);
+            used[cat] = (used[cat] || 0) + (cost || 0);
+        });
+        var t = 0;
+        a.forEach(function (x) {
+            var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY") return;
+            t += used[n] ? Math.max(0, x.amount - used[n]) : x.amount;
+        });
         return t;
     }
     function holdings() {
@@ -308,7 +320,7 @@
     }
 
     /* ---------- carousel rows: the group on screen plays a random "disappear" effect, then the next one a random "appear" effect ---------- */
-    function setIn(g, on) { g.classList[on ? "add" : "remove"]("ov-in"); g.querySelectorAll(".ov-panel").forEach(function (p) { p.classList[on ? "add" : "remove"](on); }); }
+    function setIn(g, on) { g.classList[on ? "add" : "remove"]("ov-in"); g.querySelectorAll(".ov-panel").forEach(function (p) { p.classList[on ? "add" : "remove"]("ov-in"); }); }
     var FX_OUT = [
         { d: 520, e: "cubic-bezier(.55,0,1,.45)", k: [{ transform: "scale(1)", opacity: 1, filter: "blur(0px)" }, { transform: "scale(.6)", opacity: 0, filter: "blur(14px)" }] },
         { d: 560, e: "ease-in", k: [{ transform: "translateY(0) rotate(0deg)", opacity: 1 }, { transform: "translateY(55%) rotate(9deg)", opacity: 0 }] },

@@ -2162,3 +2162,11 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 .ov-my{max-width:52%}
 .ov-rh{position:absolute;top:-9px;right:22px;padding:0;height:0;z-index:3}
 .ov-row{padding:6px}
+/* Recent search: icon expands to the left into a bar (fills, no borders) */
+#tx-search-wrap{display:flex;align-items:center;gap:0;flex:none}
+#tx-search-wrap input{width:0;opacity:0;padding:0;margin:0;height:30px;border:0;outline:0;border-radius:15px 0 0 15px;background:rgba(var(--k-255-255-255),.14);color:#fff;font-size:14px;font-weight:600;transition:width .3s cubic-bezier(.4,0,.2,1),opacity .2s,padding .3s;box-sizing:border-box}
+#tx-search-wrap.open input{width:min(46vw,230px);opacity:1;padding:0 10px 0 14px}
+#tx-search-wrap input::placeholder{color:rgba(255,255,255,.5)}
+#tx-search-wrap .txs-n{display:none;align-items:center;height:30px;padding:0 8px;background:rgba(var(--k-255-255-255),.14);font-size:12px;font-weight:800;color:#f9a8d4}
+#tx-search-wrap.open .txs-n:not(:empty){display:flex}
+#tx-search-wrap.open #tx-search-btn{border-radius:0 50% 50% 0}
