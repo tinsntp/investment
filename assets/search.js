@@ -49,6 +49,8 @@
             input.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
         }
         setOpen(!isOpen);
-        if (isOpen) { var m = document.getElementById("recent-sub-menu"); if (m) m.scrollIntoView({ behavior: "smooth", block: "start" }); } // same scroll as the Recent menu tabs
+        if (isOpen) { // bring the search bar + list to the top of the screen once the bar has expanded
+            setTimeout(function () { var h = wrap.closest(".tab-header") || wrap; h.scrollIntoView({ behavior: "smooth", block: "start" }); }, 320);
+        }
     };
 })();
