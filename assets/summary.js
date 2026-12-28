@@ -116,15 +116,15 @@
         var inc = (window.incomeSeries && window.incomeSeries[idx]) ? window.incomeSeries[idx].amount : 0, exp = st.spend;
         var fb = window.__fbCur, debt = fb ? fb.debt : null, cash = fb ? fb.cashflow : null;
         if (cash == null || !isFinite(cash)) cash = inc ? inc - exp : null;
-        var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero");
-        if (goal) o += it('<span class="ov-b c black ov-ringb"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.9"></circle><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" style="--v:' + g.toFixed(1) + '"></circle></svg></span>', "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""]);
-        if (cash != null) o += it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
+        var r1 = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero2");
+        var gl = ""; if (goal) gl = it('<span class="ov-b c black ov-ringb"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.9"></circle><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" style="--v:' + g.toFixed(1) + '"></circle></svg></span>', "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""]);
+        var sv = ""; if (cash != null) sv = it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        if (inc) o += it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg, "title");
+        var ic = ""; if (inc) ic = it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
-        if (debt != null) o += it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), ""] : null);
-        return o;
+        var db = ""; if (debt != null) db = it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), ""] : null);
+        return rw([r1].concat(gl ? [gl] : []), "nw k1") + (sv || db ? rw([sv, db].filter(Boolean), "nw k2") : "") + (ic ? rw([ic], "nw k3") : "");
     }
     function pSpend(st, goal) {
         if (!st.any) return "";
@@ -137,9 +137,9 @@
             var cd = c.prev > 0 ? (c.sum - c.prev) / c.prev * 100 : null;
             return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), cd != null ? [ar(cd, Math.abs(cd).toFixed(0) + "%"), cd <= 0 ? "up" : "dn"] : null, "v title", 1.5 + 0.9 * (c.sum / mx3));
         };
-        if (st.top.length) o += rw([cat(st.top[0], 0)].concat(cmp ? [cmp] : []), "nw");
+        if (st.top.length) o += rw([cat(st.top[0], 0)].concat(cmp ? [cmp] : []), "nw cat");
         else if (cmp) o += rw([cmp]);
-        if (st.top.length > 1) o += rw(st.top.slice(1, 3).map(function (c, n) { return cat(c, n + 1); }), "nw");
+        if (st.top.length > 1) o += rw(st.top.slice(1, 3).map(function (c, n) { return cat(c, n + 1); }), "nw cat");
         return o;
     }
     function walletCash() {
