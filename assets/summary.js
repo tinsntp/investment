@@ -126,10 +126,10 @@
         if (incNote || cash == null || !isFinite(cash)) cash = inc ? inc - exp - (debt || 0) : null;
         var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero");
         if (goal) o += it('<span class="ov-b c black ov-ringb"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.9"></circle><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" style="--v:' + g.toFixed(1) + '"></circle></svg></span>', "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""], "title");
-        var sv = ""; if (cash != null) sv = it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
+        var sv = ""; if (cash != null) sv = it(bd("s", "green", "piggy-bank-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (!incNote && inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        var icm = ""; if (inc) icm = it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
+        var icm = ""; if (inc) icm = it(bd("c", "green", "cash-coin", "", (function () { try { return A("fb-ces") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         var db = ""; if (debt != null) db = it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), "pk"] : null, "sm");
         if (sv || db) o += rw([sv, db].filter(Boolean), "nw sd");
@@ -141,7 +141,7 @@
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         var sic = ""; try { sic = A("ca-default-expense") || ""; } catch (e) { }
-        var o = it(bd("s", "black", "receipt", "", sic), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
+        var o = it(bd("c", "black", "receipt", "", sic), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
         var cmp = dlt != null ? '<span class="ov-vs"><span class="ov-pn ' + (dlt <= 0 ? "up" : "dn") + '">' + (dlt <= 0 ? "-" : "+") + Math.abs(dlt).toFixed(0) + '%</span> vs ' + esc(pm.toLowerCase()) + '</span>' : "";
         o = '<div class="ov-rw sp">' + o + cmp + '</div>';
         var mx3 = st.top[0] ? st.top[0].sum : 1;
@@ -202,7 +202,7 @@
             if (usd) mk.push(xit(bd("c", "white", "currency-dollar", "", ai("market-usd")), full(usd), chg(usd, pUsd, function (x) { return full(x); }), "", 0, 1.6, "mkx"));
         }
         if (mk.length) o += rw(mk, "rt mk");
-        var h = holdings().slice(0, 8);
+        var h = holdings().slice(0, 8).sort(function (a, b) { return b.p - a.p; });
         var mxp = 0; h.forEach(function (x) { mxp = Math.max(mxp, Math.abs(x.p)); });
         if (h.length) o += rw(h.map(function (x, n) { var rt = mxp ? Math.abs(x.p) / mxp : 0; return xit(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "", 1.8 + 1.2 * rt, 1.0 + 0.55 * rt, "hold"); }), "wr hold");
         return o;
@@ -401,18 +401,53 @@
         var pn = card.querySelector(".ov-grid"); if (!pn) return;
         var k = pick(BANDS, lastBand); lastBand = k;
         BANDS[k].forEach(function (c, j) { pn.style.setProperty("--c" + (j + 1), c); });
+        var imgs = ["cash", "saving", "stock", "crypto", "forex", "bank"].map(function (k) { try { return A("bg-account-card-" + k) || ""; } catch (e) { return ""; } }).filter(function (u) { return /^https?:/i.test(u); }).sort(function () { return Math.random() - .5; });
+        pn.querySelectorAll(".ov-g").forEach(function (g, j) { var u = imgs[j % (imgs.length || 1)]; g.style.setProperty("--bi", u ? 'url("' + u + '")' : "none"); });
         pn.style.setProperty("--ang", (95 + Math.floor(Math.random() * 130)) + "deg");
         [1, 2, 3].forEach(function (j) { pn.style.setProperty("--ad" + j, (6 + Math.random() * 9).toFixed(1) + "s"); pn.style.setProperty("--ar" + j, Math.random() < .5 ? "normal" : "reverse"); });
     }
-    function bandFx(card) { // the three bands each enter with their own random effect, all together; new draw every time the group appears
+    function bandOut(card) { // slide mode only: the bands leave the way they did not come
+        if (card._bm !== "slide") return;
         var bs = card.querySelectorAll(".ov-g"); if (!bs.length || !bs[0].animate) return;
+        for (var i = 0; i < bs.length; i++) { try { var a = bs[i].animate([{ transform: "translateX(0)" }, { transform: "translateX(" + (i === 1 ? 110 : -110) + "%)" }], { duration: 650, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }); a.id = "bo"; } catch (e) { } }
+    }
+    function bandFx(card) { // each time a group appears: bands slide in alternately (1,3 from the left / 2 from the right), or each enters with its own random effect
+        var bs = card.querySelectorAll(".ov-g"); if (!bs.length || !bs[0].animate) return;
+        for (var q = 0; q < bs.length; q++) bs[q].getAnimations().forEach(function (a) { if (a.id === "bo") a.cancel(); });
+        if (Math.random() < .45) {
+            card._bm = "slide";
+            for (var i = 0; i < bs.length; i++) { try { bs[i].animate([{ transform: "translateX(" + (i === 1 ? 110 : -110) + "%)" }, { transform: "translateX(0)" }], { duration: 800, easing: "cubic-bezier(.2,.9,.3,1)", delay: i * 90 }); } catch (e) { } }
+            return;
+        }
+        card._bm = "fx";
         var idx = FX_IN.map(function (_, i) { return i; }).sort(function () { return Math.random() - .5; });
-        for (var i = 0; i < bs.length; i++) { var o = FX_IN[idx[i % idx.length]]; try { bs[i].animate(o.k, { duration: o.d + 150, easing: o.e, delay: i * 60 }); } catch (e) { } }
+        for (var k = 0; k < bs.length; k++) { var o = FX_IN[idx[k % idx.length]]; try { bs[k].animate(o.k, { duration: o.d + 150, easing: o.e, delay: k * 60 }); } catch (e) { } }
+    }
+    function party(modal) { // paper confetti or fireworks over the card
+        var host = modal.querySelector(".ov-view") || modal; if (!host || host.querySelector(".ov-party")) return;
+        var cv = document.createElement("canvas"); cv.className = "ov-party"; var r = host.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = r.width * dpr; cv.height = r.height * dpr; cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30";
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        host.appendChild(cv); var c = cv.getContext("2d"), W = cv.width, H = cv.height, P = [], cols = ["#ff5fa2", "#ffd23f", "#3ddc97", "#4cc9f0", "#b388ff", "#ff7a2f", "#ffffff"], fw = Math.random() < .5;
+        function rc() { return cols[Math.floor(Math.random() * cols.length)]; }
+        if (fw) { for (var b = 0; b < 3; b++) { var bx = W * (.2 + Math.random() * .6), by = H * (.15 + Math.random() * .35), col = rc(), t0 = b * 420; for (var n = 0; n < 46; n++) { var an = Math.PI * 2 * n / 46, sp = (2 + Math.random() * 2.6) * dpr; P.push({ x: bx, y: by, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, g: .05 * dpr, l: 70 + Math.random() * 30, t0: t0, c: col, s: 2.4 * dpr, dot: 1 }); } } }
+        else { for (var m = 0; m < 90; m++) { var side = m % 2; P.push({ x: side ? W : 0, y: H * (.55 + Math.random() * .2), vx: (side ? -1 : 1) * (3 + Math.random() * 6) * dpr, vy: -(6 + Math.random() * 8) * dpr, g: .22 * dpr, l: 120 + Math.random() * 40, t0: Math.random() * 200, c: rc(), w: (5 + Math.random() * 6) * dpr, h: (3 + Math.random() * 4) * dpr, rot: Math.random() * 6, vr: (Math.random() - .5) * .4 }); } }
+        var st = performance.now();
+        (function loop(now) {
+            var t = now - st; c.clearRect(0, 0, W, H); var alive = 0;
+            P.forEach(function (p) {
+                if (t < p.t0) { alive++; return; } p.l--; if (p.l <= 0) return; alive++;
+                p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= .985; c.globalAlpha = Math.min(1, p.l / 30); c.fillStyle = p.c;
+                if (p.dot) { c.beginPath(); c.arc(p.x, p.y, p.s, 0, 6.3); c.fill(); } else { p.rot += p.vr; c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.rot * 2) + .2)); c.restore(); }
+            });
+            if (alive && t < 4500) requestAnimationFrame(loop); else cv.remove();
+        })(st);
     }
     Row.prototype.activate = function () {
         var card = this.cards()[this.i]; if (!card) return;
         randBands(card);
         bandFx(card);
+        if (card.querySelector(".ov-g") && Math.random() < .4) { var md = card.closest("#overview-modal"); if (md) setTimeout(function () { party(md); }, 500); }
         setIn(card, true); countUp(card); this.mark();
     };
     Row.prototype.go = function (k, animate) {
@@ -430,6 +465,7 @@
             var fin = function () { self.busy = false; }; b.onfinish = fin; setTimeout(fin, o.d + 200);
             self.schedule();
         }
+        bandOut(from);
         var o = FX_OUT[fo], a = from.animate(o.k, { duration: o.d, easing: o.e, fill: "forwards" });
         a.onfinish = appear; setTimeout(appear, o.d + 250); // fallback when the page is hidden and animations do not run
     };
