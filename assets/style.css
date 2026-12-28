@@ -2248,3 +2248,22 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 .ov-it.v .ov-b{--s:calc(2.9em * var(--ov-icon,1))!important}
 .ov-gap{flex:0 0 100%;height:.7em;display:block}
 .ov-grid{row-gap:.45em!important}
+/* Overview v11: three gradient bands chained together, decorative shapes, varied colours/sizes */
+.t-blue .ov-blk{padding:0!important}
+.ov-panel.bigcard.t-blue{padding:0!important;gap:0!important;overflow:hidden}
+.ov-grid{flex-direction:column!important;flex-wrap:nowrap!important;gap:0!important;padding:0!important;align-content:stretch!important;align-items:stretch!important}
+.ov-g{position:relative;overflow:hidden;flex:1 1 auto;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:.4em .8em;padding:.7em .9em}
+.ov-g>*{position:relative;z-index:1}
+.ov-g.g1{background:linear-gradient(135deg,#1e6bff,#5b3df5);border-radius:0 0 2.2em 0}
+.ov-g.g2{background:linear-gradient(135deg,#5b3df5,#c02b8f);border-radius:0 2.2em 0 0;margin-top:-1px}
+.ov-g.g3{background:linear-gradient(135deg,#c02b8f,#ff7a2f);border-radius:0 0 0 0;margin-top:-1px}
+.ov-g::before{content:"";position:absolute!important;right:-1.6em;top:-1.8em;width:7em;height:7em;border-radius:50%;background:rgba(255,255,255,.13);z-index:0!important}
+.ov-g::after{content:"";position:absolute!important;left:-1.2em;bottom:-1.8em;width:5.5em;height:5.5em;border-radius:1.5em;transform:rotate(18deg);background:rgba(255,255,255,.1);z-index:0!important}
+.ov-g.g2::before{right:auto;left:42%;top:-2.6em;width:5em;height:5em;border-radius:1.2em;transform:rotate(-14deg)}
+.ov-g.g2::after{left:auto;right:-1.5em;bottom:-2em;border-radius:50%;transform:none}
+.ov-g.g3::before{right:-2em;top:auto;bottom:-3em;width:8em;height:8em}
+.ov-g.g3::after{left:30%;bottom:auto;top:-2em;width:4.5em;height:4.5em;border-radius:50%;transform:none}
+.ov-it b{font-size:inherit}
+.ov-gap{display:none}
+.ov-it .ov-tag{background:rgba(0,0,0,.28);color:#fff}
+.ov-it .ov-tag.up{background:#12a13a}.ov-it .ov-tag.dn{background:#ffb3d1;color:#3a0820}

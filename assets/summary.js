@@ -93,8 +93,11 @@
 
     /* ---------- MONEY (3 cards) ---------- */
     /* ---------- Money group = one flat grid of "icon + figure" items (no cards, no pills) ---------- */
-    function it(ic, label, val, sub, cls) { // one inline run: LABEL + icon + figure (+ tag at the top-right of the figure)
-        return '<div class="ov-it ' + (cls || "") + '"><span class="ov-lb">' + label + '</span>' + ic + '<b>' + val + '</b>' + (sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + esc(sub[0]) + '</span>' : "") + '</div>';
+    var PAL = ["#ffffff", "#fff0a0", "#b9ffd6", "#ffd1e6", "#cfe5ff", "#ffd0a8"], SZ = [2.0, 1.7, 2.3, 1.85, 2.15, 1.6], ci = 0;
+    function it(ic, label, val, sub, cls) { // icon + figure (own colour / size) + a badge: the tag, or the label when there is no tag
+        var k = ci++, col = PAL[k % PAL.length], z = SZ[(k * 5 + 1) % SZ.length], hero = /hero/.test(cls || "");
+        var badge = sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + esc(sub[0]) + '</span>' : '<span class="ov-tag">' + label + '</span>';
+        return '<div class="ov-it ' + (cls || "") + '">' + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
     function trio(items, n4) { return '<div class="ov-trio' + (n4 ? " n4" : "") + '">' + items.join("") + '</div>'; }
@@ -265,8 +268,9 @@
             var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), el = now.getDate();
             st.spend = es[ei].amount; st.prev = es[ei - 1] ? es[ei - 1].amount : st.prev; st.perDay = st.spend / el; st.proj = st.spend / el * dim; st.any = true;
         }
+        ci = 0;
         var money = [pBalance(st), pSpend(st, goal), pInvestAll()].filter(Boolean);
-        if (money.length) money = [blk("g16", '<div class="ov-grid">' + money.join('<i class="ov-gap"></i>') + '</div>')];
+        if (money.length) money = [blk("g16", '<div class="ov-grid">' + money.map(function (m, k) { return '<div class="ov-g g' + (k + 1) + '">' + m + '</div>'; }).join("") + '</div>')];
         var rs = mineItems(), mini = rs.length > 0 && rs.length <= 2; // few calendar items -> fold them into another card
         var extra = mini ? '<div class="ov-sec">My calendar <em>14 ngày</em></div>' + mineLines(rs, 2) : "";
         var trip = tripCard(), econ = econCard(extra);
