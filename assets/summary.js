@@ -95,6 +95,11 @@
         var body = '<div class="ov-line big"><b class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</b><span>\u20ab</span>' +
             (mom != null ? bd("p", mom >= 0 ? "green" : "pink", "arrow-" + sgn(mom), vnd(mom, true) + " MoM") : "") + '</div>' +
             (goal ? '<div class="ov-line">Goal ' + bd("c", "yellow", "bullseye") + '<b class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</b><span class="mut">of ' + vnd(goal) + '</span></div><div class="ov-bar"><i style="--w:' + g.toFixed(1) + '%"></i></div>' : "");
+        var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
+        if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { // change between two adjacent months (e.g. a raise when Jan rolls into Feb)
+            var di = inc - pinc;
+            body += '<div class="ov-line">' + bd("p", di > 0 ? "green" : "pink", di > 0 ? "graph-up-arrow" : "graph-down-arrow", (di > 0 ? "Thu nhập tăng " : "Thu nhập giảm ") + vnd(di, true) + " (" + pct(di / pinc * 100, 1) + ") vs " + pm3) + '</div>';
+        }
         if (inc) body += '<div class="ov-line">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>Expense ' + bd("s", "pink", "basket-fill") + '<b>' + vnd(exp) + '</b></div>';
         if (debt != null && cash != null) body += '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>Cashflow ' + bd("s", "yellow", "safe2-fill") + '<b>' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "%") : "") + '</div>';
         return panel("blue", bd("c", "white", "wallet2"), "Balance \u00b7 Month", body, "g10");
@@ -106,10 +111,10 @@
         var body = '<div class="ov-line big">Spent ' + bd("c", "white", "receipt") + '<b class="ov-cnt" data-n="' + Math.round(st.spend) + '" data-fmt="vnd">' + vnd(st.spend) + '</b>' +
             (goal ? bd("p", over ? "red" : "green", over ? "exclamation-triangle-fill" : "check2-circle", used.toFixed(0) + "% budget") : "") + '</div>' +
             (goal ? '<div class="ov-bar ' + (over ? "over" : "") + '"><i style="--w:' + Math.min(100, used).toFixed(1) + '%"></i></div>' : "") +
-            '<div class="ov-line">' + (dlt != null ? bd("p", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right", pct(dlt, 0) + " vs " + pm) : "") + '<b>' + st.n + '</b> buys ' + bd("s", "black", "bag-fill") + '<b>' + vnd(st.perDay) + '</b>/day</div>' +
-            '<div class="ov-line"><b>' + st.noSpend + '</b> no-spend days ' + bd("c", "white", "moon-stars-fill") + 'Pace ' + bd("s", "orange", "speedometer2") + '<b>' + vnd(st.proj) + '</b><span class="mut">/month</span></div>';
-        var cols = ["brown", "blue", "black"];
-        if (st.top.length) body += '<div class="ov-line wrapok lg">' + st.top.slice(0, 3).map(function (c, i) { return bd("p", cols[i], catIcon(c.name), c.name + " " + vnd(c.sum), c.icon); }).join("") + '</div>';
+            '<div class="ov-line">' + (dlt != null ? bd("p", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right", pct(dlt, 0) + " vs " + pm) : "") + '<b>' + st.n + '</b> buys ' + bd("s", "black", "bag-fill") + '<b>' + vnd(st.perDay) + '</b>/day</div>';
+        if (st.top.length) body += '<div class="ov-top3">' + st.top.slice(0, 3).map(function (c) {
+            return '<div class="ov-t3">' + bd("c", "white", catIcon(c.name), "", c.icon) + '<span class="ov-t3n">' + esc(c.name) + '</span><b>' + vnd(c.sum) + '</b></div>';
+        }).join("") + '</div>';
         return panel("pink", bd("s", "white", "credit-card-fill"), "Spending \u00b7 Top", body, "g12");
     }
     function walletCash() {
@@ -415,7 +420,8 @@
         if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(function () { if (modal.classList.contains("open")) fit(modal); }); if (document.fonts.addEventListener && !modal.__fl) { modal.__fl = 1; document.fonts.addEventListener("loadingdone", function () { if (modal.classList.contains("open")) fit(modal); }); } }
         var again = function () { if (modal.classList.contains("open")) render(true); };
         // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
-        var sig = function () { try { return (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
+        if (!window.__walletAccts && typeof caLoadAccounts === "function") { try { caLoadAccounts(); } catch (e) { } }
+        var sig = function () { try { return (window.__walletAccts || []).length + "/" + (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
         var s0 = sig(); clearInterval(sigT);
         sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(true); } }, 1500);
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
