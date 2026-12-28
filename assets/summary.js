@@ -106,6 +106,7 @@
             var di = inc - pinc;
             body += '<div class="ov-line">' + bd("p", di > 0 ? "green" : "pink", di > 0 ? "graph-up-arrow" : "graph-down-arrow", (di > 0 ? "Lương tăng " : "Thu nhập giảm ") + vnd(di, true) + " vs " + pm3) + '</div>';
         }
+        if (cash == null || !isFinite(cash)) cash = inc ? inc - exp : null;
         if (cash != null) body += '<div class="ov-line big saved">Saved ' + bd("c", "yellow", "safe2-fill") + '<b class="ov-cnt huge" data-n="' + Math.round(cash) + '" data-fmt="vnd">' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "% kept") : "") + '</div>';
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         if (inc || debt != null) body += '<div class="ov-line ov-split">' + (inc ? '<span class="ov-half">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b></span>' : "") + (debt != null ? '<span class="ov-half">Debt ' + stk(banks) + '<b>' + vnd(debt) + '</b></span>' : "") + '</div>';
@@ -436,7 +437,7 @@
         var again = function () { if (modal.classList.contains("open")) render(true); };
         // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
         if (!window.__walletAccts && typeof caLoadAccounts === "function") { try { caLoadAccounts(); } catch (e) { } }
-        var sig = function () { try { return (window.__walletAccts || []).length + "/" + (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
+        var sig = function () { try { return (window.__walletAccts || []).length + "/" + JSON.stringify(window.__fbCur || {}) + "/" + ((window.__navHold || {}).total || 0) + "/" + (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
         var s0 = sig(); clearInterval(sigT);
         sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(true); } }, 1500);
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
