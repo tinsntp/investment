@@ -94,10 +94,10 @@
     /* ---------- MONEY (3 cards) ---------- */
     /* ---------- Money group = one flat grid of "icon + figure" items (no cards, no pills) ---------- */
     var PAL = ["#ffffff", "#fff0a0", "#b9ffd6", "#ffd1e6", "#cfe5ff", "#ffd0a8"], SZ = [2.0, 1.7, 2.3, 1.85, 2.15, 1.6], ci = 0;
-    function it(ic, label, val, sub, cls) { // icon + figure (own colour / size) + a badge: the tag, or the label when there is no tag
+    function it(ic, label, val, sub, cls, isz) { // icon + figure (own colour / size) + a badge: the tag, or the label when there is no tag
         var k = ci++, col = PAL[k % PAL.length], z = SZ[(k * 5 + 1) % SZ.length], hero = /hero/.test(cls || "");
         var badge = sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + sub[0] + '</span>' : "";
-        return '<div class="ov-it ' + (cls || "") + '">' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
+        return '<div class="ov-it ' + (cls || "") + (isz ? " sz" : "") + '"' + (isz ? ' style="--isz:' + isz.toFixed(2) + 'em"' : "") + '>' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
     function trio(items, n4, cls) { return '<div class="ov-trio' + (n4 ? " n4" : "") + (cls ? " " + cls : "") + '">' + items.join("") + '</div>'; }
@@ -127,7 +127,7 @@
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         var o = it(bd("s", "black", "receipt"), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
         if (dlt != null) o += it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), st.n + " buys \u00b7 vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""]);
-        if (st.top.length) o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title"); }), false, "cats");
+        if (st.top.length) { var mx3 = st.top[0] ? st.top[0].sum : 1; o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title", 1.9 + 1.3 * (c.sum / mx3)); }), false, "cats"); }
         return o;
     }
     function walletCash() {
@@ -177,7 +177,8 @@
         }
         if (mk.length) o += trio(mk);
         var h = holdings().slice(0, 8);
-        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v"); }), h.length > 6);
+        var mxp = 0; h.forEach(function (x) { mxp = Math.max(mxp, Math.abs(x.p)); });
+        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v", 2.2 + 1.5 * (mxp ? Math.abs(x.p) / mxp : 0)); }), h.length > 6);
         return o;
     }
 
@@ -369,8 +370,15 @@
         var self = this; clearTimeout(this.t);
         this.t = setTimeout(function () { self.next(); }, delay == null ? DWELL : delay);
     };
+    var BANDS = [["#1e6bff", "#5b3df5", "#c02b8f", "#ff7a2f"], ["#00a884", "#0984e3", "#6c5ce7", "#e84393"], ["#ff512f", "#dd2476", "#8e2de2", "#4a00e0"], ["#f7971e", "#e8590c", "#c2255c", "#7048e8"], ["#12b886", "#1c7ed6", "#5f3dc4", "#c2255c"], ["#7f00ff", "#e100ff", "#ff4d4d", "#ff922b"], ["#0b7285", "#364fc7", "#9c36b5", "#e03131"], ["#2b8a3e", "#0ca678", "#1971c2", "#6741d9"]], lastBand = -1;
+    function randBands(card) { // each time a group appears, its three chained bands get a random colour set
+        var pn = card.querySelector(".ov-grid"); if (!pn) return;
+        var k = pick(BANDS, lastBand); lastBand = k;
+        BANDS[k].forEach(function (c, j) { pn.style.setProperty("--c" + (j + 1), c); });
+    }
     Row.prototype.activate = function () {
         var card = this.cards()[this.i]; if (!card) return;
+        randBands(card);
         setIn(card, true); countUp(card); this.mark();
     };
     Row.prototype.go = function (k, animate) {

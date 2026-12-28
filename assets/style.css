@@ -2288,3 +2288,9 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 .ov-trio.cats .ov-b{--s:calc(2.2em * var(--ov-icon,1))!important}
 .ov-trio.cats b{font-size:1.25em!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ov-it.title .ov-lb{font-size:.95em}
+/* Overview v14: random chained band colours + moving gradient; icon size scales with amount */
+.ov-g.g1{background:linear-gradient(135deg,var(--c1,#1e6bff),var(--c2,#5b3df5),var(--c1,#1e6bff))!important;background-size:220% 220%!important;animation:ovBand 9s ease-in-out infinite}
+.ov-g.g2{background:linear-gradient(135deg,var(--c2,#5b3df5),var(--c3,#c02b8f),var(--c2,#5b3df5))!important;background-size:220% 220%!important;animation:ovBand 11s ease-in-out infinite reverse}
+.ov-g.g3{background:linear-gradient(135deg,var(--c3,#c02b8f),var(--c4,#ff7a2f),var(--c3,#c02b8f))!important;background-size:220% 220%!important;animation:ovBand 13s ease-in-out infinite}
+@keyframes ovBand{0%,100%{background-position:0% 30%}50%{background-position:100% 70%}}
+.ov-grid .ov-it.sz .ov-b{--s:var(--isz)!important}
