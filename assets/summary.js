@@ -129,7 +129,7 @@
         var sv = ""; if (cash != null) sv = it(bd("c", "green", "piggy-bank-fill", "", (function () { try { return A("cat-saving") || ""; } catch (e) { return ""; } })()), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (!incNote && inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        var icm = ""; if (inc) icm = it(bd("c", "green", "cash-coin", "", (function () { try { return A("cat-stock") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
+        var icm = ""; if (inc) icm = it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         var db = ""; if (debt != null) db = it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), "pk"] : null, "sm");
         if (sv || db) o += rw([sv, db].filter(Boolean), "nw sd");
@@ -188,7 +188,7 @@
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
         var first = [it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null, "title big")];
-        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("s", "yellow", "lightning-charge-fill"), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
+        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("c", "yellow", "cash-stack", "", (function () { try { return A("fb-cash") || ""; } catch (e) { return ""; } })()), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
         var o = rw(first, "nw big2");
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-xauusd / market-usd)
