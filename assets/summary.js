@@ -410,7 +410,8 @@
         var k = pick(BANDS, lastBand); lastBand = k;
         BANDS[k].forEach(function (c, j) { pn.style.setProperty("--c" + (j + 1), c); });
         var imgs = ["cash", "saving", "stock", "crypto", "forex", "bank"].map(function (k) { try { return A("bg-account-card-" + k) || ""; } catch (e) { return ""; } }).filter(function (u) { return /^https?:/i.test(u); }).sort(function () { return Math.random() - .5; });
-        pn.querySelectorAll(".ov-g").forEach(function (g, j) { var u = imgs[j % (imgs.length || 1)]; g.style.setProperty("--bi", u ? 'url("' + u + '")' : "none"); });
+        var pick = function (pre, n) { var a = []; for (var i = 1; i <= n; i++) { try { var u = A(pre + (i < 10 ? "0" : "") + i) || ""; if (/^https?:/i.test(u)) a.push(u); } catch (e) {} } return a.length ? a[Math.floor(Math.random() * a.length)] : ""; };
+        pn.querySelectorAll(".ov-g").forEach(function (g, j) { var u = j === 1 ? pick("bg-expense-rings-", 8) : j === 2 ? pick("bg-portfolio-nav-", 7) : ""; u = u || imgs[j % (imgs.length || 1)]; g.style.setProperty("--bi", u ? 'url("' + u + '")' : "none"); });
         pn.style.setProperty("--ang", (95 + Math.floor(Math.random() * 130)) + "deg");
         [1, 2, 3].forEach(function (j) { pn.style.setProperty("--ad" + j, (6 + Math.random() * 9).toFixed(1) + "s"); pn.style.setProperty("--ar" + j, Math.random() < .5 ? "normal" : "reverse"); });
     }
