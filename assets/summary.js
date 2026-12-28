@@ -96,12 +96,13 @@
     var PAL = ["#ffffff", "#fff0a0", "#b9ffd6", "#ffd1e6", "#cfe5ff", "#ffd0a8"], SZ = [2.0, 1.7, 2.3, 1.85, 2.15, 1.6], ci = 0;
     function it(ic, label, val, sub, cls) { // icon + figure (own colour / size) + a badge: the tag, or the label when there is no tag
         var k = ci++, col = PAL[k % PAL.length], z = SZ[(k * 5 + 1) % SZ.length], hero = /hero/.test(cls || "");
-        var badge = sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + esc(sub[0]) + '</span>' : '<span class="ov-tag">' + label + '</span>';
-        return '<div class="ov-it ' + (cls || "") + '">' + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
+        var badge = sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + sub[0] + '</span>' : "";
+        return '<div class="ov-it ' + (cls || "") + '">' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
     function trio(items, n4) { return '<div class="ov-trio' + (n4 ? " n4" : "") + '">' + items.join("") + '</div>'; }
     function ud(v) { return v >= 0 ? "up" : "dn"; }
+    function ar(v, t) { return '<i class="bi bi-arrow-' + (v >= 0 ? "up" : "down") + '-right"></i>' + esc(t); } // diagonal arrow instead of +/-
 
     function pBalance(st) {
         var idx = curIdx(), pts = window.currentXY || [], p = pts[idx] || {}, bal = p.balance, mom = p.momDelta;
@@ -110,11 +111,11 @@
         var inc = (window.incomeSeries && window.incomeSeries[idx]) ? window.incomeSeries[idx].amount : 0, exp = st.spend;
         var fb = window.__fbCur, debt = fb ? fb.debt : null, cash = fb ? fb.cashflow : null;
         if (cash == null || !isFinite(cash)) cash = inc ? inc - exp : null;
-        var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [vnd(mom, true) + " MoM", ud(mom)] : null, "hero");
-        if (goal) o += it(bd("s", "yellow", "bullseye"), "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', ["of " + vnd(goal), ""]);
-        if (cash != null) o += it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [(cash / inc * 100).toFixed(0) + "% kept", cash / inc >= 0.2 ? "up" : "dn"] : null);
+        var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero");
+        if (goal) o += it(bd("s", "yellow", "bullseye"), "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""]);
+        if (cash != null) o += it(bd("c", "orange", "safe2-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null);
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
-        if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [vnd(di, true) + " vs " + pm3, ud(di)]; } // change between two adjacent months
+        if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
         if (inc) o += it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg);
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         if (debt != null) o += it(stk(banks), "Debt", vnd(debt));
@@ -124,9 +125,9 @@
         if (!st.any) return "";
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
-        var o = it(bd("s", "black", "receipt"), "Spent", cnt(st.spend, 1), goal ? [used.toFixed(0) + "% budget", over ? "dn" : "up"] : null);
-        if (dlt != null) o += it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), st.n + " buys \u00b7 vs " + pm, pct(dlt, 0), [vnd(st.perDay) + "/day", ""]);
-        if (st.top.length) o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v"); }));
+        var o = it(bd("s", "black", "receipt"), "Spent", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null);
+        if (dlt != null) o += it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), st.n + " buys \u00b7 vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""]);
+        if (st.top.length) o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title"); }));
         return o;
     }
     function walletCash() {
@@ -164,19 +165,19 @@
         var nh = window.__navHold, total = nh ? nh.total : window.navFullTotalValue;
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
-        var o = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [vnd(tp, true) + (tc > 0 ? " " + pct(tp / tc * 100, 1) : ""), ud(tp)] : null);
-        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [share.toFixed(0) + "% invested", ""]); }
+        var o = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null);
+        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [esc(share.toFixed(0) + "% of " + vnd(all)), ""]); }
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-sjc / market-usd / market-xauusd)
         if (gs && gs.daily && gs.daily.length) {
-            var d = gs.daily, last = d[d.length - 1], prev = d.length > 1 ? d[d.length - 2] : null, sell = last.sjc[1], ch = prev && prev.sjc[1] ? sell - prev.sjc[1] : 0, usd = (last.vcb && last.vcb[2]) || last.usd;
-            if (sell) mk.push(it(bd("s", "white", "gem", "", ai("market-sjc")), "SJC", (sell / 1e6).toFixed(2) + "tr", ch ? [vnd(ch, true), ud(ch)] : null, "v"));
+            var d = gs.daily, last = d[d.length - 1], usd = (last.vcb && last.vcb[2]) || last.usd, sell = last.sjc[1];
+            if (sell) mk.push(it(bd("s", "white", "gem", "", ai("market-sjc")), "SJC", (sell / 1e6).toFixed(2) + "tr", null, "v"));
             if (usd) mk.push(it(bd("c", "white", "currency-dollar", "", ai("market-usd")), "USD", full(usd), null, "v"));
             if (last.xau) mk.push(it(bd("s", "white", "brightness-high-fill", "", ai("market-xauusd")), "XAU", "$" + full(last.xau), null, "v"));
         }
         if (mk.length) o += trio(mk);
         var h = holdings().slice(0, 8);
-        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + (x.p >= 0 ? "up" : "dn") + '">' + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)) + '</span>', x.pc != null ? [vnd(x.p, true), ud(x.p)] : null, "v"); }), h.length > 6);
+        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + ar(x.p, vnd(Math.abs(x.p))) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v"); }), h.length > 6);
         return o;
     }
 
