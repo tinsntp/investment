@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.101";
+      const APP_VERSION = "v1.102";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3344,7 +3344,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         }
 
         function fetchWatchlistData() {
-    var HEAT_ROWS = 6; // fixed heat-map height = 6 grid rows (3 rows of big tiles); change this number to resize
+    var HEAT_ROWS = 5; // fixed heat-map height = 6 grid rows (3 rows of big tiles); change this number to resize
     var csvUrl = "sheet://csv?output=csv&gid=523826078&t=" + Date.now(),
         container = document.getElementById("watchlist-items-container"),
         heatmapContainer = document.getElementById("watchlist-view-heatmap-mode");
@@ -9704,7 +9704,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         });
         injectSubRenewals();
         if (window.DivData) DivData.years().forEach(y => years.add(y));
-        availableYears = Array.from(years).sort((a, b) => a - b);
+        availableYears = Array.from(years).sort((a, b) => a - b); if (availableYears.at(-1) < NOW_Y + 1) availableYears.push(NOW_Y + 1);
         const minA = 12 * availableYears[0], maxA = 12 * availableYears.at(-1) + 11;
         if (currentAbsMonth < minA || currentAbsMonth > maxA) currentAbsMonth = NOW_ABS;
         syncTodayJpStyle();
@@ -10114,6 +10114,10 @@ outgoingPane.style.transform = 'translateX(100%)';
                 cell.classList.add("is-holiday");
                 cell.style.backgroundColor = pH.theme.bg; cell.style.color = pH.theme.fg;
                 if (bgImg) { cell.classList.add("has-bg-img"); cell.style.backgroundImage = `url("${bgImg}")`; }
+                else { // no picture of its own -> the icon of the item's type (table/month view only)
+                    const g0 = groupOf(pH), ti = { holiday: ICON_MAP.holiday, pto: ICON_MAP.pto, birthday: ICON_MAP.birthday, economic: ICON_MAP.economic, dividend: ICON_MAP.economic, event: ICON_MAP.event }[g0];
+                    if (ti && /^https?:/i.test(ti)) { cell.classList.add("has-bg-img", "bg-type-icon"); cell.style.backgroundImage = `url("${ti}")`; }
+                }
                 const tag = document.createElement("div"); tag.className = "jp-cal-tag";
                 const realIt = c.holidays.filter(it => !it.div), divIt = c.holidays.filter(it => it.div), codes = [...new Set(divIt.map(it => it.code))];
                 if (codes.some(isHeldSymbol)) cell.classList.add("is-held-div");

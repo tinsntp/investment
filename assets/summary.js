@@ -85,7 +85,7 @@
         return '<div class="ov-panel t-' + tone + ' ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + '><div class="ov-ph">' + icon + '<span>' + title + '</span>' + (extraHead || "") + '</div><div class="ov-txt">' + body + '</div></div>';
     }
     function row(groups) {
-        return '<section class="ov-row"><header class="ov-rh"><h2 data-cur="-1"></h2><div class="ov-pager">' + groups.map(function () { return '<i></i>'; }).join("") + '</div></header>' +
+        return '<section class="ov-row"><header class="ov-rh"><div class="ov-pager">' + groups.map(function () { return '<i></i>'; }).join("") + '</div></header>' +
             '<div class="ov-view"><div class="ov-track" data-n="' + groups.length + '">' + groups.map(function (g) {
                 return '<div class="ov-grp" data-title="' + esc(g.title) + '">' + g.cards.join("") + '</div>';
             }).join("") + '</div></div></section>';
@@ -108,7 +108,7 @@
         }
         if (cash != null) body += '<div class="ov-line big saved">Saved ' + bd("c", "yellow", "safe2-fill") + '<b class="ov-cnt huge" data-n="' + Math.round(cash) + '" data-fmt="vnd">' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "% kept") : "") + '</div>';
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
-        if (inc || debt != null) body += '<div class="ov-line">' + (inc ? 'Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>' : "") + (debt != null ? 'Debt ' + stk(banks) + '<b>' + vnd(debt) + '</b>' : "") + '</div>';
+        if (inc || debt != null) body += '<div class="ov-line ov-split">' + (inc ? '<span class="ov-half">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b></span>' : "") + (debt != null ? '<span class="ov-half">Debt ' + stk(banks) + '<b>' + vnd(debt) + '</b></span>' : "") + '</div>';
         return blk("g12", body);
     }
     function pSpend(st, goal) {
@@ -163,9 +163,9 @@
         }
         if (pills.length) body += '<div class="ov-line wrapok xl">' + pills.join("") + '</div>';
         var h = holdings().slice(0, 8);
-        if (h.length) body += '<div class="ov-line wrapok lg">' + h.map(function (x) {
+        if (h.length) body += '<div class="ov-line sym">' + h.map(function (x) {
             var up = x.p >= 0;
-            return bd("p", up ? "green" : "pink", up ? "caret-up-fill" : "caret-down-fill", x.s + " " + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)), x.u);
+            return '<span class="ov-sy">' + bd("c", "white", "graph-up", "", x.u) + '<span class="ov-sn"><b>' + esc(x.s) + '</b><em class="' + (up ? "up" : "dn") + '">' + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)) + '</em></span></span>';
         }).join("") + '</div>';
         return blk("g16", body);
     }
@@ -265,7 +265,7 @@
         var agenda = [econ, trip, !mini && rs.length ? mineCard(rs) : ""].filter(Boolean);
         if (!money.length) money = [blk("", '<span class="mut">Đang tải dữ liệu...</span>')];
         var top = '<div class="ov-top"><div><div class="ov-date">' + DOW[now.getDay()] + ' \u00b7 ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</div><h1>Overview</h1></div>' +
-            '<div class="ov-my"><b>' + MONTHS[now.getMonth()] + '</b><span>' + now.getFullYear() + '</span></div>' +
+            '<div class="ov-my"><h2 class="ov-gt" data-cur="-1"></h2></div>' +
             '<button class="ov-x" type="button" data-ov="close" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>';
         var groups = [{ title: 'Money &amp; Invest' + bd("s", "pink", "cash-coin"), cards: [big("blue", money)] }];
         if (agenda.length) groups.push({ title: 'Agenda' + bd("s", "orange", "calendar-week-fill"), cards: [big("dark", agenda)] });
@@ -306,13 +306,33 @@
         modal.classList.remove("ov-fitting");
     }
 
-    /* ---------- carousel rows ---------- */
-    function setIn(g, on) { g.classList[on ? "add" : "remove"]("ov-in"); g.querySelectorAll(".ov-panel").forEach(function (p) { p.classList[on ? "add" : "remove"]("ov-in"); }); }
+    /* ---------- carousel rows: the group on screen plays a random "disappear" effect, then the next one a random "appear" effect ---------- */
+    function setIn(g, on) { g.classList[on ? "add" : "remove"]("ov-in"); g.querySelectorAll(".ov-panel").forEach(function (p) { p.classList[on ? "add" : "remove"](on); }); }
+    var FX_OUT = [
+        { d: 520, e: "cubic-bezier(.55,0,1,.45)", k: [{ transform: "scale(1)", opacity: 1, filter: "blur(0px)" }, { transform: "scale(.6)", opacity: 0, filter: "blur(14px)" }] },
+        { d: 560, e: "ease-in", k: [{ transform: "translateY(0) rotate(0deg)", opacity: 1 }, { transform: "translateY(55%) rotate(9deg)", opacity: 0 }] },
+        { d: 520, e: "ease-in", k: [{ transform: "perspective(900px) rotateY(0deg)", opacity: 1 }, { transform: "perspective(900px) rotateY(-88deg)", opacity: 0 }] },
+        { d: 520, e: "ease-in", k: [{ transform: "translateY(0) scale(1)", opacity: 1 }, { transform: "translateY(-38%) scale(.92)", opacity: 0 }] },
+        { d: 600, e: "ease-in", k: [{ transform: "rotate(0deg) scale(1)", opacity: 1 }, { transform: "rotate(-14deg) scale(.4)", opacity: 0 }] },
+        { d: 620, e: "ease-in", k: [{ clipPath: "circle(150% at 50% 50%)", opacity: 1 }, { clipPath: "circle(0% at 50% 50%)", opacity: 0.2 }] },
+        { d: 520, e: "ease-in", k: [{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(-70%) skewX(-12deg)", opacity: 0 }] },
+        { d: 520, e: "ease-in", k: [{ transform: "perspective(900px) rotateX(0deg)", opacity: 1 }, { transform: "perspective(900px) rotateX(85deg)", opacity: 0 }] }
+    ];
+    var FX_IN = [
+        { d: 800, e: "cubic-bezier(.2,.9,.3,1)", k: [{ transform: "scale(1.35)", opacity: 0, filter: "blur(16px)" }, { transform: "scale(1)", opacity: 1, filter: "blur(0px)" }] },
+        { d: 760, e: "cubic-bezier(.2,.9,.3,1)", k: [{ transform: "translateY(45%) scale(.96)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }] },
+        { d: 760, e: "cubic-bezier(.2,.9,.3,1)", k: [{ transform: "perspective(900px) rotateY(88deg)", opacity: 0 }, { transform: "perspective(900px) rotateY(0deg)", opacity: 1 }] },
+        { d: 850, e: "cubic-bezier(.2,1.3,.4,1)", k: [{ transform: "translateY(-45%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }] },
+        { d: 800, e: "cubic-bezier(.2,.9,.3,1)", k: [{ transform: "rotate(12deg) scale(.5)", opacity: 0 }, { transform: "rotate(0deg) scale(1)", opacity: 1 }] },
+        { d: 820, e: "cubic-bezier(.4,0,.2,1)", k: [{ clipPath: "circle(0% at 50% 50%)", opacity: .3 }, { clipPath: "circle(150% at 50% 50%)", opacity: 1 }] },
+        { d: 760, e: "cubic-bezier(.2,.9,.3,1)", k: [{ clipPath: "inset(0 100% 0 0)", opacity: 1 }, { clipPath: "inset(0 0 0 0)", opacity: 1 }] },
+        { d: 760, e: "cubic-bezier(.2,.9,.3,1)", k: [{ transform: "perspective(900px) rotateX(-85deg)", opacity: 0 }, { transform: "perspective(900px) rotateX(0deg)", opacity: 1 }] }
+    ];
+    function pick(a, not) { var k; do { k = Math.floor(Math.random() * a.length); } while (a.length > 1 && k === not); return k; }
     function Row(el, startDelay) {
         var self = this;
         this.el = el; this.track = el.querySelector(".ov-track"); this.view = el.querySelector(".ov-view");
-        this.n = +this.track.getAttribute("data-n"); this.pager = el.querySelectorAll(".ov-pager i"); this.hd = el.querySelector(".ov-rh h2"); this.i = 0; this.t = null; this.startDelay = startDelay || 0; this.alive = true;
-        if (this.n > 1) this.track.appendChild(this.track.children[0].cloneNode(true)); // seamless loop: a copy of card 1 after the last
+        this.n = +this.track.getAttribute("data-n"); this.pager = el.querySelectorAll(".ov-pager i"); this.hd = modal.querySelector(".ov-gt"); this.i = 0; this.t = null; this.startDelay = startDelay || 0; this.alive = true; this.busy = false; this.lo = -1; this.li = -1;
         this.pager.forEach(function (d, k) { d.addEventListener("click", function () { self.go(k, true); }); });
         var x0 = null, moved = false;
         this.view.addEventListener("pointerdown", function (e) { x0 = e.clientX; moved = false; self.hold(true); });
@@ -325,63 +345,51 @@
         this.view.addEventListener("pointerup", up); this.view.addEventListener("pointercancel", up); this.view.addEventListener("pointerleave", function (e) { if (x0 != null) up(e); });
     }
     Row.prototype.cards = function () { return this.track.children; };
-    Row.prototype.pos = function (i) { this.track.style.transform = "translateX(calc(" + (-i) + " * (100% + " + GAP + "px)))"; };
+    Row.prototype.only = function (k) { var c = this.cards(); for (var j = 0; j < c.length; j++) { c[j].classList.toggle("cur", j === k); c[j].getAnimations && c[j].getAnimations().forEach(function (a) { a.cancel(); }); } };
     Row.prototype.mark = function () {
         var on = this.i % this.n;
         this.pager.forEach(function (d, k) { d.classList.remove("on"); if (k === on) { void d.offsetWidth; d.classList.add("on"); } });
         var g = this.cards()[on]; if (this.hd && g && this.hd.getAttribute("data-cur") !== String(on)) { this.hd.setAttribute("data-cur", on); this.hd.innerHTML = g.getAttribute("data-title") || ""; this.hd.classList.remove("sw"); void this.hd.offsetWidth; this.hd.classList.add("sw"); }
         this.el.style.setProperty("--dw", DWELL + "ms");
     };
-    Row.prototype.freeze = function (fn) {
-        var v = this.el; v.classList.add("frz"); this.track.classList.add("nt"); fn(); void this.track.offsetWidth;
-        requestAnimationFrame(function () { requestAnimationFrame(function () { v.classList.remove("frz"); }); });
-        var t = this.track; setTimeout(function () { t.classList.remove("nt"); }, 60);
-    };
-    Row.prototype.cleanup = function () {
-        var cur = this.cards()[this.i], self = this;
-        setTimeout(function () { if (!self.alive) return; var c = self.cards(), now = c[self.i]; for (var k = 0; k < c.length; k++) if (c[k] !== now) setIn(c[k], false); }, 950);
-        return cur;
-    };
     Row.prototype.schedule = function (delay) {
         var self = this; clearTimeout(this.t);
         this.t = setTimeout(function () { self.next(); }, delay == null ? DWELL : delay);
     };
-    Row.prototype.activate = function (animate) {
+    Row.prototype.activate = function () {
         var card = this.cards()[this.i]; if (!card) return;
-        setIn(card, true); countUp(card); this.mark(); this.cleanup();
+        setIn(card, true); countUp(card); this.mark();
     };
-    Row.prototype.go = function (i, animate) {
-        if (i < 0 || i > this.n) return;
-        this.i = i; this.track.classList.toggle("nt", !animate); this.pos(i);
-        this.activate(animate); this.el.classList.remove("paused"); this.schedule();
-        if (i === this.n) { // arrived on the copy of card 1 -> jump to the real one without any visible change
-            var self = this;
-            clearTimeout(this.jt); this.jt = setTimeout(function () {
-                if (!self.alive || self.i !== self.n) return;
-                setIn(self.cards()[0], true);
-                self.freeze(function () { self.i = 0; self.pos(0); });
-                self.mark();
-            }, 900);
+    Row.prototype.go = function (k, animate) {
+        if (k < 0 || k >= this.n || this.busy) return;
+        var self = this, from = this.cards()[this.i], to = this.cards()[k];
+        clearTimeout(this.t); this.el.classList.remove("paused");
+        if (!animate || k === this.i || !from.animate) { this.i = k; this.only(k); this.activate(); this.schedule(); return; }
+        this.busy = true;
+        var fo = this.lo = pick(FX_OUT, this.lo), fi = this.li = pick(FX_IN, this.li), done = false;
+        function appear() {
+            if (done) return; done = true;
+            from.classList.remove("cur"); setIn(from, false);
+            self.i = k; self.only(k); to.classList.add("cur"); self.activate();
+            var o = FX_IN[fi], b = to.animate(o.k, { duration: o.d, easing: o.e });
+            var fin = function () { self.busy = false; }; b.onfinish = fin; setTimeout(fin, o.d + 200);
+            self.schedule();
         }
+        var o = FX_OUT[fo], a = from.animate(o.k, { duration: o.d, easing: o.e, fill: "forwards" });
+        a.onfinish = appear; setTimeout(appear, o.d + 250); // fallback when the page is hidden and animations do not run
     };
-    Row.prototype.next = function () { if (this.n < 2) { this.activate(); return; } if (this.i >= this.n) this.i = 0; this.go(this.i + 1, true); };
-    Row.prototype.prev = function () {
-        var self = this; if (this.n < 2) return;
-        if (this.i <= 0) { setIn(this.cards()[this.n], true); this.freeze(function () { self.i = self.n; self.pos(self.n); }); }
-        var go = function () { self.go(self.i - 1, true); };
-        requestAnimationFrame(function () { requestAnimationFrame(go); });
-    };
+    Row.prototype.next = function () { if (this.n < 2) { this.activate(); return; } this.go((this.i + 1) % this.n, true); };
+    Row.prototype.prev = function () { if (this.n < 2) return; this.go((this.i - 1 + this.n) % this.n, true); };
     Row.prototype.hold = function (on) {
         this.el.classList.toggle("paused", on);
         if (on) clearTimeout(this.t); else this.schedule();
     };
     Row.prototype.start = function (idx, quiet) {
-        var self = this; this.i = Math.min(idx || 0, this.n - 1);
-        this.track.classList.add("nt"); this.pos(this.i); void this.track.offsetWidth; this.track.classList.remove("nt");
+        var self = this; this.i = Math.min(idx || 0, this.n - 1); this.only(this.i);
         if (quiet) { setIn(this.cards()[this.i], true); this.mark(); this.schedule(DWELL); return; } // data refresh: show the same card instantly, no replay
         setTimeout(function () { if (!self.alive) return; self.activate(); self.schedule(DWELL + self.startDelay); }, 250 + this.startDelay * 0.15);
     };
-    Row.prototype.stop = function () { this.alive = false; clearTimeout(this.t); clearTimeout(this.jt); };
+    Row.prototype.stop = function () { this.alive = false; clearTimeout(this.t); };
 
     function refit() { [60, 350, 900, 2000].forEach(function (ms) { setTimeout(function () { if (modal && modal.classList.contains("open")) fit(modal); }, ms); }); }
     var lastHtml = "";
