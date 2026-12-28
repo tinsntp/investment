@@ -143,7 +143,7 @@
         });
         var t = 0;
         a.forEach(function (x) {
-            var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY" || /^SAVING/.test(n)) return; // savings deposits already count inside "invested"
+            var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY") return;
             t += Math.max(0, (used[n] ? x.amount - used[n] : x.amount) + (pnlAdd[n] || 0));
         });
         return t;
