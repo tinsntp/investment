@@ -135,7 +135,7 @@
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         var o = it(bd("s", "black", "receipt"), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
-        var cmp = dlt != null ? xit(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""], "vs " + pm, 2.2, 1.7, "cat") : "";
+        var cmp = dlt != null ? xit(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), '<span class="ov-pn ' + (dlt <= 0 ? "up" : "dn") + '">' + (dlt <= 0 ? "-" : "+") + Math.abs(dlt).toFixed(0) + '%</span>', [esc(vnd(st.perDay) + "/day"), ""], "vs " + pm, 2.2, 1.7, "cat") : "";
         var mx3 = st.top[0] ? st.top[0].sum : 1;
         var cat = function (c, n) {
             var cd = c.prev > 0 ? (c.sum - c.prev) / c.prev * 100 : null;
@@ -191,7 +191,7 @@
             var usd = (last.vcb && last.vcb[2]) || last.usd, sell = last.sjc && last.sjc[1];
             var pUsd = pv ? ((pv.vcb && pv.vcb[2]) || pv.usd) : 0, pSell = pv && pv.sjc ? pv.sjc[1] : 0, pXau = pv ? pv.xau : 0;
             var chg = function (cur, prv, f) { var df = cur - prv; return prv && cur && Math.abs(df) > 1e-9 ? [ar(df, f(Math.abs(df))), ud(df)] : null; };
-            if (sell || last.xau) mk.push(xit(bd("c", "white", "brightness-high-fill", "", ai("market-xauusd")), sell ? (sell / 1e6).toFixed(2) + "tr" : "$" + full(last.xau), sell ? chg(sell, pSell, function (x) { return (x / 1e6).toFixed(2) + "tr"; }) : chg(last.xau, pXau, function (x) { return "$" + full(x); }), "SJC" + (sell && last.xau ? " \u00b7 XAU $" + full(last.xau) : ""), 0, 1.7, "mkx"));
+            if (sell || last.xau) mk.push(xit(bd("c", "white", "brightness-high-fill", "", ai("market-xauusd")), last.xau ? "$" + full(last.xau) : (sell / 1e6).toFixed(2) + "tr", last.xau ? chg(last.xau, pXau, function (x) { return "$" + full(x); }) : chg(sell, pSell, function (x) { return (x / 1e6).toFixed(2) + "tr"; }), "gold" + (sell && last.xau ? " \u00b7 SJC " + (sell / 1e6).toFixed(2) + "tr" : ""), 0, 1.9, "mkx"));
             if (usd) mk.push(xit(bd("c", "white", "currency-dollar", "", ai("market-usd")), full(usd), chg(usd, pUsd, function (x) { return full(x); }), "USD", 0, 1.7, "mkx"));
         }
         if (mk.length) o += rw(mk, "rt mk");
