@@ -135,7 +135,7 @@
         var mx3 = st.top[0] ? st.top[0].sum : 1;
         var cat = function (c, n) {
             var cd = c.prev > 0 ? (c.sum - c.prev) / c.prev * 100 : null;
-            return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), cd != null ? [ar(cd, Math.abs(cd).toFixed(0) + "%"), cd <= 0 ? "up" : "dn"] : null, "v title", 1.9 + 1.3 * (c.sum / mx3));
+            return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), cd != null ? [ar(cd, Math.abs(cd).toFixed(0) + "%"), cd <= 0 ? "up" : "dn"] : null, "v title", 1.5 + 0.9 * (c.sum / mx3));
         };
         if (st.top.length) o += rw([cat(st.top[0], 0)].concat(cmp ? [cmp] : []), "nw");
         else if (cmp) o += rw([cmp]);
