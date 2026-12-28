@@ -126,10 +126,10 @@
         if (incNote || cash == null || !isFinite(cash)) cash = inc ? inc - exp - (debt || 0) : null;
         var o = it(bd("c", "white", "wallet2"), "Balance", '<span class="ov-cnt" data-n="' + Math.round(bal) + '">' + full(bal) + '</span> \u20ab', mom != null ? [ar(mom, vnd(Math.abs(mom)) + " MoM"), ud(mom)] : null, "hero");
         if (goal) o += it('<span class="ov-b c black ov-ringb"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.9"></circle><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" style="--v:' + g.toFixed(1) + '"></circle></svg></span>', "Goal", '<span class="ov-cnt" data-n="' + g.toFixed(1) + '" data-d="1" data-suf="%">' + g.toFixed(1) + '%</span>', [esc("of " + vnd(goal)), ""], "title");
-        var sv = ""; if (cash != null) sv = it(bd("s", "green", "piggy-bank-fill"), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
+        var sv = ""; if (cash != null) sv = it(bd("c", "green", "piggy-bank-fill", "", (function () { try { return A("cat-saving") || ""; } catch (e) { return ""; } })()), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (!incNote && inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        var icm = ""; if (inc) icm = it(bd("c", "green", "cash-coin", "", (function () { try { return A("fb-ces") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
+        var icm = ""; if (inc) icm = it(bd("c", "green", "cash-coin", "", (function () { try { return A("cat-stock") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         var db = ""; if (debt != null) db = it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), "pk"] : null, "sm");
         if (sv || db) o += rw([sv, db].filter(Boolean), "nw sd");
