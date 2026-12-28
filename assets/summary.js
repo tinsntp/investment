@@ -197,7 +197,7 @@
         if (mk.length) o += rw(mk, "rt mk");
         var h = holdings().slice(0, 8);
         var mxp = 0; h.forEach(function (x) { mxp = Math.max(mxp, Math.abs(x.p)); });
-        if (h.length) o += rw(h.map(function (x, n) { var rt = mxp ? Math.abs(x.p) / mxp : 0; return xit(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, esc(x.s), 2.0 + 1.7 * rt, 1.1 + 0.9 * rt, "hold"); }), "wr hold");
+        if (h.length) o += rw(h.map(function (x, n) { var rt = mxp ? Math.abs(x.p) / mxp : 0; return xit(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, esc(x.s), 1.8 + 1.2 * rt, 1.0 + 0.55 * rt, "hold"); }), "wr hold");
         return o;
     }
 
