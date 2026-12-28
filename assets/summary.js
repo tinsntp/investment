@@ -28,7 +28,7 @@
     /* ---------- data ---------- */
     function spendStats() {
         var now = new Date(), y = now.getFullYear(), m = now.getMonth(), all = window.allParsedItems || [];
-        var spend = 0, n = 0, cats = {}, days = {}, big = null, dow = [0, 0, 0, 0, 0, 0, 0], prevSpend = 0, any = false;
+        var spend = 0, n = 0, cats = {}, days = {}, big = null, dow = [0, 0, 0, 0, 0, 0, 0], prevSpend = 0, any = false, pcs = {};
         var pm = new Date(y, m - 1, 1);
         for (var i = 0; i < all.length; i++) {
             var d = pdate(all[i].date); if (!d) continue;
@@ -36,7 +36,7 @@
             if (sameM) any = true;
             if (amt >= 0 || isTransfer(all[i])) continue;
             var a = -amt;
-            if (prevM) prevSpend += a;
+            if (prevM) { prevSpend += a; var pt = all[i].title || "Other"; pcs[pt] = (pcs[pt] || 0) + a; }
             if (!sameM) continue;
             spend += a; n++;
             var t = all[i].title || "Other";
@@ -46,7 +46,7 @@
         }
         var dim = new Date(y, m + 1, 0).getDate(), el = now.getDate(), noSpend = 0;
         for (var k = 1; k <= el; k++) if (!days[k]) noSpend++;
-        var top = Object.keys(cats).filter(function (k) { return !FAMILY.test(k); }).map(function (k) { return { name: k, sum: cats[k].sum, n: cats[k].n, icon: cats[k].icon }; }).sort(function (a, b) { return b.sum - a.sum; });
+        var top = Object.keys(cats).filter(function (k) { return !FAMILY.test(k); }).map(function (k) { return { name: k, sum: cats[k].sum, n: cats[k].n, icon: cats[k].icon, prev: pcs[k] || 0 }; }).sort(function (a, b) { return b.sum - a.sum; });
         var bd = 0, bi = -1; dow.forEach(function (v, i) { if (v > bd) { bd = v; bi = i; } });
         return { spend: spend, prev: prevSpend, n: n, top: top, big: big, noSpend: noSpend, perDay: el ? spend / el : 0, proj: el ? spend / el * dim : 0, busiest: bi < 0 ? "" : DOW[bi], any: any };
     }
@@ -95,12 +95,17 @@
     /* ---------- Money group = one flat grid of "icon + figure" items (no cards, no pills) ---------- */
     var PAL = ["#ffffff", "#fff0a0", "#b9ffd6", "#ffd1e6", "#cfe5ff", "#ffd0a8"], SZ = [2.0, 1.7, 2.3, 1.85, 2.15, 1.6], ci = 0;
     function it(ic, label, val, sub, cls, isz) { // icon + figure (own colour / size) + a badge: the tag, or the label when there is no tag
-        var k = ci++, col = PAL[k % PAL.length], z = SZ[(k * 5 + 1) % SZ.length], hero = /hero/.test(cls || "");
+        var k = ci++, col = PAL[k % PAL.length], z = SZ[(k * 5 + 1) % SZ.length], hero = /hero/.test(cls || ""), bigf = /\bbig\b/.test(cls || "");
         var badge = sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + sub[0] + '</span>' : "";
-        return '<div class="ov-it ' + (cls || "") + (isz ? " sz" : "") + '"' + (isz ? ' style="--isz:' + isz.toFixed(2) + 'em"' : "") + '>' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : z) + 'em">' + val + '</b>' + badge + '</div>';
+        return '<div class="ov-it ' + (cls || "") + (isz ? " sz" : "") + '"' + (isz ? ' style="--isz:' + isz.toFixed(2) + 'em"' : "") + '>' + (/title/.test(cls || "") ? '<span class="ov-lb">' + label + '</span>' : "") + ic + '<b style="color:' + col + ';font-size:' + (hero ? 2.7 : bigf ? 2.6 : z) + 'em">' + val + '</b>' + badge + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
     function trio(items, n4, cls) { return '<div class="ov-trio' + (n4 ? " n4" : "") + (cls ? " " + cls : "") + '">' + items.join("") + '</div>'; }
+    function rw(items, cls) { return '<div class="ov-rw ' + (cls || "") + '">' + items.join("") + '</div>'; }
+    function relBadge(diff, color, icon, prefix, todayTxt) {
+        if (diff <= 0) return bd("p", color, icon, todayTxt || "Hôm nay");
+        return '<span class="ov-b p ' + color + ' ov-rel"><i class="bi bi-' + icon + '"></i><em>' + (prefix ? esc(prefix) + " " : "") + '<b>' + diff + '</b> ngày</em></span>';
+    }
     function ud(v) { return v >= 0 ? "up" : "dn"; }
     function ar(v, t) { return '<i class="bi bi-arrow-' + (v >= 0 ? "up" : "down") + '-right"></i>' + esc(t); } // diagonal arrow instead of +/-
 
@@ -118,7 +123,7 @@
         if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
         if (inc) o += it(bd("s", "green", "piggy-bank-fill"), "Income", vnd(inc), chg, "title");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
-        if (debt != null) o += it(stk(banks), "Debt", vnd(debt));
+        if (debt != null) o += it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), ""] : null);
         return o;
     }
     function pSpend(st, goal) {
@@ -126,8 +131,15 @@
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         var o = it(bd("s", "black", "receipt"), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
-        if (dlt != null) o += it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), st.n + " buys \u00b7 vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""]);
-        if (st.top.length) { var mx3 = st.top[0] ? st.top[0].sum : 1; o += trio(st.top.slice(0, 3).map(function (c, n) { return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), null, "v title", 1.9 + 1.3 * (c.sum / mx3)); }), false, "cats"); }
+        var cmp = dlt != null ? it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), "vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""], "title") : "";
+        var mx3 = st.top[0] ? st.top[0].sum : 1;
+        var cat = function (c, n) {
+            var cd = c.prev > 0 ? (c.sum - c.prev) / c.prev * 100 : null;
+            return it(bd(n % 2 ? "s" : "c", "white", catIcon(c.name), "", c.icon), esc(c.name), vnd(c.sum), cd != null ? [ar(cd, Math.abs(cd).toFixed(0) + "%"), cd <= 0 ? "up" : "dn"] : null, "v title", 1.9 + 1.3 * (c.sum / mx3));
+        };
+        if (st.top.length) o += rw([cat(st.top[0], 0)].concat(cmp ? [cmp] : []), "nw");
+        else if (cmp) o += rw([cmp]);
+        if (st.top.length > 1) o += rw(st.top.slice(1, 3).map(function (c, n) { return cat(c, n + 1); }), "nw");
         return o;
     }
     function walletCash() {
@@ -165,20 +177,23 @@
         var nh = window.__navHold, total = nh ? nh.total : window.navFullTotalValue;
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
-        var o = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null);
-        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [esc(share.toFixed(0) + "% invested"), ""]); }
+        var o1 = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null, "big");
+        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o1 += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [esc(share.toFixed(0) + "% invested"), ""], "big"); }
+        var o = rw([o1], "nw big2");
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-sjc / market-usd / market-xauusd)
         if (gs && gs.daily && gs.daily.length) {
-            var d = gs.daily, last = d[d.length - 1], usd = (last.vcb && last.vcb[2]) || last.usd, sell = last.sjc[1];
-            if (sell) mk.push(it(bd("s", "white", "gem", "", ai("market-sjc")), "SJC", (sell / 1e6).toFixed(2) + "tr", null, "v"));
-            if (usd) mk.push(it(bd("c", "white", "currency-dollar", "", ai("market-usd")), "USD", full(usd), null, "v"));
-            if (last.xau) mk.push(it(bd("s", "white", "brightness-high-fill", "", ai("market-xauusd")), "XAU", "$" + full(last.xau), null, "v"));
+            var d = gs.daily, last = d[d.length - 1], usd = (last.vcb && last.vcb[2]) || last.usd, sell = last.sjc[1], pv = d.length > 1 ? d[d.length - 2] : null;
+            var pUsd = pv ? ((pv.vcb && pv.vcb[2]) || pv.usd) : 0, pSell = pv && pv.sjc ? pv.sjc[1] : 0, pXau = pv ? pv.xau : 0;
+            var chg = function (cur, prv, f) { var df = cur - prv; return prv && cur && Math.abs(df) > 1e-9 ? [ar(df, f(Math.abs(df))), ud(df)] : null; };
+            if (sell) mk.push(it(bd("s", "white", "gem", "", ai("market-sjc")), "SJC", (sell / 1e6).toFixed(2) + "tr", chg(sell, pSell, function (x) { return (x / 1e6).toFixed(2) + "tr"; }), "v"));
+            if (usd) mk.push(it(bd("c", "white", "currency-dollar", "", ai("market-usd")), "USD", full(usd), chg(usd, pUsd, function (x) { return full(x); }), "v"));
+            if (last.xau) mk.push(it(bd("s", "white", "brightness-high-fill", "", ai("market-xauusd")), "XAU", "$" + full(last.xau), chg(last.xau, pXau, function (x) { return "$" + full(x); }), "v"));
         }
-        if (mk.length) o += trio(mk);
+        if (mk.length) o += rw(mk, "rt mk");
         var h = holdings().slice(0, 8);
         var mxp = 0; h.forEach(function (x) { mxp = Math.max(mxp, Math.abs(x.p)); });
-        if (h.length) o += trio(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v", 2.2 + 1.5 * (mxp ? Math.abs(x.p) / mxp : 0)); }), h.length > 6);
+        if (h.length) o += rw(h.map(function (x, n) { return it(bd(n % 2 ? "c" : "s", "white", "graph-up", "", x.u), esc(x.s), '<span class="ov-pn ' + ud(x.p) + '">' + vnd(x.p, true) + '</span>', x.pc != null ? [ar(x.p, Math.abs(x.pc).toFixed(1) + "%"), ud(x.p)] : null, "v", 2.2 + 1.5 * (mxp ? Math.abs(x.p) / mxp : 0)); }), "hold");
         return o;
     }
 
@@ -201,7 +216,7 @@
         var col = ic[1] === "orange" ? "white" : ic[1], pic = "";
         try { pic = (window.__jpImgFor && (window.__jpImgFor(e.titleEn) || window.__jpImgFor(e.title))) || ""; } catch (x) { }
         return '<div class="ov-line ev">' + bd(col === "yellow" || col === "pink" || col === "white" ? "c" : "s", col, ic[0], "", pic) + '<span class="ov-evm"><b>' + esc(e.title) + '</b><small>' + esc(when + (num ? "  " + num : "")) + '</small></span>' +
-            bd("p", diff <= 1 ? "black" : "white", "clock-fill", rel) + '</div>';
+            relBadge(diff, diff <= 1 ? "black" : "white", "clock-fill", "Còn") + '</div>';
     }
     function econBg(show) {
         var u = "";
@@ -224,7 +239,7 @@
         var fm = function (d) { return d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3); };
         var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
         var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
-        var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + bd("p", ongoing ? "red" : "white", "hourglass-split", when) + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
+        var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + relBadge(diff, ongoing ? "red" : "white", "hourglass-split", "Còn", "Đang đi") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", vnd(t.total)) : "") + '</div>' +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
         var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
