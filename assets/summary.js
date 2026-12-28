@@ -143,7 +143,7 @@
         });
         var t = 0;
         a.forEach(function (x) {
-            var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY") return;
+            var n = String(x.account || "").toUpperCase(); if (!(x.amount > 0) || n === "SOCIAL" || n === "SALARY" || /^SAVING/.test(n)) return; // savings deposits already count inside "invested"
             t += Math.max(0, (used[n] ? x.amount - used[n] : x.amount) + (pnlAdd[n] || 0));
         });
         return t;
@@ -166,7 +166,7 @@
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
         var o = it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null);
-        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), [esc(share.toFixed(0) + "% of " + vnd(all)), ""]); }
+        if (cash != null) { var all = total + cash, share = all > 0 ? total / all * 100 : 0; o += it(bd("s", "yellow", "wallet2"), "Buying power", vnd(cash), null); }
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-sjc / market-usd / market-xauusd)
         if (gs && gs.daily && gs.daily.length) {
