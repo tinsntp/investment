@@ -188,7 +188,7 @@
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
         var first = [it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null, "title big")];
-        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("s", "yellow", "wallet2").replace('<i class="bi bi-wallet2"></i>', '<span class="material-icons-round">fitness_center</span>'), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
+        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("s", "yellow", "wallet2").replace('<i class="bi bi-wallet2"></i>', '<svg class="ov-gym" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9h2v6H2zM5 6h3v12H5zM16 6h3v12h-3zM20 9h2v6h-2zM8 11h8v2H8z"/></svg>'), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
         var o = rw(first, "nw big2");
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-xauusd / market-usd)
@@ -251,7 +251,7 @@
         var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
         var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
         var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + relBadge(diff, ongoing ? "red" : "white", "hourglass-split", "Còn", "Đang đi") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
-            '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? '<span class="ov-tot"><i class="bi bi-cash-coin"></i>' + full(t.total) + " \u20ab</span>" + (t.nights > 0 ? bd("p", "pink", "moon-stars-fill", vnd(t.total / t.nights) + "/night") : "") : "") + '</div>' +
+            '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + '</div>' + (t.total ? '<div class="ov-line"><span class="ov-tot"><i class="bi bi-cash-coin"></i>' + full(t.total) + " \u20ab</span>" + (t.nights > 0 ? bd("p", "pink", "moon-stars-fill", vnd(t.total / t.nights) + "/night") : "") + '</div>' : "") +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
         var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
         return blk("trip g14", body, st);
