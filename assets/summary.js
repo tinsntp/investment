@@ -188,7 +188,7 @@
         if (!total) return "";
         var cash = walletCash(), tp = nh ? nh.pnl : 0, tc = nh ? nh.cost : 0;
         var first = [it(bd("c", "black", "graph-up-arrow"), "Invested", cnt(total, 1), tp ? [ar(tp, vnd(Math.abs(tp)) + (tc > 0 ? " " + Math.abs(tp / tc * 100).toFixed(1) + "%" : "")), ud(tp)] : null, "title big")];
-        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("s", "yellow", "wallet2").replace('<i class="bi bi-wallet2"></i>', '<span class="ov-emo">&#128170;</span>'), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
+        if (cash != null) { var hv = holdings().reduce(function (q, x) { return q + (x.v || 0); }, 0), cns = walletCash(true) || 0, all = hv + cns, share = all > 0 ? hv / all * 100 : 0; first.push(xit(bd("s", "yellow", "lightning-charge-fill"), vnd(cash), null, '<span class="ov-tag">' + esc(share.toFixed(0) + "% invested") + '</span>', 0, 2.1, "big bp")); }
         var o = rw(first, "nw big2");
         var mk = [], gs = window.__gfGet && window.__gfGet();
         function ai(k) { try { return A(k) || ""; } catch (e) { return ""; } } // pictures come from the Assets sheet (market-xauusd / market-usd)
