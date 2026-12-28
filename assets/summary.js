@@ -116,6 +116,10 @@
         var hs = [24, 338, 352, 14, 346], h = hs[Math.floor(Math.random() * hs.length)] + Math.floor(Math.random() * 8), a = Math.min(Math.abs(pct || 0), 30), l = 66 - a * 0.9, sat = 88 + a * 0.3;
         return "background:hsl(" + h + "," + Math.min(100, sat).toFixed(0) + "%," + l.toFixed(0) + "%);color:#fff";
     }
+    function dual(vn, us) { // VN and US flags joined along the diagonal, transparent background
+        if (!/^https?:/i.test(vn || "") || !/^https?:/i.test(us || "")) return bd("c", "white", "currency-dollar", "", us);
+        return '<span class="ov-b c white img ov-dual"><img class="a" src="' + esc(vn) + '" alt="" referrerpolicy="no-referrer"><img class="b" src="' + esc(us) + '" alt="" referrerpolicy="no-referrer"></span>';
+    }
     function ud(v) { return v >= 0 ? "up" : "dn"; }
     function ar(v, t) { return '<i class="bi bi-arrow-' + (v >= 0 ? "up" : "down") + '-right"></i>' + esc(t); } // diagonal arrow instead of +/-
 
@@ -203,7 +207,7 @@
             var chg = function (cur, prv, f) { var df = cur - prv; return prv && cur && Math.abs(df) > 1e-9 ? [ar(df, f(Math.abs(df))), ud(df)] : null; };
             if (sell) mk.push(xit(bd("s", "white", "gem", "", ai("market-sjc")), (sell / 1e6).toFixed(2) + "tr", chg(sell, pSell, function (x) { return (x / 1e6).toFixed(2) + "tr"; }), "", 0, 1.6, "mkx"));
             if (last.xau) mk.push(xit(bd("c", "white", "brightness-high-fill", "", ai("market-xauusd")), "$" + full(last.xau), chg(last.xau, pXau, function (x) { return "$" + full(x); }), "", 0, 1.6, "mkx"));
-            if (usd) mk.push(xit(bd("c", "white", "currency-dollar", "", ai("market-usd")), full(usd), chg(usd, pUsd, function (x) { return full(x); }), "", 0, 1.6, "mkx"));
+            if (usd) mk.push(xit(dual(ai("event-vietnam"), ai("market-usd")), full(usd), chg(usd, pUsd, function (x) { return full(x); }), "", 0, 1.6, "mkx"));
         }
         if (mk.length) o += rw(mk, "rt mk");
         var h = holdings().slice(0, 8).sort(function (a, b) { return b.p - a.p; });
