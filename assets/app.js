@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.96";
+      const APP_VERSION = "v1.97";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -2747,7 +2747,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     document.addEventListener("DOMContentLoaded",function(){function closeAllSwipedRows(exceptContainer){document.querySelectorAll(".sub-swipe-container.swiped").forEach(item=>{if(item!==exceptContainer){item.classList.remove("swiped");const otherInnerRow=item.querySelector(".ca-history-row, .subs-row, .row");otherInnerRow&&(otherInnerRow.style.transform="translateX(0px)")}})}document.querySelectorAll("#tx-list, #historyListContainer").forEach(txList=>{if("true"===txList.dataset.swipeInitialized)return;txList.dataset.swipeInitialized="true",txList.addEventListener("click",function(e){const isHistory=Boolean(e.target.closest("#historyListContainer")),deleteBtn=e.target.closest(".sub-delete-action");if(deleteBtn){e.stopPropagation();const container=deleteBtn.closest(".sub-swipe-container"),itemId=deleteBtn.getAttribute("data-id");return void(container&&(isHistory&&"function"==typeof deleteHistoryTx?deleteHistoryTx(itemId,container):isHistory||"function"!=typeof deleteTx||deleteTx(itemId,container)))}const editBtn=e.target.closest(".sub-edit-action");if(editBtn){e.stopPropagation();const container=editBtn.closest(".sub-swipe-container"),itemId=editBtn.getAttribute("data-id");return void(container&&(isHistory&&"function"==typeof editHistoryTx?editHistoryTx(itemId,container):isHistory||"function"!=typeof editTx||editTx(itemId,container)))}const rowItem=e.target.closest(".ca-history-row")||e.target.closest(".subs-row")||e.target.closest(".row");if(rowItem){const container=rowItem.closest(".sub-swipe-container");if(container){const isSwiped=container.classList.contains("swiped"),innerRow=container.querySelector(".ca-history-row, .subs-row, .row");if(closeAllSwipedRows(container),isSwiped){container.classList.remove("swiped"),innerRow&&(innerRow.style.transform="translateX(0px)");const delAct=container.querySelector(".sub-delete-action"),editAct=container.querySelector(".sub-edit-action");delAct&&(delAct.style.zIndex="1"),editAct&&(editAct.style.zIndex="1")}else{container.classList.add("swiped"),innerRow&&(innerRow.style.transform="translateX(-120px)");const delAct=container.querySelector(".sub-delete-action"),editAct=container.querySelector(".sub-edit-action");delAct&&(delAct.style.zIndex="3"),editAct&&(editAct.style.zIndex="3")}}}});let startX=0,currentX=0,activeRow=null,activeContainer=null;txList.addEventListener("touchstart",function(e){const row=e.target.closest(".ca-history-row")||e.target.closest(".subs-row")||e.target.closest(".row");row&&(activeRow=row,activeContainer=row.closest(".sub-swipe-container"),startX=e.touches[0].clientX,currentX=startX,activeRow&&(activeRow.style.transition="none"))},{passive:!0}),txList.addEventListener("touchmove",function(e){if(!activeRow)return;currentX=e.touches[0].clientX;const diffX=currentX-startX;activeContainer&&activeContainer.classList.add("swiping");if(diffX<0){const translateX=Math.max(diffX,-120);activeRow.style.transform=`translateX(${translateX}px)`}else if(activeContainer&&activeContainer.classList.contains("swiped")){const translateX=Math.min(-120+diffX,0);activeRow.style.transform=`translateX(${translateX}px)`}},{passive:!0}),txList.addEventListener("touchend",function(){if(!activeRow||!activeContainer)return;activeRow.style.transition="transform 0.2s ease";activeContainer.classList.remove("swiping");const diffX=currentX-startX;if(diffX<-30){closeAllSwipedRows(activeContainer),activeContainer.classList.add("swiped"),activeRow.style.transform="translateX(-120px)";const delAct=activeContainer.querySelector(".sub-delete-action"),editAct=activeContainer.querySelector(".sub-edit-action");delAct&&(delAct.style.zIndex="3"),editAct&&(editAct.style.zIndex="3")}else if(diffX>30||Math.abs(diffX)<=5){activeContainer.classList.remove("swiped"),activeRow.style.transform="translateX(0px)";const delAct=activeContainer.querySelector(".sub-delete-action"),editAct=activeContainer.querySelector(".sub-edit-action");delAct&&(delAct.style.zIndex="1"),editAct&&(editAct.style.zIndex="1")}activeRow=null,activeContainer=null})})});
 
     var accountsData = [];
-    function caLoadAccounts(){fetch(CA_CSV_BI+"&t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(text){var rows=text.trim().split("\n").filter(function(r){return r.trim()}),temporaryAccounts=[];rows.forEach(function(row,index){if(0!==index){var cols=caCSV(row),colA=(cols[0]||"").replace(/^"|"$/g,"").trim(),colB=(cols[1]||"").replace(/^"|"$/g,"").trim(),colC=caNum(cols[2]);colB&&!isNaN(colC)&&temporaryAccounts.push({icon:colA,account:colB,amount:colC})}}),accountsData=temporaryAccounts,initCardWidget(accountsData)}).catch(function(err){console.warn("ca-accounts:",err.message)})}
+    function caLoadAccounts(){fetch(CA_CSV_BI+"&t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(text){var rows=text.trim().split("\n").filter(function(r){return r.trim()}),temporaryAccounts=[];rows.forEach(function(row,index){if(0!==index){var cols=caCSV(row),colA=(cols[0]||"").replace(/^"|"$/g,"").trim(),colB=(cols[1]||"").replace(/^"|"$/g,"").trim(),colC=caNum(cols[2]);colB&&!isNaN(colC)&&temporaryAccounts.push({icon:colA,account:colB,amount:colC})}}),accountsData=temporaryAccounts,window.__walletAccts=temporaryAccounts,initCardWidget(accountsData)}).catch(function(err){console.warn("ca-accounts:",err.message)})}
     const EXCLUDED_FROM_TOTAL = ['SOCIAL', 'SALARY']; const exchangeRateVNDtoUSD = 26300; const CARD_OVERLAP_OFFSET = 30; 
     function initCardWidget(data){socialAccountData=data.find(acc=>"SOCIAL"===acc.account.toUpperCase()),salaryAccountData=data.find(acc=>"SALARY"===acc.account.toUpperCase());const validAccounts=data.filter(acc=>{const uppercaseName=acc.account.toUpperCase();return acc.amount>0&&!EXCLUDED_FROM_TOTAL.includes(uppercaseName)}),savingAccounts=validAccounts.filter(acc=>acc.account.toUpperCase().includes("SAVING")),piggyAccounts=validAccounts.filter(acc=>acc.account.toUpperCase().includes("PIGGY"));let otherAccounts=validAccounts.filter(acc=>{const uppercaseName=acc.account.toUpperCase();return!uppercaseName.includes("SAVING")&&!uppercaseName.includes("PIGGY")}),mergedSavingCard=null,accountsToMerge=[];validAccounts.length>4?accountsToMerge=[...savingAccounts,...piggyAccounts]:(accountsToMerge=savingAccounts,otherAccounts=[...otherAccounts,...piggyAccounts]),accountsToMerge.length>0&&(mergedSavingCard={...accountsToMerge[0],account:"Saving & Cash",amount:accountsToMerge.reduce((sum,acc)=>sum+acc.amount,0),_mergedAccounts:accountsToMerge}),cardsList=[...otherAccounts,...mergedSavingCard?[mergedSavingCard]:[]].sort((a,b)=>{const nameA=a.account.toUpperCase(),nameB=b.account.toUpperCase(),hasTpBankA=nameA.includes("TPBANK"),hasTpBankB=nameB.includes("TPBANK");return hasTpBankA&&hasTpBankB?b.amount-a.amount:hasTpBankA?-1:hasTpBankB?1:b.amount-a.amount}),totalBalanceVND=cardsList.reduce((sum,acc)=>sum+acc.amount,0),totalBalanceUSD=totalBalanceVND/exchangeRateVNDtoUSD,updateBalanceDisplay(),renderCards()}
     function toggleVisibility(){isBalanceHidden=!isBalanceHidden;document.getElementById("visibilityToggle").innerText=isBalanceHidden?"visibility_off":"visibility",updateBalanceDisplay(),renderCards()}
@@ -3344,6 +3344,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         }
 
         function fetchWatchlistData() {
+    var HEAT_ROWS = 6; // fixed heat-map height = 6 grid rows (3 rows of big tiles); change this number to resize
     var csvUrl = "sheet://csv?output=csv&gid=523826078&t=" + Date.now(),
         container = document.getElementById("watchlist-items-container"),
         heatmapContainer = document.getElementById("watchlist-view-heatmap-mode");
@@ -3351,6 +3352,9 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
     if (heatmapContainer) {
         heatmapContainer.style.gridTemplateColumns = "repeat(6, 1fr)";
         heatmapContainer.style.gridAutoRows = "42px";
+        heatmapContainer.style.gridTemplateRows = "repeat(" + HEAT_ROWS + ", 42px)";
+        heatmapContainer.style.height = (HEAT_ROWS * 42 + (HEAT_ROWS - 1) * 3 + 6) + "px";
+        heatmapContainer.style.overflow = "hidden";
         heatmapContainer.style.gridAutoFlow = "dense";
         heatmapContainer.style.gap = "3px";
         heatmapContainer.style.padding = "3px";
@@ -3484,7 +3488,7 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
             return b.absPct - a.absPct;
         });
 
-        var listHtml = "", heatmapHtml = "";
+        var listHtml = "", heatmapHtml = "", heatUsed = 0, heatCap = 6 * HEAT_ROWS;
 
         items.forEach(function (item, index) {
             var colorClass = item.isZero || item.isPositive ? "text-teal" : "text-pink";
@@ -3530,7 +3534,9 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 </div>
             `;
 
-            heatmapHtml += `
+            var spanM = /span (\d)[^;]*;[^;]*span (\d)/.exec(gridSpan), heatArea = spanM ? (+spanM[1]) * (+spanM[2]) : 1;
+            if (heatUsed + heatArea <= heatCap) heatUsed += heatArea; else heatArea = -1; // tile does not fit the fixed height -> table view only
+            if (heatArea > 0) heatmapHtml += `
                 <div style="${gridSpan} ${cellStyle} padding: 5px 7px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; cursor: pointer; border-radius: 6px; overflow: hidden; position: relative; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.08)'" onmouseout="this.style.filter='brightness(1)'" title="${item.symbol} - ${item.desc}">
                     <div style="display: flex; align-items: center; gap: 4px; overflow: hidden;">
                         <img src="${item.iconUrl}" style="width: ${iconSize}; height: ${iconSize}; object-fit: contain; border-radius: 50%; background: rgba(var(--k-255-255-255),0.92); padding: 1px; flex-shrink: 0;" onerror="this.src='https://via.placeholder.com/14'" />
@@ -5218,6 +5224,7 @@ function renderAccordion(portfolioGroups) {
         navTotalCostVnd = Object.values(donutCosts).reduce(function (s, v) {
             return s + v;
         }, 0);
+    window.__navHold = { total: navTotalBalVnd, pnl: navTotalPnlVnd, cost: navTotalCostVnd };
     var balEl = document.getElementById("total-profit-bal");
     if (balEl) balEl.textContent = navTotalBalVnd.toLocaleString() + "₫";
     var valEl = document.getElementById("total-profit-val");
