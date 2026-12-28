@@ -104,7 +104,7 @@
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         if (inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { // change between two adjacent months (e.g. a raise when Jan rolls into Feb)
             var di = inc - pinc;
-            body += '<div class="ov-line">' + bd("p", di > 0 ? "green" : "pink", di > 0 ? "graph-up-arrow" : "graph-down-arrow", (di > 0 ? "Thu nhập tăng " : "Thu nhập giảm ") + vnd(di, true) + " (" + pct(di / pinc * 100, 1) + ") vs " + pm3) + '</div>';
+            body += '<div class="ov-line">' + bd("p", di > 0 ? "green" : "pink", di > 0 ? "graph-up-arrow" : "graph-down-arrow", (di > 0 ? "Lương tăng " : "Thu nhập giảm ") + vnd(di, true) + " vs " + pm3) + '</div>';
         }
         if (cash != null) body += '<div class="ov-line big saved">Saved ' + bd("c", "yellow", "safe2-fill") + '<b class="ov-cnt huge" data-n="' + Math.round(cash) + '" data-fmt="vnd">' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "% kept") : "") + '</div>';
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
@@ -292,10 +292,10 @@
         modal.classList.add("ov-fitting"); // neutralise slide-in transforms while measuring
         root.querySelectorAll(".ov-panel").forEach(function (p) {
             var fs = 1.2; p.style.setProperty("--fs", fs);
-            for (var k = 0; k < 22; k++) {
-                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
+            for (var k = 0; k < 30; k++) {
+                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-blk"), function (b) { return b.scrollHeight > b.clientHeight + 1; }) || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
                 if (!over) break;
-                fs -= 0.04; if (fs < 0.55) break;
+                fs -= 0.03; if (fs < 0.45) break;
                 p.style.setProperty("--fs", fs.toFixed(2));
             }
         });
