@@ -93,8 +93,8 @@
 
     /* ---------- MONEY (3 cards) ---------- */
     /* ---------- Money group = one flat grid of "icon + figure" items (no cards, no pills) ---------- */
-    function it(ic, label, val, sub, cls) { // icon and text side by side; the small fill tag sits at the top-right of the big figure
-        return '<div class="ov-it ' + (cls || "") + '">' + ic + '<div class="ov-itx"><small>' + label + '</small><div class="ov-val"><b>' + val + '</b>' + (sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + esc(sub[0]) + '</span>' : "") + '</div></div></div>';
+    function it(ic, label, val, sub, cls) { // one inline run: LABEL + icon + figure (+ tag at the top-right of the figure)
+        return '<div class="ov-it ' + (cls || "") + '"><span class="ov-lb">' + label + '</span>' + ic + '<b>' + val + '</b>' + (sub && sub[0] ? '<span class="ov-tag ' + (sub[1] || "") + '">' + esc(sub[0]) + '</span>' : "") + '</div>';
     }
     function cnt(n, fmt) { return '<span class="ov-cnt" data-n="' + Math.round(n) + '"' + (fmt ? ' data-fmt="vnd"' : "") + '>' + (fmt ? vnd(n) : full(n)) + '</span>'; }
     function trio(items, n4) { return '<div class="ov-trio' + (n4 ? " n4" : "") + '">' + items.join("") + '</div>'; }
@@ -266,7 +266,7 @@
             st.spend = es[ei].amount; st.prev = es[ei - 1] ? es[ei - 1].amount : st.prev; st.perDay = st.spend / el; st.proj = st.spend / el * dim; st.any = true;
         }
         var money = [pBalance(st), pSpend(st, goal), pInvestAll()].filter(Boolean);
-        if (money.length) money = [blk("g16", '<div class="ov-grid">' + money.join("") + '</div>')];
+        if (money.length) money = [blk("g16", '<div class="ov-grid">' + money.join('<i class="ov-gap"></i>') + '</div>')];
         var rs = mineItems(), mini = rs.length > 0 && rs.length <= 2; // few calendar items -> fold them into another card
         var extra = mini ? '<div class="ov-sec">My calendar <em>14 ngày</em></div>' + mineLines(rs, 2) : "";
         var trip = tripCard(), econ = econCard(extra);
@@ -301,7 +301,7 @@
         root.querySelectorAll(".ov-panel").forEach(function (p) {
             var fs = p.querySelector(".ov-grid") ? 1.7 : 1.2; p.style.setProperty("--fs", fs);
             for (var k = 0; k < 60; k++) {
-                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-blk"), function (b) { return b.scrollHeight > b.clientHeight + 1; }) || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-itx b,.ov-itx small,.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
+                var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-blk"), function (b) { return b.scrollHeight > b.clientHeight + 1; }) || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-it b,.ov-lb,.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
                 if (!over) break;
                 fs -= 0.03; if (fs < 0.45) break;
                 p.style.setProperty("--fs", fs.toFixed(2));
