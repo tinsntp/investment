@@ -75,6 +75,12 @@
         var img = url && /^https?:/i.test(url) ? '<img src="' + esc(url) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "";
         return '<span class="ov-b ' + shape + ' ' + color + (img ? " img" : "") + '"><i class="bi bi-' + icon + '"></i>' + img + (text != null && text !== "" ? '<em>' + esc(text) + '</em>' : "") + '</span>';
     }
+    function stk(urls) { // overlapping bank icons
+        if (!urls.length) return bd("s", "black", "credit-card-2-front-fill");
+        return '<span class="ov-stk">' + urls.map(function (u) { return bd("c", "white", "bank2", "", u); }).join("") + '</span>';
+    }
+    function blk(cls, body, style) { return '<div class="ov-blk ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + '>' + body + '</div>'; }
+    function big(tone, blocks) { return '<div class="ov-panel bigcard t-' + tone + '">' + blocks.join("") + '</div>'; }
     function panel(tone, icon, title, body, cls, extraHead, style) {
         return '<div class="ov-panel t-' + tone + ' ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + '><div class="ov-ph">' + icon + '<span>' + title + '</span>' + (extraHead || "") + '</div><div class="ov-txt">' + body + '</div></div>';
     }
@@ -100,9 +106,10 @@
             var di = inc - pinc;
             body += '<div class="ov-line">' + bd("p", di > 0 ? "green" : "pink", di > 0 ? "graph-up-arrow" : "graph-down-arrow", (di > 0 ? "Thu nhập tăng " : "Thu nhập giảm ") + vnd(di, true) + " (" + pct(di / pinc * 100, 1) + ") vs " + pm3) + '</div>';
         }
-        if (inc) body += '<div class="ov-line">Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>Expense ' + bd("s", "pink", "basket-fill") + '<b>' + vnd(exp) + '</b></div>';
-        if (debt != null && cash != null) body += '<div class="ov-line">Debt ' + bd("s", "black", "credit-card-2-front-fill") + '<b>' + vnd(debt) + '</b>Cashflow ' + bd("s", "yellow", "safe2-fill") + '<b>' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "%") : "") + '</div>';
-        return panel("blue", bd("c", "white", "wallet2"), "Balance \u00b7 Month", body, "g10");
+        if (cash != null) body += '<div class="ov-line big saved">Saved ' + bd("c", "yellow", "safe2-fill") + '<b class="ov-cnt huge" data-n="' + Math.round(cash) + '" data-fmt="vnd">' + vnd(cash) + '</b>' + (inc ? bd("p", cash / inc >= 0.2 ? "yellow" : "pink", "percent", (cash / inc * 100).toFixed(0) + "% kept") : "") + '</div>';
+        var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
+        if (inc || debt != null) body += '<div class="ov-line">' + (inc ? 'Income ' + bd("c", "green", "piggy-bank-fill") + '<b>' + vnd(inc) + '</b>' : "") + (debt != null ? 'Debt ' + stk(banks) + '<b>' + vnd(debt) + '</b>' : "") + '</div>';
+        return blk("g12", body);
     }
     function pSpend(st, goal) {
         if (!st.any) return "";
@@ -115,7 +122,7 @@
         if (st.top.length) body += '<div class="ov-top3">' + st.top.slice(0, 3).map(function (c) {
             return '<div class="ov-t3">' + bd("c", "white", catIcon(c.name), "", c.icon) + '<span class="ov-t3n">' + esc(c.name) + '</span><b>' + vnd(c.sum) + '</b></div>';
         }).join("") + '</div>';
-        return panel("pink", bd("s", "white", "credit-card-fill"), "Spending \u00b7 Top", body, "g12");
+        return blk("g12", body);
     }
     function walletCash() {
         var a = window.__walletAccts; if (!a || !a.length) return null;
@@ -160,7 +167,7 @@
             var up = x.p >= 0;
             return bd("p", up ? "green" : "pink", up ? "caret-up-fill" : "caret-down-fill", x.s + " " + (x.pc != null ? pct(x.pc, 1) : vnd(x.p, true)), x.u);
         }).join("") + '</div>';
-        return panel("black", bd("c", "blue", "pie-chart-fill"), "Invest \u00b7 Markets", body, "g16");
+        return blk("g16", body);
     }
 
     /* ---------- AGENDA ---------- */
@@ -192,10 +199,10 @@
     }
     function econCard(extra) {
         var E = window.EconData, ico = bd("c", "white", "globe-americas"), now = new Date(), today = ymd(now), last = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
-        if (!E || !E.isLoaded()) return panel("orange", ico, "US economy", '<span class="mut">Đang tải lịch kinh tế Mỹ...</span>', "econ g14");
+        if (!E || !E.isLoaded()) return blk("g14", '<span class="mut">Đang tải lịch kinh tế Mỹ...</span>');
         var list = E.all().filter(function (e) { return e.date >= today && e.date <= last; }), cap = extra ? 3 : 5, show = list.slice(0, cap);
         var body = show.length ? show.map(function (e) { return econLine(e, today); }).join("") + (list.length > show.length ? '<div class="ov-line mut">+' + (list.length - show.length) + ' tin nữa trong 30 ngày</div>' : "") : '<div class="ov-line mut">Chưa có tin quan trọng trong 30 ngày tới</div>';
-        return panel("orange", ico, "US economy \u00b7 High", body + (extra || "") + '<div class="ov-note">Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', "econ econbg g14", "", econBg(show));
+        return blk("econ econbg g14", body + (extra || "") + '<div class="ov-note">US economy \u00b7 High \u00b7 Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', econBg(show));
     }
     function tripCard() {
         var all = window.__travelTrips ? window.__travelTrips() : [], now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -205,11 +212,11 @@
         var fm = function (d) { return d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3); };
         var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
         var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
-        var body = '<div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
+        var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + bd("p", ongoing ? "red" : "white", "hourglass-split", when) + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", vnd(t.total)) : "") + '</div>' +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
         var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
-        return panel("green", bd("c", "white", "airplane-fill"), "Trip", body, "trip g12", bd("p", ongoing ? "red" : "white", "hourglass-split", when), st);
+        return blk("trip g14", body, st);
     }
     function mineItems() {
         var ev = (window.__jpEventsBetween ? window.__jpEventsBetween(14) : []), im = iconMaps();
@@ -239,7 +246,7 @@
         }).join("");
     }
     function mineCard(rs) {
-        return panel("glass", bd("c", "orange", "calendar-event-fill"), "My calendar \u00b7 14 ngày", mineLines(rs, 5) + (rs.length > 5 ? '<div class="ov-line mut">+' + (rs.length - 5) + ' mục nữa</div>' : ""), "g10");
+        return blk("g10", '<div class="ov-sec">My calendar <em>14 ngày</em></div>' + mineLines(rs, 5) + (rs.length > 5 ? '<div class="ov-line mut">+' + (rs.length - 5) + ' mục nữa</div>' : ""));
     }
 
     /* ---------- assemble ---------- */
@@ -256,12 +263,12 @@
         var extra = mini ? '<div class="ov-sec">My calendar <em>14 ngày</em></div>' + mineLines(rs, 2) : "";
         var trip = tripCard(), econ = econCard(extra);
         var agenda = [econ, trip, !mini && rs.length ? mineCard(rs) : ""].filter(Boolean);
-        if (!money.length) money = [panel("glass", bd("c", "white", "hourglass-split"), "Loading", '<span class="mut">Đang tải dữ liệu...</span>')];
+        if (!money.length) money = [blk("", '<span class="mut">Đang tải dữ liệu...</span>')];
         var top = '<div class="ov-top"><div><div class="ov-date">' + DOW[now.getDay()] + ' \u00b7 ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</div><h1>Overview</h1></div>' +
             '<div class="ov-my"><b>' + MONTHS[now.getMonth()] + '</b><span>' + now.getFullYear() + '</span></div>' +
             '<button class="ov-x" type="button" data-ov="close" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>';
-        var groups = [{ title: 'Money &amp; Invest' + bd("s", "pink", "cash-coin"), cards: money }];
-        if (agenda.length) groups.push({ title: 'Agenda' + bd("s", "orange", "calendar-week-fill"), cards: agenda });
+        var groups = [{ title: 'Money &amp; Invest' + bd("s", "pink", "cash-coin"), cards: [big("blue", money)] }];
+        if (agenda.length) groups.push({ title: 'Agenda' + bd("s", "orange", "calendar-week-fill"), cards: [big("dark", agenda)] });
         return '<div class="ov-bg"><i></i><i></i><i></i></div>' + top + row(groups);
     }
 
@@ -284,7 +291,7 @@
     function fit(root) {
         modal.classList.add("ov-fitting"); // neutralise slide-in transforms while measuring
         root.querySelectorAll(".ov-panel").forEach(function (p) {
-            var fs = p.classList.contains("trip") ? 1.5 : 1.2; p.style.setProperty("--fs", fs);
+            var fs = 1.2; p.style.setProperty("--fs", fs);
             for (var k = 0; k < 22; k++) {
                 var over = p.scrollHeight > p.clientHeight + 1 || Array.prototype.some.call(p.querySelectorAll(".ov-line:not(.wrapok),.ov-ph,.ov-evm b,.ov-evm small"), function (e) { return e.scrollWidth > e.clientWidth + 1; });
                 if (!over) break;
