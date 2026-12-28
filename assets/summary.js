@@ -477,7 +477,7 @@
     };
     Row.prototype.start = function (idx, quiet) {
         var self = this; this.i = Math.min(idx || 0, this.n - 1); this.only(this.i);
-        if (quiet) { setIn(this.cards()[this.i], true); this.mark(); this.schedule(DWELL); return; } // data refresh: show the same card instantly, no replay
+        if (quiet) { randBands(this.cards()[this.i]); setIn(this.cards()[this.i], true); this.mark(); this.schedule(DWELL); return; } // data refresh: show the same card instantly, no replay
         setTimeout(function () { if (!self.alive) return; self.activate(); self.schedule(DWELL + self.startDelay); }, 250 + this.startDelay * 0.15);
     };
     Row.prototype.stop = function () { this.alive = false; clearTimeout(this.t); };
