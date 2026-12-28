@@ -2099,3 +2099,13 @@ body.det-alt #col-hdr,body.det-alt #cat-list{display:none!important}
 .ov-blk.trip .ov-line:not(.wrapok){font-size:1.12em}
 .ov-blk.trip .ov-b em{font-size:.8em}
 .ov-blk .ov-bar{background:rgba(255,255,255,.28)}
+/* holiday popup: view toggle next to the month dropdown, icon chips, blinking date cell for held dividend symbols */
+.jp-topbar-left .jpf-seg{margin-left:2px}
+.jpf-ic{width:16px;height:16px;object-fit:contain;border-radius:50%;flex:0 0 auto;font-size:14px;line-height:16px;display:inline-block;text-align:center;color:var(--c)}
+img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
+.jpf-chip.off .jpf-ic{filter:grayscale(1);opacity:.55}
+.jp-cal-cell.is-held-div{animation:jpHeld 1.3s ease-in-out infinite}
+.jp-cal-cell.is-held-div .jp-cal-daynum{animation:jpHeldN 1.3s ease-in-out infinite}
+@keyframes jpHeld{0%,100%{box-shadow:inset 0 0 0 0 rgba(45,212,191,0)}50%{box-shadow:inset 0 0 0 3px rgba(45,212,191,.9),inset 0 0 18px rgba(45,212,191,.55)}}
+@keyframes jpHeldN{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.jp-cal-cell.is-held-div,.jp-cal-cell.is-held-div .jp-cal-daynum{animation:none}}

@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.100";
+      const APP_VERSION = "v1.101";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9405,14 +9405,21 @@ outgoingPane.style.transform = 'translateX(100%)';
         return c;
     }
 
+    const JPF_BI = { holiday: "flag-fill", pto: "airplane-fill", birthday: "gift-fill", economic: "graph-up-arrow", dividend: "cash-coin", event: "star-fill" };
+    function jpfIcon(g) {
+        const u = { holiday: ICON_MAP.holiday, pto: ICON_MAP.pto, birthday: ICON_MAP.birthday, economic: ICON_MAP.economic, event: ICON_MAP.event }[g];
+        return u && /^https?:/i.test(u) ? `<img class="jpf-ic" src="${u}" alt="" onerror="this.outerHTML='<i class=&quot;bi bi-${JPF_BI[g]} jpf-ic&quot;></i>'">` : `<i class="bi bi-${JPF_BI[g]} jpf-ic"></i>`;
+    }
+    function syncViewSeg() { document.querySelectorAll("#jpf-seg [data-jpf-view]").forEach(b => b.classList.toggle("on", b.dataset.jpfView === viewMode)); }
+    function isHeldSymbol(code) { const u = String(code || "").toUpperCase(); return (window.currentPortfolioGroups || []).some(g => String(g.symbol || "").toUpperCase() === u && !/close/i.test(g.status || "")); }
     function renderFilterBar() {
+        syncViewSeg();
         const bar = document.getElementById("jpf-bar"); if (!bar) return;
         const y = splitM(currentAbsMonth).y, key = [y, viewMode, JSON.stringify(jpfOff), jpfDataVer].join("|");
         if (key === jpfBarKey) return;
         jpfBarKey = key;
         const c = yearCounts(y);
-        bar.innerHTML = `<div class="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" class="${viewMode === "month" ? "on" : ""}" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" class="${viewMode === "year" ? "on" : ""}" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button></div>` +
-            JPF_GROUPS.map(g => `<button type="button" class="jpf-chip${jpfOff[g[0]] ? " off" : ""}" data-jpf-g="${g[0]}" style="--c:${g[2]}" title="${g[1]} (${y})"><i class="dot"></i>${g[1]}<b>${c[g[0]] || 0}</b></button>`).join("");
+        bar.innerHTML = JPF_GROUPS.map(g => `<button type="button" class="jpf-chip${jpfOff[g[0]] ? " off" : ""}" data-jpf-g="${g[0]}" style="--c:${g[2]}" title="${g[1]} (${y})">${jpfIcon(g[0])}${g[1]}<b>${c[g[0]] || 0}</b></button>`).join("");
     }
 
     function renderYear(y, focusAbs) {
@@ -9467,7 +9474,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                             </button>
                             <div class="jp-month-dd-menu" id="jp-month-dd-menu" role="menu"></div>
                         </div>
-                        <div class="jp-topbar-summary" id="jp-topbar-summary"></div>
+                        <div class="jpf-seg" id="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button></div>
                     </div>
                     <div class="jp-cal-nav-group">
                         <button type="button" class="jp-cal-btn" id="jp-prev-month" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
@@ -9492,6 +9499,8 @@ outgoingPane.style.transform = 'translateX(100%)';
         document.getElementById("jp-close-cal").addEventListener("click", closePopup);
         document.getElementById("jp-prev-month").addEventListener("click", () => goToAbsMonth(Math.max(allMonths()[0] ?? currentAbsMonth, currentAbsMonth - (viewMode === "year" ? 12 : 1))));
         document.getElementById("jp-next-month").addEventListener("click", () => { const m = allMonths(); goToAbsMonth(Math.min(m.at(-1) ?? currentAbsMonth, currentAbsMonth + (viewMode === "year" ? 12 : 1))); });
+        document.getElementById("jpf-seg").addEventListener("click", e => { const sg = e.target.closest("[data-jpf-view]"); if (sg) setViewMode(sg.dataset.jpfView); });
+        syncViewSeg();
         document.getElementById("jpf-bar").addEventListener("click", e => {
             const sg = e.target.closest("[data-jpf-view]"), ch = e.target.closest("[data-jpf-g]");
             if (sg) setViewMode(sg.dataset.jpfView);
@@ -9633,6 +9642,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         }
         const host = document.getElementById("jp-cal-notice");
         if (!host) return;
+        host.style.display = "none"; host.innerHTML = ""; return; // upcoming list hidden: held dividend symbols blink on their date cell instead
         if (!list.length) { host.style.display = "none"; host.innerHTML = ""; return; }
         host.style.display = "";
         host.innerHTML = `<div class="jp-notice-h"><i class="bi bi-bell-fill"></i> Upcoming <b>${list.length}</b></div><div class="jp-notice-list">` + list.map((x, i) => {
@@ -10106,6 +10116,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                 if (bgImg) { cell.classList.add("has-bg-img"); cell.style.backgroundImage = `url("${bgImg}")`; }
                 const tag = document.createElement("div"); tag.className = "jp-cal-tag";
                 const realIt = c.holidays.filter(it => !it.div), divIt = c.holidays.filter(it => it.div), codes = [...new Set(divIt.map(it => it.code))];
+                if (codes.some(isHeldSymbol)) cell.classList.add("is-held-div");
                 tag.innerHTML = realIt.map(it => (it.icon ? `<i class="bi bi-${it.icon}"></i> ` : "") + escAttr(it.name)).join(" • ") + (divIt.length ? (realIt.length ? " • " : "") + '<i class="bi bi-cash-coin"></i> ' + escAttr(codes.join(", ")) : "");
                 cell.appendChild(tag);
                 cell.addEventListener("mouseenter", () => { userHoveredDetail = true; renderDetailBox(c.holidays, absM); });
