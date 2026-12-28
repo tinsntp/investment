@@ -135,7 +135,7 @@
         var used = goal > 0 ? st.spend / goal * 100 : 0, over = goal > 0 && st.spend > goal;
         var dlt = st.prev ? (st.spend - st.prev) / st.prev * 100 : null, pm = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3);
         var o = it(bd("s", "black", "receipt"), "Spending", cnt(st.spend, 1), goal ? [esc(used.toFixed(0) + "% budget"), over ? "dn" : "up"] : null, "title");
-        var cmp = dlt != null ? it(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), "vs " + pm, ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""], "title") : "";
+        var cmp = dlt != null ? xit(bd("c", dlt <= 0 ? "green" : "orange", "arrow-" + (dlt <= 0 ? "down" : "up") + "-right"), ar(-dlt, Math.abs(dlt).toFixed(0) + "%"), [esc(vnd(st.perDay) + "/day"), ""], "vs " + pm, 2.2, 1.7, "cat") : "";
         var mx3 = st.top[0] ? st.top[0].sum : 1;
         var cat = function (c, n) {
             var cd = c.prev > 0 ? (c.sum - c.prev) / c.prev * 100 : null;
