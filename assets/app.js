@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.99";
+      const APP_VERSION = "v2.00";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9465,7 +9465,7 @@ outgoingPane.style.transform = 'translateX(100%)';
 
     function yearCounts(y) {
         const c = {};
-        for (let m = 0; m < 12; m++) { const days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) (holidaysByDate[dKey(y, m, d)] || []).forEach(it => { const g = groupOf(it); c[g] = (c[g] || 0) + 1; }); }
+        for (let m = 0; m < 12; m++) { const days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) (holidaysByDate[dKey(y, m, d)] || []).forEach(it => { const g = groupOf(it); if (g === "dividend" && !isHeldSymbol(it.code)) return; if (g === "holiday" && !/^\s*(vietnam|viet nam|vn)\s*$/i.test(it.location || "")) return; c[g] = (c[g] || 0) + 1; }); }
         return c;
     }
 
