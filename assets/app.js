@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.96";
+      const APP_VERSION = "v1.97";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3355,9 +3355,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         heatmapContainer.style.gridTemplateRows = "repeat(" + HEAT_ROWS + ", 42px)";
         heatmapContainer.style.height = (HEAT_ROWS * 42 + (HEAT_ROWS - 1) * 3 + 6) + "px";
         heatmapContainer.style.overflow = "hidden";
-        heatmapContainer.style.gridAutoFlow = "dense";
-        heatmapContainer.style.gap = "3px";
-        heatmapContainer.style.padding = "3px";
+        heatmapContainer.style.position = "relative";
+        heatmapContainer.style.padding = "0";
         heatmapContainer.style.borderRadius = "14px";
     }
 
@@ -3489,32 +3488,12 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         });
 
         var listHtml = "", heatmapHtml = "", heatUsed = 0, heatCap = 6 * HEAT_ROWS;
-        // tile sizes: big tiles for big movers, but shrink the biggest ones until EVERY symbol fits the fixed height
-        var spans = items.map(function (it, i) {
-            if (i === 0 && it.absPct >= 2.0) return [3, 2];
-            if (it.absPct >= 3.0 && i < 4) return [2, 2];
-            if (it.absPct >= 1.2) return [2, 1];
-            return [i % 3 === 0 ? 2 : 1, 1];
-        });
-        var area = function (sp) { return sp[0] * sp[1]; }, total = spans.reduce(function (s0, sp) { return s0 + area(sp); }, 0);
-        while (total > heatCap) {
-            var bi = -1, ba = 1;
-            spans.forEach(function (sp, i) { if (area(sp) > ba || (area(sp) === ba && ba > 1 && bi >= 0 && items[i].absPct < items[bi].absPct)) { ba = area(sp); bi = i; } });
-            if (bi < 0) break; // everything is already 1x1
-            var sp0 = spans[bi]; total -= area(sp0);
-            spans[bi] = sp0[0] === 3 ? [2, 2] : sp0[1] === 2 ? [2, 1] : [1, 1];
-            total += area(spans[bi]);
-        }
-
+        var heatCells = [];
         items.forEach(function (item, index) {
             var colorClass = item.isZero || item.isPositive ? "text-teal" : "text-pink";
             var changeSign = item.isZero ? "" : item.isPositive ? "+" : "-";
             var cellStyle = getHeatCellStyle(item);
-            var sp = spans[index], gridSpan = "grid-column: span " + sp[0] + "; grid-row: span " + sp[1] + ";", iconSize, symSize, priceSize, pctSize;
-            if (sp[0] === 3) { iconSize = "22px"; symSize = "14px"; priceSize = "11px"; pctSize = "14px"; }
-            else if (sp[1] === 2) { iconSize = "18px"; symSize = "12px"; priceSize = "10px"; pctSize = "12px"; }
-            else if (sp[0] === 2) { iconSize = "16px"; symSize = "11px"; priceSize = "9.5px"; pctSize = "11px"; }
-            else { iconSize = "12px"; symSize = "9px"; priceSize = "8px"; pctSize = "9px"; }
+            heatCells.push({ item: item, sign: changeSign, style: cellStyle });
 
             listHtml += `
                 <div class="tv-item-row">
@@ -3537,22 +3516,34 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                   </div>
                 </div>
             `;
-
-            var spanM = /span (\d)[^;]*;[^;]*span (\d)/.exec(gridSpan), heatArea = spanM ? (+spanM[1]) * (+spanM[2]) : 1;
-            if (heatUsed + heatArea <= heatCap) heatUsed += heatArea; else heatArea = -1; // tile does not fit the fixed height -> table view only
-            if (heatArea > 0) heatmapHtml += `
-                <div style="${gridSpan} ${cellStyle} padding: 5px 7px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; cursor: pointer; border-radius: 6px; overflow: hidden; position: relative; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.08)'" onmouseout="this.style.filter='brightness(1)'" title="${item.symbol} - ${item.desc}">
-                    <div style="display: flex; align-items: center; gap: 4px; overflow: hidden;">
-                        <img src="${item.iconUrl}" style="width: ${iconSize}; height: ${iconSize}; object-fit: contain; border-radius: 50%; background: rgba(var(--k-255-255-255),0.92); padding: 1px; flex-shrink: 0;" onerror="this.src='https://via.placeholder.com/14'" />
-                        <span style="font-weight: 800; color: rgb(var(--k-255-255-255)); font-size: ${symSize}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.symbol}</span><span class="dvd-slot sm abs" data-dvd-max="1" data-dvd-slot="${item.symbol}"></span>
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 0px; align-items: flex-end; text-align: right; white-space: nowrap;">
-                        <span style="font-size: ${priceSize}; font-weight: 600; color: rgba(var(--k-255-255-255),0.88); line-height: 1.05;">${item.price}</span>
-                        <span style="font-size: ${pctSize}; font-weight: 800; color: rgb(var(--k-255-255-255)); line-height: 1.15;">${changeSign}${item.absPct.toFixed(2)}%</span>
-                    </div>
-                </div>
-            `;
         });
+
+        // heat-map = treemap: tile area is proportional to |change %| (every symbol shown), content shrinks with the tile
+        (function () {
+            var BW = Math.max(240, (heatmapContainer && heatmapContainer.clientWidth) || 360) - 6, BH = HEAT_ROWS * 42 + (HEAT_ROWS - 1) * 3 + 6 - 6, rest = [], tot = 0;
+            heatCells.forEach(function (c, i) { var w = Math.max(c.item.absPct, 0.25) + 0.45; rest.push({ w: w, i: i }); tot += w; });
+            rest.sort(function (x, y) { return y.w - x.w; });
+            rest.forEach(function (r) { r.w = r.w / tot * BW * BH; });
+            var X = 0, Y = 0, W = BW, H = BH, out = [];
+            while (rest.length) {
+                var shortS = Math.min(W, H), row = [], sum = 0, best = Infinity;
+                var worst = function (r, sm) { var mx = r[0].w, mn = r[r.length - 1].w; return Math.max(shortS * shortS * mx / (sm * sm), sm * sm / (shortS * shortS * mn)); };
+                while (rest.length) { var t = rest[0], nr = row.concat([t]), ns = sum + t.w, wst = worst(nr, ns); if (row.length && wst > best) break; row = nr; sum = ns; best = wst; rest.shift(); }
+                if (W >= H) { var cw = sum / H, cy = Y; row.forEach(function (a2) { var ch = a2.w / cw; out.push({ i: a2.i, x: X, y: cy, w: cw, h: ch }); cy += ch; }); X += cw; W -= cw; }
+                else { var rh = sum / W, cx = X; row.forEach(function (a2) { var rw = a2.w / rh; out.push({ i: a2.i, x: cx, y: Y, w: rw, h: rh }); cx += rw; }); Y += rh; H -= rh; }
+            }
+            var tiles = out.map(function (o) {
+                var c = heatCells[o.i], it = c.item, pc = c.sign + it.absPct.toFixed(2) + "%", w = o.w, h = o.h, tier = (w >= 100 && h >= 70) ? 3 : (w >= 78 && h >= 44) ? 2 : (w >= 52 && h >= 32) ? 1 : 0;
+                var isz = Math.round(Math.max(9, Math.min(tier === 3 ? 22 : tier === 2 ? 16 : 14, h * 0.4, w * 0.45))), pos = "left:" + (o.x / BW * 100).toFixed(3) + "%;top:" + (o.y / BH * 100).toFixed(3) + "%;width:" + (o.w / BW * 100).toFixed(3) + "%;height:" + (o.h / BH * 100).toFixed(3) + "%;";
+                var img = '<img src="' + it.iconUrl + '" style="width:' + isz + 'px;height:' + isz + 'px;object-fit:contain;border-radius:50%;background:rgba(var(--k-255-255-255),0.92);padding:1px;flex-shrink:0;" onerror="this.src=\'https://via.placeholder.com/14\'" />';
+                var pf = tier === 3 ? 14 : tier === 2 ? 11 : tier === 1 ? 10 : Math.max(7, Math.min(10, w / 5.2)), inner;
+                if (tier >= 1) inner = '<div style="display:flex;align-items:center;gap:4px;overflow:hidden;">' + img + '<span style="font-weight:800;color:rgb(var(--k-255-255-255));font-size:' + (tier === 3 ? 14 : tier === 2 ? 11 : 9.5) + 'px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + it.symbol + '</span>' + (tier >= 2 ? '<span class="dvd-slot sm abs" data-dvd-max="1" data-dvd-slot="' + it.symbol + '"></span>' : "") + '</div>' +
+                    '<div style="display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;">' + (tier >= 2 ? '<span style="font-size:' + (tier === 3 ? 11 : 9.5) + 'px;font-weight:600;color:rgba(var(--k-255-255-255),0.88);line-height:1.05;">' + it.price + '</span>' : "") + '<span style="font-size:' + pf + 'px;font-weight:800;color:rgb(var(--k-255-255-255));line-height:1.15;">' + pc + '</span></div>';
+                else inner = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:100%;">' + img + '<span style="font-size:' + pf.toFixed(1) + 'px;font-weight:800;color:rgb(var(--k-255-255-255));line-height:1;white-space:nowrap;">' + pc + '</span></div>';
+                return '<div style="position:absolute;' + pos + 'padding:1.5px;box-sizing:border-box;"><div style="' + c.style + ' width:100%;height:100%;padding:' + (tier >= 1 ? "4px 6px" : "2px 1px") + ';display:flex;flex-direction:column;justify-content:' + (tier >= 1 ? "space-between" : "center") + ';box-sizing:border-box;cursor:pointer;border-radius:6px;overflow:hidden;position:relative;transition:filter 0.15s;" onmouseover="this.style.filter=\'brightness(1.08)\'" onmouseout="this.style.filter=\'brightness(1)\'" title="' + it.symbol + ' - ' + it.desc + '">' + inner + '</div></div>';
+            });
+            heatmapHtml = '<div style="position:absolute;inset:3px;">' + tiles.join("") + '</div>';
+        })();
 
         if (container) container.innerHTML = listHtml || '<div style="text-align:center; color: #94a3b8; padding: 20px;">No watchlist items found.</div>';
         if (heatmapContainer) heatmapContainer.innerHTML = heatmapHtml || '<div style="text-align:center; color: #f43f5e; padding: 20px; grid-column: 1 / -1;">Failed to load heatmap.</div>';
