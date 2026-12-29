@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.94";
+      const APP_VERSION = "v1.95";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3489,28 +3489,32 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
         });
 
         var listHtml = "", heatmapHtml = "", heatUsed = 0, heatCap = 6 * HEAT_ROWS;
+        // tile sizes: big tiles for big movers, but shrink the biggest ones until EVERY symbol fits the fixed height
+        var spans = items.map(function (it, i) {
+            if (i === 0 && it.absPct >= 2.0) return [3, 2];
+            if (it.absPct >= 3.0 && i < 4) return [2, 2];
+            if (it.absPct >= 1.2) return [2, 1];
+            return [i % 3 === 0 ? 2 : 1, 1];
+        });
+        var area = function (sp) { return sp[0] * sp[1]; }, total = spans.reduce(function (s0, sp) { return s0 + area(sp); }, 0);
+        while (total > heatCap) {
+            var bi = -1, ba = 1;
+            spans.forEach(function (sp, i) { if (area(sp) > ba || (area(sp) === ba && ba > 1 && bi >= 0 && items[i].absPct < items[bi].absPct)) { ba = area(sp); bi = i; } });
+            if (bi < 0) break; // everything is already 1x1
+            var sp0 = spans[bi]; total -= area(sp0);
+            spans[bi] = sp0[0] === 3 ? [2, 2] : sp0[1] === 2 ? [2, 1] : [1, 1];
+            total += area(spans[bi]);
+        }
 
         items.forEach(function (item, index) {
             var colorClass = item.isZero || item.isPositive ? "text-teal" : "text-pink";
             var changeSign = item.isZero ? "" : item.isPositive ? "+" : "-";
             var cellStyle = getHeatCellStyle(item);
-
-            // Giới hạn span gọn để không đội chiều cao khi có nhiều mã % lớn
-            var gridSpan = "", iconSize = "14px", symSize = "10px", priceSize = "9px", pctSize = "10px";
-
-            if (index === 0 && item.absPct >= 2.0) {
-                gridSpan = "grid-column: span 3; grid-row: span 2;";
-                iconSize = "22px"; symSize = "14px"; priceSize = "11px"; pctSize = "14px";
-            } else if (item.absPct >= 3.0 && index < 4) {
-                gridSpan = "grid-column: span 2; grid-row: span 2;";
-                iconSize = "18px"; symSize = "12px"; priceSize = "10px"; pctSize = "12px";
-            } else if (item.absPct >= 1.2) {
-                gridSpan = "grid-column: span 2; grid-row: span 1;";
-                iconSize = "16px"; symSize = "11px"; priceSize = "9.5px"; pctSize = "11px";
-            } else {
-                gridSpan = index % 3 === 0 ? "grid-column: span 2; grid-row: span 1;" : "grid-column: span 1; grid-row: span 1;";
-                iconSize = "14px"; symSize = "10px"; priceSize = "9px"; pctSize = "10px";
-            }
+            var sp = spans[index], gridSpan = "grid-column: span " + sp[0] + "; grid-row: span " + sp[1] + ";", iconSize, symSize, priceSize, pctSize;
+            if (sp[0] === 3) { iconSize = "22px"; symSize = "14px"; priceSize = "11px"; pctSize = "14px"; }
+            else if (sp[1] === 2) { iconSize = "18px"; symSize = "12px"; priceSize = "10px"; pctSize = "12px"; }
+            else if (sp[0] === 2) { iconSize = "16px"; symSize = "11px"; priceSize = "9.5px"; pctSize = "11px"; }
+            else { iconSize = "12px"; symSize = "9px"; priceSize = "8px"; pctSize = "9px"; }
 
             listHtml += `
                 <div class="tv-item-row">
