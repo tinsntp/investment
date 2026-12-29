@@ -266,7 +266,11 @@
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", full(t.total) + " \u20ab").replace("ov-b p green", "ov-b p green ov-totb") : "") + '</div>' +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
         var pics = []; // pictures of the places to stay (hotel / accommodation rows of the trip), one picked at random
-        (t.activities || []).forEach(function (a) { if (a.category && /hotel|accommodation/i.test(a.category)) [a.coverUrl, a.icon].forEach(function (u) { if (/^https?:/i.test(u || "") && pics.indexOf(u) < 0) pics.push(u); }); });
+        (t.activities || []).forEach(function (a) { // the hotel photos are links pasted in the Notes of the hotel / accommodation rows
+            if (!a.category || !/hotel|accommodation|homestay|resort|stay/i.test(a.category)) return;
+            (String(a.notes || "").match(/https?:\/\/[^\s"'<>]+/g) || []).forEach(function (u) { if (pics.indexOf(u) < 0 && (/\.(jpe?g|png|webp)(\?|$)/i.test(u) || /bstatic|agoda|tripadvisor|hotelImages|\/images?\//i.test(u))) pics.push(u); });
+            if (/^https?:/i.test(a.coverUrl || "") && pics.indexOf(a.coverUrl) < 0) pics.push(a.coverUrl);
+        });
         var cv = pics.length ? pics[Math.floor(Math.random() * pics.length)] : t.cover;
         var st = /^https?:/i.test(cv || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(cv).replace(/"/g, "'") + ")" : "";
         return blk("trip g14", body, st);
