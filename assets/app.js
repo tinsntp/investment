@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.97";
+      const APP_VERSION = "v1.98";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -3539,8 +3539,8 @@ function renderStructuredTable(points){var tbody=document.getElementById("table-
                 var pf = tier === 3 ? 14 : tier === 2 ? 11 : tier === 1 ? 10 : Math.max(7, Math.min(10, w / 5.2)), inner;
                 if (tier >= 1) inner = '<div style="display:flex;align-items:center;gap:4px;overflow:hidden;">' + img + '<span style="font-weight:800;color:rgb(var(--k-255-255-255));font-size:' + (tier === 3 ? 14 : tier === 2 ? 11 : 9.5) + 'px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + it.symbol + '</span>' + (tier >= 2 ? '<span class="dvd-slot sm abs" data-dvd-max="1" data-dvd-slot="' + it.symbol + '"></span>' : "") + '</div>' +
                     '<div style="display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;">' + (tier >= 2 ? '<span style="font-size:' + (tier === 3 ? 11 : 9.5) + 'px;font-weight:600;color:rgba(var(--k-255-255-255),0.88);line-height:1.05;">' + it.price + '</span>' : "") + '<span style="font-size:' + pf + 'px;font-weight:800;color:rgb(var(--k-255-255-255));line-height:1.15;">' + pc + '</span></div>';
-                else inner = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:100%;">' + img + '<span style="font-size:' + pf.toFixed(1) + 'px;font-weight:800;color:rgb(var(--k-255-255-255));line-height:1;white-space:nowrap;">' + pc + '</span></div>';
-                return '<div style="position:absolute;' + pos + 'padding:1.5px;box-sizing:border-box;"><div style="' + c.style + ' width:100%;height:100%;padding:' + (tier >= 1 ? "4px 6px" : "2px 1px") + ';display:flex;flex-direction:column;justify-content:' + (tier >= 1 ? "space-between" : "center") + ';box-sizing:border-box;cursor:pointer;border-radius:6px;overflow:hidden;position:relative;transition:filter 0.15s;" onmouseover="this.style.filter=\'brightness(1.08)\'" onmouseout="this.style.filter=\'brightness(1)\'" title="' + it.symbol + ' - ' + it.desc + '">' + inner + '</div></div>';
+                else inner = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:100%;">' + img + (w >= 38 ? '<span style="font-size:' + pf.toFixed(1) + 'px;font-weight:800;color:rgb(var(--k-255-255-255));line-height:1;white-space:nowrap;">' + (w < 46 ? c.sign + it.absPct.toFixed(1) + '%' : pc) + '</span>' : "") + '</div>';
+                return '<div style="position:absolute;' + pos + 'padding:1.5px;box-sizing:border-box;"><div style="' + c.style + ' width:100%;height:100%;padding:' + (tier >= 1 ? "4px 6px" : "2px 1px") + ';display:flex;flex-direction:column;justify-content:' + (tier >= 1 ? "space-between" : "center") + ';box-sizing:border-box;cursor:pointer;border-radius:6px;overflow:hidden;position:relative;transition:filter 0.15s;" onmouseover="this.style.filter=\'brightness(1.08)\'" onmouseout="this.style.filter=\'brightness(1)\'" title="' + it.symbol + ' ' + pc + ' - ' + it.desc + '">' + inner + '</div></div>';
             });
             heatmapHtml = '<div style="position:absolute;inset:3px;">' + tiles.join("") + '</div>';
         })();
