@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.98";
+      const APP_VERSION = "v1.99";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9542,7 +9542,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                             </button>
                             <div class="jp-month-dd-menu" id="jp-month-dd-menu" role="menu"></div>
                         </div>
-                        <div class="jpf-seg" id="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button></div>
+                        <div class="jpf-seg" id="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button></div><button type="button" class="jpf-today" id="jpf-today" title="Go to today">Today</button>
                     </div>
                     <div class="jp-cal-nav-group">
                         <button type="button" class="jp-cal-btn" id="jp-prev-month" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
@@ -9567,6 +9567,10 @@ outgoingPane.style.transform = 'translateX(100%)';
         document.getElementById("jp-close-cal").addEventListener("click", closePopup);
         document.getElementById("jp-prev-month").addEventListener("click", () => goToAbsMonth(Math.max(allMonths()[0] ?? currentAbsMonth, currentAbsMonth - (viewMode === "year" ? 12 : 1))));
         document.getElementById("jp-next-month").addEventListener("click", () => { const m = allMonths(); goToAbsMonth(Math.min(m.at(-1) ?? currentAbsMonth, currentAbsMonth + (viewMode === "year" ? 12 : 1))); });
+        document.getElementById("jpf-today").addEventListener("click", () => {
+            const k = dKey(NOW_Y, NOW_M, NOW_D); selDayKey = k; userHoveredDetail = true; goToAbsMonth(NOW_ABS);
+            const l = visList(k); showDayFooter(NOW_Y, NOW_M, NOW_D, l, NOW_ABS); window.playHolidayEffects(l);
+        });
         document.getElementById("jpf-seg").addEventListener("click", e => { const sg = e.target.closest("[data-jpf-view]"); if (sg) setViewMode(sg.dataset.jpfView); });
         syncViewSeg();
         document.getElementById("jpf-bar").addEventListener("click", e => {
