@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.95";
+      const APP_VERSION = "v1.96";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10382,6 +10382,12 @@ outgoingPane.style.transform = 'translateX(100%)';
                 if (sg.length > 1) g += '<polyline fill="none" stroke="' + s.c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>';
             });
             s.v.forEach(function (v, i) { if (v != null && (n <= 40 || i === n - 1)) g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 40 ? 2.6 : 3) + '" fill="' + s.c + '"><title>' + dlab(labels[i]) + ': ' + o.fy(v) + '</title></circle>'; });
+            (function () { // live marker: pulsing ring + solid dot on the latest point of the series
+                var li = -1; s.v.forEach(function (v, i) { if (v != null) li = i; }); if (li < 0) return;
+                var lx = X(li).toFixed(1), ly = Y(s.v[li]).toFixed(1);
+                g += '<circle cx="' + lx + '" cy="' + ly + '" r="4" fill="' + s.c + '" opacity=".55"><animate attributeName="r" values="4;11;4" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0;.55" dur="1.8s" repeatCount="indefinite"/></circle>' +
+                    '<circle cx="' + lx + '" cy="' + ly + '" r="3.6" fill="' + s.c + '" stroke="#fff" stroke-width="1.4"/>';
+            })();
         });
         // ----- high / low markers with collision-free label placement -----
         var marks = [];
