@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.77";
+      const APP_VERSION = "v1.78";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9422,7 +9422,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         bar.innerHTML = JPF_GROUPS.map(g => `<button type="button" class="jpf-chip${jpfOff[g[0]] ? " off" : ""}" data-jpf-g="${g[0]}" style="--c:${g[2]}" title="${g[1]} (${y})">${jpfIcon(g[0])}${g[1]}<b>${c[g[0]] || 0}</b></button>`).join("");
     }
 
-    function renderYear(y, focusAbs) {
+    function renderYear(y, focusAbs, mode) {
         const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return;
         sa.classList.add("jpf-year-mode");
         const todayK = dKey(NOW_Y, NOW_M, NOW_D);
@@ -9438,7 +9438,11 @@ outgoingPane.style.transform = 'translateX(100%)';
             }
             html += `<div class="jpf-mm${abs === (focusAbs ?? -1) ? " focus" : ""}"><button type="button" class="jpf-mm-t" data-abs="${abs}">${M_FULL[m]}</button><div class="jpf-mm-wd"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="jpf-mm-g">${cells}</div></div>`;
         }
-        sa.innerHTML = html + "</div>";
+        html += "</div>";
+        if (mode === "next") { sa.insertAdjacentHTML("beforeend", html); sa.dataset.yMax = y; return; }
+        if (mode === "prev") { const h0 = sa.scrollHeight, t0 = sa.scrollTop; sa.insertAdjacentHTML("afterbegin", html); sa.dataset.yMin = y; sa.scrollTop = t0 + (sa.scrollHeight - h0); return; }
+        sa.dataset.yMin = y; sa.dataset.yMax = y;
+        sa.innerHTML = html;
         if (focusAbs != null) { const f = sa.querySelector(".jpf-mm.focus"); if (f) sa.scrollTop = Math.max(0, f.offsetTop - 40); } else sa.scrollTop = 0;
         const de = document.getElementById("jp-cal-detail");
         if (de && !selDayKey) de.innerHTML = '<div class="jp-cal-detail-title">' + y + '</div><div class="jp-cal-detail-meta">Tap a day for details, tap a month name to zoom in.</div>';
@@ -9521,7 +9525,12 @@ outgoingPane.style.transform = 'translateX(100%)';
             else { const de = document.getElementById("jp-cal-detail"); if (de) de.innerHTML = `<div class="jp-cal-detail-title">${fmtDMY(yy, mm, dd)}</div><div class="jp-cal-detail-meta">Nothing scheduled. Tap the day again to add.</div>`; }
         });
         scrollArea.addEventListener("scroll", () => {
-            if (viewMode === "year") return;
+            if (viewMode === "year") { // table (year) view: keep adding the next / previous year as the user scrolls
+                const mx = +scrollArea.dataset.yMax || 0, mn = +scrollArea.dataset.yMin || 0;
+                if (mx && scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 300 && mx < NOW_Y + 5) renderYear(mx + 1, null, "next");
+                else if (mn && scrollArea.scrollTop < 60 && mn > Math.min(NOW_Y - 3, ...(availableYears.length ? availableYears : [NOW_Y]))) renderYear(mn - 1, null, "prev");
+                return;
+            }
             userHoveredDetail = false;
             if (scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 400) { appendNextAbsMonth(); appendNextAbsMonth(); }
             syncPickerAndDetailWithScroll();
