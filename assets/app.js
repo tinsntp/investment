@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.78";
+      const APP_VERSION = "v1.79";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9434,7 +9434,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             for (let d = 1; d <= days; d++) {
                 const k = dKey(y, m, d), l = visList(k), gs = [...new Set(l.map(groupOf))], dow = (lead + d - 1) % 7;
                 const dots = gs.slice(0, 3).map(g => `<i style="background:${JPF_COLOR[g]}"></i>`).join("");
-                cells += `<button type="button" class="jpf-d${k === todayK ? " today" : ""}${dow > 4 ? " we" : ""}${gs.length ? " has" : ""}${k === selDayKey ? " sel" : ""}" data-d="${y}-${m}-${d}"${gs.length ? ` style="--c:${JPF_COLOR[gs[0]]}"` : ""} title="${l.length ? escAttr(l.map(it => it.name).slice(0, 6).join(", ")) : fmtDMY(y, m, d)}">${d}<span class="jpf-dots">${dots}</span></button>`;
+                cells += `<button type="button" class="jpf-d${k === todayK ? " today" : ""}${dow > 4 ? " we" : ""}${gs.length ? " has" : ""}${k === selDayKey ? " sel" : ""}" data-d="${y}-${m}-${d}"${gs.length ? ` style="--c:${JPF_COLOR[gs[0]]}${(() => { const u = ICON_MAP[gs[0]] || (gs[0] === "dividend" ? ICON_MAP.economic : ""); return u && /^https?:/i.test(u) ? `;--bi:url(&quot;${u}&quot;)` : ""; })()}"` : ""} title="${l.length ? escAttr(l.map(it => it.name).slice(0, 6).join(", ")) : fmtDMY(y, m, d)}">${d}<span class="jpf-dots">${dots}</span></button>`;
             }
             html += `<div class="jpf-mm${abs === (focusAbs ?? -1) ? " focus" : ""}"><button type="button" class="jpf-mm-t" data-abs="${abs}">${M_FULL[m]}</button><div class="jpf-mm-wd"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="jpf-mm-g">${cells}</div></div>`;
         }
