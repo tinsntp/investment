@@ -162,14 +162,20 @@
     }
 
     // Called by the holiday calendar every time today's holidays are (re)computed. todayList: [{name, type, effect}]
+    // Only the Effect column of the Holiday tab decides (format "name - level, name - level"); no keyword / default fallback.
+    // The effect plays once (a few seconds) through window.playHolidayEffects from app.js instead of running all day.
+    var lastKey = null;
     window.HolidayFX = {
         set: function (todayList) {
-            var fx = pickEffects(todayList || []);
-            var key = fx.join(",");
-            if (key === active && (key === "" || canvas)) return;
             stop();
-            if (!fx.length || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches && !new URLSearchParams(location.search).get("fx"))) return;
-            active = key; start(fx);
+            var pv = new URLSearchParams(location.search).get("fx");
+            var list = pv ? [{ effect: pv }] : (todayList || []);
+            var key = list.map(function (x) { return x && x.effect || ""; }).join("|");
+            if (key === lastKey) return;
+            lastKey = key;
+            if (!key.replace(/\|/g, "").trim()) return;
+            var go = function () { if (typeof window.playHolidayEffects === "function") window.playHolidayEffects(list); };
+            setTimeout(go, 600);
         },
         stop: stop,
         effects: pickEffects
