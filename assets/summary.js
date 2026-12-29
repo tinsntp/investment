@@ -564,20 +564,19 @@
         if (window.EconData) window.EconData.load().then(again);
     };
 
-    // auto-open once per page load at month start (1-3), mid-month (14-16) and month end (28+); closes itself unless the user touches it
+    // auto-open once per page load on only 3 days a month: the 1st, the 15th and the last day
     (function () {
-        var dd = new Date().getDate();
-        if (!(dd <= 3 || (dd >= 14 && dd <= 16) || dd >= 28)) return;
+        var n = new Date(), dd = n.getDate(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+        if (!(dd === 1 || dd === 15 || dd === last)) return;
         var tries = 0, iv = setInterval(function () {
             tries++;
-            if (window.__walletAccts && window.__walletAccts.length && window.allParsedItems || tries > 40) {
-                clearInterval(iv);
-                if (tries > 40 && !(window.__walletAccts && window.__walletAccts.length)) return;
-                if (modal && modal.classList.contains("open")) return;
-                window.openOverviewModal();
-                var touched = false; modal.addEventListener("pointerdown", function () { touched = true; }, { once: true });
-                setTimeout(function () { if (!touched && modal.classList.contains("open")) close(); }, 14000);
-            }
+            var ready = window.__walletAccts && window.__walletAccts.length;
+            if (!ready && tries < 20) return; // wait up to ~30 s for the wallet data, then open anyway
+            clearInterval(iv);
+            if (typeof window.openOverviewModal !== "function" || (modal && modal.classList.contains("open"))) return;
+            window.openOverviewModal();
+            var touched = false; modal.addEventListener("pointerdown", function () { touched = true; }, { once: true });
+            setTimeout(function () { if (!touched && modal.classList.contains("open")) close(); }, 14000);
         }, 1500);
     })();
 })();
