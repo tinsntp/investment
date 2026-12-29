@@ -281,11 +281,12 @@
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", full(t.total) + " \u20ab").replace("ov-b p green", "ov-b p green ov-totb") : "") + '</div>' +
             placesLine(t);
         var pics = []; // pictures of the places to stay (hotel / accommodation rows of the trip), one picked at random
-        (t.activities || []).forEach(function (a) { // the hotel photos are links pasted in the Notes of the hotel / accommodation rows
+        (t.activities || []).forEach(function (a) { // first photo of every place to stay (links pasted in the Notes of the hotel rows) + the trip's own default picture
             if (!a.category || !/hotel|accommodation|homestay|resort|stay/i.test(a.category)) return;
-            (String(a.notes || "").match(/https?:\/\/[^\s"'<>]+/g) || []).forEach(function (u) { if (pics.indexOf(u) < 0 && (/\.(jpe?g|png|webp)(\?|$)/i.test(u) || /bstatic|agoda|tripadvisor|hotelImages|\/images?\//i.test(u))) pics.push(u); });
-            if (/^https?:/i.test(a.coverUrl || "") && pics.indexOf(a.coverUrl) < 0) pics.push(a.coverUrl);
+            var us = (String(a.notes || "").match(/https?:\/\/[^\s"'<>]+/g) || []).filter(function (u) { return /\.(jpe?g|png|webp)(\?|$)/i.test(u) || /bstatic|agoda|tripadvisor|hotelImages|\/images?\//i.test(u); });
+            var u0 = us[0] || (/^https?:/i.test(a.coverUrl || "") ? a.coverUrl : ""); if (u0 && pics.indexOf(u0) < 0) pics.push(u0);
         });
+        if (/^https?:/i.test(t.cover || "") && pics.indexOf(t.cover) < 0) pics.push(t.cover);
         var cv = pics.length ? pics[Math.floor(Math.random() * pics.length)] : t.cover;
         var st = /^https?:/i.test(cv || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(cv).replace(/"/g, "'") + ")" : "";
         return blk("trip g14", body, st, pics.length > 1 ? ' data-pics="' + esc(JSON.stringify(pics)) + '"' : "");
