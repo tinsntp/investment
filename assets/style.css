@@ -2465,3 +2465,15 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 /* v2.04 month dropdown button keeps a fixed width so the toggle / nav buttons never shift when the month changes */
 .jp-month-dd-btn{width:min(196px,44vw)!important;box-sizing:border-box;justify-content:space-between}
 .jp-month-dd-btn #jp-month-dd-label{flex:1 1 auto;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* v2.05 holiday pop-up: fixed height, bigger toggle buttons, close button, fullscreen on phones */
+#jp-holiday-backdrop .jp-cal-card{height:min(90vh,820px);max-height:none}
+#jp-holiday-backdrop .jp-cal-scroll-area,#jp-holiday-backdrop .jp-cal-scroll-area.jpf-year-mode{flex:1 1 auto;min-height:0;height:auto!important;max-height:none!important}
+#jp-holiday-backdrop .jp-cal-detail{flex:0 0 auto}
+#jp-holiday-backdrop .jpf-seg button{width:38px;height:34px;font-size:19px;border-radius:10px}
+#jp-holiday-backdrop .jpf-seg .jpf-today{width:38px;height:34px;font-size:19px}
+#jp-holiday-backdrop .jp-cal-close-btn{display:inline-flex!important;width:34px;height:34px;font-size:15px}
+@media(max-width:560px){
+  #jp-holiday-backdrop{padding:0!important}
+  #jp-holiday-backdrop .jp-cal-card{width:100vw!important;height:100dvh;max-height:100dvh;border-radius:0!important;border-width:0}
+}

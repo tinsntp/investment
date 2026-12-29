@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.04";
+      const APP_VERSION = "v2.05";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9547,7 +9547,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                     <div class="jp-cal-nav-group">
                         <button type="button" class="jp-cal-btn" id="jp-prev-month" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
                         <button type="button" class="jp-cal-btn" id="jp-next-month" title="Next month" aria-label="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-                        <button type="button" class="jp-cal-close-btn" id="jp-close-cal" title="Close" style="display:none" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        <button type="button" class="jp-cal-close-btn" id="jp-close-cal" title="Close" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                     </div>
                 </div>
                 <div class="jpf-bar" id="jpf-bar"></div>
@@ -9567,6 +9567,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         document.getElementById("jp-close-cal").addEventListener("click", closePopup);
         document.getElementById("jp-prev-month").addEventListener("click", () => goToAbsMonth(Math.max(allMonths()[0] ?? currentAbsMonth, currentAbsMonth - (viewMode === "year" ? 12 : 1))));
         document.getElementById("jp-next-month").addEventListener("click", () => { const m = allMonths(); goToAbsMonth(Math.min(m.at(-1) ?? currentAbsMonth, currentAbsMonth + (viewMode === "year" ? 12 : 1))); });
+        document.getElementById("jp-close-cal").addEventListener("click", e => { e.stopPropagation(); closePopup(); });
         document.getElementById("jpf-today").addEventListener("click", () => {
             const k = dKey(NOW_Y, NOW_M, NOW_D); selDayKey = k; userHoveredDetail = true; goToAbsMonth(NOW_ABS);
             const l = visList(k); showDayFooter(NOW_Y, NOW_M, NOW_D, l, NOW_ABS); window.playHolidayEffects(l);
