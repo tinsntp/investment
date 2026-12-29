@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.86";
+      const APP_VERSION = "v1.87";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9103,6 +9103,75 @@ outgoingPane.style.transform = 'translateX(100%)';
     const allMonths = () => { const s = availableYears[0] ?? NOW_Y, e = availableYears.at(-1) ?? s, out = []; for (let y = s; y <= e; y++) for (let m = 0; m < 12; m++) out.push(y * 12 + m); return out; };
     const getTop = (el, c) => el.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
     const fireWork = () => typeof triggerPaperFirework === "function" && triggerPaperFirework(null);
+
+    /* ===== Holiday effects: configured per row in the Effect column of the Holiday tab =====
+       format: "name - level, name - level"  e.g. "firework - 3, confetti - 2, snow - 5"   (level 1-5, default 3)
+       names: firework, confetti, snow, heart, petal, lantern, coin, star, balloon (Vietnamese aliases: phao hoa, giay, tuyet, tim, hoa, den long, tien, sao, bong bay) */
+    const FX_ALIAS = { firework: ["firework", "fireworks", "phao hoa", "phao", "fw"], confetti: ["confetti", "giay", "paper", "giay mau"], snow: ["snow", "tuyet"], heart: ["heart", "hearts", "tim", "trai tim"], petal: ["petal", "petals", "hoa", "sakura", "hoa dao", "hoa mai", "mai", "dao"], lantern: ["lantern", "lanterns", "den", "den long"], coin: ["coin", "coins", "money", "tien", "loc", "li xi"], star: ["star", "stars", "sparkle", "sao", "lap lanh"], balloon: ["balloon", "balloons", "bong bay", "bong"] };
+    const fxNorm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d").replace(/\s+/g, " ").trim();
+    function parseEffects(str) {
+        const out = [];
+        String(str || "").split(/[,;|\n]+/).forEach(part => {
+            const m = fxNorm(part).match(/^(.*?)(?:\s*[-:=x]\s*|\s+)(\d+)$/), nm = m ? m[1].trim() : fxNorm(part), lv = m ? Math.max(1, Math.min(5, +m[2])) : 3;
+            if (!nm) return;
+            const k = Object.keys(FX_ALIAS).find(k => FX_ALIAS[k].includes(nm)); if (k) out.push({ k, lv });
+        });
+        return out;
+    }
+    let fxStop = null;
+    function playEffects(list) {
+        if (!list || !list.length) return;
+        try { if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+        if (fxStop) fxStop();
+        const cv = document.createElement("canvas"), W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext("2d");
+        cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000"; document.body.appendChild(cv);
+        const P = [], R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], t0 = performance.now();
+        const COL = ["#f43f5e", "#f59e0b", "#10b981", "#0ea5e9", "#a855f7", "#ec4899", "#facc15"];
+        let dur = 3500, rockets = [];
+        list.forEach(({ k, lv }) => {
+            const n = lv * (k === "firework" ? 1 : 14); dur = Math.max(dur, 2500 + lv * 700);
+            for (let i = 0; i < n; i++) {
+                const d = R(0, dur * 0.7);
+                if (k === "firework") rockets.push({ t: d, x: R(W * .15, W * .85), y: R(H * .15, H * .5), done: 0, c: pick(COL) });
+                else if (k === "confetti") P.push({ k, t: d, x: R(0, W), y: -10, vx: R(-1, 1), vy: R(2, 5), w: R(5, 9), h: R(8, 14), r: R(0, 6), vr: R(-.2, .2), c: pick(COL), life: 4000 });
+                else if (k === "snow") P.push({ k, t: d, x: R(0, W), y: -8, vx: R(-.5, .5), vy: R(.8, 2.2), r: R(1.5, 4), c: "#ffffff", life: 6000 });
+                else if (k === "heart") P.push({ k, t: d, x: R(0, W), y: H + 20, vx: R(-.6, .6), vy: R(-3, -1.5), r: R(7, 15), c: pick(["#f43f5e", "#ec4899", "#fb7185"]), life: 5000 });
+                else if (k === "petal") P.push({ k, t: d, x: R(0, W), y: -10, vx: R(-1, 1.2), vy: R(1, 2.6), r: R(5, 9), a: R(0, 6), va: R(-.08, .08), c: pick(["#fbcfe8", "#f9a8d4", "#fde68a"]), life: 6000 });
+                else if (k === "lantern") P.push({ k, t: d, x: R(0, W), y: H + 30, vx: R(-.3, .3), vy: R(-1.8, -.8), r: R(10, 18), c: pick(["#ef4444", "#f97316", "#dc2626"]), life: 7000 });
+                else if (k === "coin") P.push({ k, t: d, x: R(0, W), y: -10, vx: R(-.6, .6), vy: R(3, 6), r: R(6, 10), a: R(0, 6), va: R(.1, .25), c: "#fbbf24", life: 4000 });
+                else if (k === "star") P.push({ k, t: d, x: R(0, W), y: R(0, H), vx: 0, vy: 0, r: R(3, 8), c: pick(["#fde047", "#ffffff", "#fbbf24"]), life: R(900, 1800) });
+                else if (k === "balloon") P.push({ k, t: d, x: R(0, W), y: H + 40, vx: R(-.4, .4), vy: R(-2.4, -1.2), r: R(14, 22), c: pick(COL), life: 6000 });
+            }
+        });
+        const heart = (x, y, r) => { g.beginPath(); g.moveTo(x, y + r * .35); g.bezierCurveTo(x - r, y - r * .5, x - r * .5, y - r * 1.1, x, y - r * .45); g.bezierCurveTo(x + r * .5, y - r * 1.1, x + r, y - r * .5, x, y + r * .35); g.fill(); };
+        const star = (x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * .4 : r, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); };
+        let raf = 0, sparks = [];
+        const end = () => { cancelAnimationFrame(raf); cv.remove(); if (fxStop === end) fxStop = null; };
+        fxStop = end;
+        const frame = now => {
+            const t = now - t0; g.clearRect(0, 0, W, H);
+            rockets.forEach(r => { if (!r.done && t >= r.t) { r.done = 1; const n = 40 + 6 * list.length; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = R(1.5, 5); sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: r.c, life: 1 }); } } });
+            sparks = sparks.filter(q => q.life > 0); sparks.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += .05; q.vx *= .985; q.life -= .016; g.globalAlpha = Math.max(0, q.life); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, 2, 0, 7); g.fill(); });
+            P.forEach(q => {
+                if (t < q.t || q.dead) return; const age = t - q.t; if (age > q.life) { q.dead = 1; return; }
+                q.x += q.vx + (q.k === "snow" || q.k === "petal" ? Math.sin(age / 400 + q.r) * .6 : 0); q.y += q.vy; if (q.r != null && q.vr) q.r += 0; if (q.va) q.a += q.va; if (q.vr) q.r2 = (q.r2 || 0) + q.vr;
+                g.globalAlpha = Math.min(1, (q.life - age) / 600, age / 200 + .2); g.fillStyle = q.c;
+                if (q.k === "confetti") { g.save(); g.translate(q.x, q.y); g.rotate(q.r2 || 0); g.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); g.restore(); }
+                else if (q.k === "snow") { g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); }
+                else if (q.k === "heart") heart(q.x, q.y, q.r);
+                else if (q.k === "petal") { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.beginPath(); g.ellipse(0, 0, q.r, q.r * .5, 0, 0, 7); g.fill(); g.restore(); }
+                else if (q.k === "lantern") { g.shadowColor = "#fbbf24"; g.shadowBlur = 16; g.fillRect(q.x - q.r * .6, q.y - q.r, q.r * 1.2, q.r * 1.6); g.shadowBlur = 0; g.fillStyle = "#fde68a"; g.fillRect(q.x - q.r * .6, q.y - q.r - 2, q.r * 1.2, 3); g.fillRect(q.x - 1, q.y + q.r * .6, 2, q.r * .8); }
+                else if (q.k === "coin") { g.save(); g.translate(q.x, q.y); g.scale(Math.abs(Math.cos(q.a)) + .15, 1); g.beginPath(); g.arc(0, 0, q.r, 0, 7); g.fill(); g.strokeStyle = "#b45309"; g.lineWidth = 1.5; g.stroke(); g.restore(); }
+                else if (q.k === "star") star(q.x, q.y, q.r * (1 - Math.abs(age / q.life - .5) * 1.2));
+                else if (q.k === "balloon") { g.beginPath(); g.ellipse(q.x, q.y, q.r * .8, q.r, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1; g.beginPath(); g.moveTo(q.x, q.y + q.r); g.lineTo(q.x + Math.sin(age / 300) * 4, q.y + q.r * 2.6); g.stroke(); }
+            });
+            g.globalAlpha = 1;
+            if (t > dur + 4000 || (t > dur && !sparks.length && P.every(q => q.dead || t - q.t > q.life))) return end();
+            raf = requestAnimationFrame(frame);
+        };
+        raf = requestAnimationFrame(frame);
+    }
+    window.playHolidayEffects = (items) => playEffects([].concat(...(items || []).map(it => parseEffects(it.effect))));
     const isTodayDate = (y, m, d) => y === NOW_Y && m === NOW_M && d === NOW_D;
     const isVnLoc = loc => /^(vietnam|vn)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("việt nam");
     const isUsLoc = loc => /^(usa|us)$/i.test(String(loc || "").trim()) || String(loc || "").toLowerCase().includes("united states");
@@ -9520,7 +9589,7 @@ outgoingPane.style.transform = 'translateX(100%)';
             selDayKey = k;
             scrollArea.querySelectorAll(".jpf-d.sel").forEach(x => x.classList.remove("sel")); dEl.classList.add("sel");
             userHoveredDetail = true;
-            showDayFooter(yy, mm, dd, visList(k), yy * 12 + mm);
+            const vl = visList(k); showDayFooter(yy, mm, dd, vl, yy * 12 + mm); window.playHolidayEffects(vl);
         }, dEl => { if (viewMode !== "year") return; const [yy, mm, dd] = dEl.dataset.d.split("-").map(Number); openCellCrudModal(yy, mm, dd); });
         scrollArea.addEventListener("scroll", () => {
             if (viewMode === "year") { // table (year) view: keep adding the next / previous year as the user scrolls
@@ -10165,6 +10234,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                 userHoveredDetail = true;
                 gridEl.querySelectorAll(".jp-cal-cell.pressed").forEach(x => x.classList.remove("pressed")); cell.classList.add("pressed");
                 showDayFooter(c.y, c.m, c.day, c.holidays, absM);
+                window.playHolidayEffects(c.holidays);
             }, () => { userHoveredDetail = true; openCellCrudModal(c.y, c.m, c.day); });
             gridEl.appendChild(cell);
         });
@@ -10178,7 +10248,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     function refreshRenderedMonths() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; if (viewMode === "year") { renderYear(splitM(currentAbsMonth).y); return; } const prevScroll = sa.scrollTop, toRender = loadedAbsMonths.length ? loadedAbsMonths.slice() : [currentAbsMonth, currentAbsMonth + 1]; loadedAbsMonths = []; sa.innerHTML = ""; toRender.forEach(appendAbsMonth); sa.scrollTop = prevScroll; if (holidaysLoaded && !userHoveredDetail) syncPickerAndDetailWithScroll(); }
     function goToAbsMonth(targetAbsM) { const all = allMonths(), minA = all[0] ?? targetAbsM, maxA = all.at(-1) ?? targetAbsM, target = Math.max(minA, Math.min(maxA, targetAbsM)), sa = document.getElementById("jp-cal-scroll-area"); setActiveMonthUI(target); if (viewMode === "year") { renderYear(splitM(target).y, target); return; } if (loadedAbsMonths.includes(target)) { if (target === loadedAbsMonths.at(-1) && target < maxA) appendAbsMonth(target + 1); } else { loadedAbsMonths = []; for (let m = target; m <= Math.min(maxA, target + 1); m++) appendAbsMonth(m); } const el = document.getElementById("jp-cal-m-" + target); if (el && sa) sa.scrollTop = getTop(el, sa); if (holidaysLoaded) { userHoveredDetail = false; renderDetailBox(findHolidayInAbsMonth(target), target); } }
     function syncPickerAndDetailWithScroll() { const sa = document.getElementById("jp-cal-scroll-area"); if (!sa) return; const blocks = Array.from(sa.querySelectorAll(".jp-month-block")); if (!blocks.length) return; const viewTop = sa.scrollTop, viewBottom = viewTop + sa.clientHeight; let activeBlock = blocks[0]; for (const b of blocks) if (getTop(b, sa) <= viewTop + Math.min(80, 0.25 * sa.clientHeight)) activeBlock = b; const absM = parseInt(activeBlock.dataset.absMonth, 10); setActiveMonthUI(absM); if (holidaysLoaded && !userHoveredDetail) { let visibleHoliday = null; for (const cell of sa.querySelectorAll(".jp-cal-cell.is-holiday")) { const cardEl = cell.closest(".jp-month-block"), cTop = (cardEl ? getTop(cardEl, sa) : 0) + cell.offsetTop; if (cTop + cell.offsetHeight >= viewTop + 8 && cTop <= viewBottom - 8) { const cellAbsM = cardEl ? parseInt(cardEl.dataset.absMonth, 10) : absM, { y, m } = splitM(cellAbsM), dayNum = parseInt(cell.querySelector(".jp-cal-daynum")?.textContent || "0", 10), list = holidaysByDate[dKey(y, m, dayNum)]; if (list?.length) { visibleHoliday = { holidays: list, absM: cellAbsM }; break; } } } renderDetailBox(visibleHoliday ? visibleHoliday.holidays : findHolidayInAbsMonth(absM), visibleHoliday ? visibleHoliday.absM : absM); } }
-    function openPopup() { ensurePopup().classList.add("open"); refreshReminderUI(); syncTodayJpStyle(); if (!loadedAbsMonths.length) loadedAbsMonths = [currentAbsMonth, currentAbsMonth + 1]; setActiveMonthUI(loadedAbsMonths[0]); refreshRenderedMonths(); if (!holidaysLoaded) fetchHolidayCSV(); }
+    function openPopup() { ensurePopup().classList.add("open"); setTimeout(() => { try { window.playHolidayEffects(holidaysByDate[dKey(NOW_Y, NOW_M, NOW_D)] || []); } catch (e) {} }, 450); refreshReminderUI(); syncTodayJpStyle(); if (!loadedAbsMonths.length) loadedAbsMonths = [currentAbsMonth, currentAbsMonth + 1]; setActiveMonthUI(loadedAbsMonths[0]); refreshRenderedMonths(); if (!holidaysLoaded) fetchHolidayCSV(); }
     function closePopup() { if (modalEl) modalEl.classList.remove("open"); }
 
     function initTodayJpWidget() {
