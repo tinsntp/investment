@@ -254,16 +254,20 @@
         var body = show.length ? show.map(function (e) { return econLine(e, today); }).join("") + (list.length > show.length ? '<div class="ov-line mut">+' + (list.length - show.length) + ' tin nữa trong 30 ngày</div>' : "") : '<div class="ov-line mut">Chưa có tin quan trọng trong 30 ngày tới</div>';
         return blk("econ econbg g14", body + (extra || "") + '<div class="ov-note">US economy \u00b7 High \u00b7 Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', econBg(show));
     }
-    function placesLine(t) { // 3-5 random spots of the trip (food, cafes, sights) instead of the hotel line
-        var seen = {}, list = [];
+    function placesLine(t) { // 3-7 random spots of the trip (food, cafes, sights); each chip carries the icon of its activity type
+        var seen = {}, list = [], catIc = {};
+        (t.activities || []).forEach(function (a) { if (a.category && /^https?:/i.test(a.icon || "") && !catIc[a.category]) catIc[a.category] = a.icon; });
         (t.activities || []).forEach(function (a) {
             if (!a.activity || !a.category || /transport|air ticket|flight|hotel|accommodation|bus|taxi|grab|xe /i.test(a.category)) return;
-            var k = String(a.activity).toLowerCase().trim(); if (seen[k]) return; seen[k] = 1; list.push(String(a.activity).trim());
+            var k = String(a.activity).toLowerCase().trim(); if (seen[k]) return; seen[k] = 1;
+            list.push({ n: String(a.activity).trim(), ic: /^https?:/i.test(a.icon || "") ? a.icon : (catIc[a.category] || "") });
         });
         for (var i = list.length - 1; i > 0; i--) { var r = Math.floor(Math.random() * (i + 1)), x = list[i]; list[i] = list[r]; list[r] = x; }
-        var n = Math.min(list.length, 3 + Math.floor(Math.random() * 3));
+        var n = Math.min(list.length, 3 + Math.floor(Math.random() * 5));
         if (!n) return "";
-        return '<div class="ov-line wrapok ov-places">' + list.slice(0, n).map(function (nm) { return '<span class="ov-pl"><i class="bi bi-geo-alt-fill"></i>' + esc(nm) + '</span>'; }).join("") + '</div>';
+        return '<div class="ov-line wrapok ov-places">' + list.slice(0, n).map(function (o) {
+            return '<span class="ov-pl">' + (o.ic ? '<img src="' + esc(o.ic) + '" alt="" referrerpolicy="no-referrer">' : '<i class="bi bi-geo-alt-fill"></i>') + esc(o.n) + '</span>';
+        }).join("") + '</div>';
     }
     function tripCard() {
         var all = window.__travelTrips ? window.__travelTrips() : [], now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
