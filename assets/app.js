@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.03";
+      const APP_VERSION = "v2.04";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9542,7 +9542,7 @@ outgoingPane.style.transform = 'translateX(100%)';
                             </button>
                             <div class="jp-month-dd-menu" id="jp-month-dd-menu" role="menu"></div>
                         </div>
-                        <div class="jpf-seg" id="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button><button type="button" class="jpf-today" id="jpf-today" title="Today" aria-label="Today"><i class="bi bi-crosshair2"></i></button></div>
+                        <div class="jpf-seg" id="jpf-seg" role="group" aria-label="View"><button type="button" data-jpf-view="month" title="Month view" aria-label="Month view"><i class="bi bi-calendar3"></i></button><button type="button" data-jpf-view="year" title="Whole year" aria-label="Whole year"><i class="bi bi-grid-3x3-gap-fill"></i></button><button type="button" class="jpf-today" id="jpf-today" title="Today" aria-label="Today"><i class="bi bi-calendar-day-fill"></i></button></div>
                     </div>
                     <div class="jp-cal-nav-group">
                         <button type="button" class="jp-cal-btn" id="jp-prev-month" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
