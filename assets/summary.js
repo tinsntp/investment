@@ -257,7 +257,7 @@
     function tripCard() {
         var all = window.__travelTrips ? window.__travelTrips() : [], now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         var up = (all || []).filter(function (t) { return t.end && !t.isCompany && t.end >= t0; }).sort(function (a, b) { return a.start - b.start; });
-        if (!up.length) return "";
+        if (!up.length) return nextCard(t0);
         var t = up[0], diff = Math.round((t.start - t0) / 864e5), ongoing = diff <= 0;
         var fm = function (d) { return d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3); };
         var rng = fm(t.start) + (t.end - t.start > 0 ? " - " + fm(t.end) : "");
@@ -265,7 +265,24 @@
         var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + relBadge(diff, ongoing ? "red" : "white", "hourglass-split", "Còn", "Đang đi") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", full(t.total) + " \u20ab").replace("ov-b p green", "ov-b p green ov-totb") : "") + '</div>' +
             (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
-        var st = /^https?:/i.test(t.cover || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(t.cover).replace(/"/g, "'") + ")" : "";
+        var pics = []; // pictures of the places to stay (hotel / accommodation rows of the trip), one picked at random
+        (t.activities || []).forEach(function (a) { if (a.category && /hotel|accommodation/i.test(a.category)) [a.coverUrl, a.icon].forEach(function (u) { if (/^https?:/i.test(u || "") && pics.indexOf(u) < 0) pics.push(u); }); });
+        var cv = pics.length ? pics[Math.floor(Math.random() * pics.length)] : t.cover;
+        var st = /^https?:/i.test(cv || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(cv).replace(/"/g, "'") + ")" : "";
+        return blk("trip g14", body, st);
+    }
+    function nextCard(t0) { // no trip coming up: show the next holiday / event, background from the holiday / event pictures
+        var ev = [], rows = [];
+        try { ev = (window.__jpEventsBetween ? window.__jpEventsBetween(90) : []).filter(function (e) { return e.group === "holiday" || e.group === "event" || e.group === "pto" || e.group === "birthday"; }); } catch (e) { }
+        try { rows = window.__jpImgRows ? (window.__jpImgRows() || []) : []; } catch (e) { }
+        if (!ev.length) return "";
+        var n = ev[0], diff = n.diff;
+        var pool = ev.filter(function (e) { return /^https?:/i.test(e.img || ""); }).map(function (e) { return e.img; });
+        if (!pool.length) rows.forEach(function (r) { if (/holiday|event/i.test(r[1] || "") && /^https?:/i.test(r[2] || "")) pool.push(r[2]); });
+        var cv = pool.length ? pool[Math.floor(Math.random() * pool.length)] : "";
+        var st = cv ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(cv).replace(/"/g, "'") + ")" : "";
+        var dt = new Date(n.y, n.m, n.d), body = '<div class="ov-kline"><div class="ov-kick">Next up</div>' + relBadge(diff, diff <= 1 ? "red" : "white", "hourglass-split", "Còn", "Hôm nay") + '</div><div class="ov-loc" data-fit="1">' + esc(n.name) + '</div>' +
+            '<div class="ov-line">' + bd("p", "white", "calendar-event", DOW[dt.getDay()] + " " + n.d + "/" + (n.m + 1)) + (n.sub ? bd("p", "yellow", n.icon || "star-fill", n.sub) : "") + '</div>';
         return blk("trip g14", body, st);
     }
     function mineItems() {
