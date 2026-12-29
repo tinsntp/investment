@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.00";
+      const APP_VERSION = "v2.01";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10334,9 +10334,24 @@ outgoingPane.style.transform = 'translateX(100%)';
         busy = true;
         return fetch('sheet://csv?output=csv&gid=' + GOLDFX_GID + '&t=' + Date.now(), { cache: 'no-store' })
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-            .then(parse).then(function (d) { state = d; lastLoad = Date.now(); return d; })
+            .then(parse).then(function (d) { state = d; applyLive(); lastLoad = Date.now(); return d; })
             .finally(function () { busy = false; });
     }
+    /* world gold: the latest XAU price comes live from gold-api.com (public, keyless, CORS-open); the sheet only supplies history and is the fallback */
+    var liveXau = null, liveAt = 0, liveBusy = false;
+    function applyLive() {
+        if (!state || !state.daily || !state.daily.length || !(liveXau > 1000)) return;
+        var L = state.daily[state.daily.length - 1]; L.xau = liveXau;
+        if (!(L.hi >= liveXau)) L.hi = liveXau; if (!(L.lo > 0 && L.lo <= liveXau)) L.lo = liveXau;
+        state.liveAt = liveAt;
+    }
+    function pullLive() {
+        if (liveBusy) return; liveBusy = true;
+        fetch('https://api.gold-api.com/price/XAU', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (j) { var p = Number(j && j.price); if (p > 1000 && p < 20000) { var chgd = Math.abs(p - (liveXau || 0)) >= 0.05; liveXau = p; liveAt = Date.now(); window.__liveXau = { price: p, at: liveAt }; applyLive(); if (chgd && state && document.querySelector('.gv-svg')) { try { draw(state); } catch (e) { } } } })
+            .catch(function () { }).then(function () { liveBusy = false; });
+    }
+    pullLive(); setInterval(function () { if (!document.hidden) pullLive(); }, 30000);
     var fxOf = function (p) { return (p.vcb && p.vcb[2]) || p.usd || 0; };
     var worldVnd = function (p) { return p.xau && fxOf(p) ? p.xau * OZ_PER_LUONG * fxOf(p) : 0; };
     var domSell = function (p) { return p[ui.type][1] || 0; };

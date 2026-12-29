@@ -577,7 +577,7 @@
         var again = function () { if (modal.classList.contains("open")) render(true); };
         // calendar data (trips / events) can arrive after the popup opens: re-render once when it changes
         if (!window.__walletAccts && typeof caLoadAccounts === "function") { try { caLoadAccounts(); } catch (e) { } }
-        var sig = function () { try { return (window.__walletAccts || []).length + "/" + JSON.stringify(window.__fbCur || {}) + "/" + ((window.__navHold || {}).total || 0) + "/" + (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
+        var sig = function () { try { return Math.round((window.__liveXau || {}).price || 0) + "/" + (window.__walletAccts || []).length + "/" + JSON.stringify(window.__fbCur || {}) + "/" + ((window.__navHold || {}).total || 0) + "/" + (window.__jpTrips ? window.__jpTrips(400).length : 0) + "/" + (window.__jpEventsBetween ? window.__jpEventsBetween(14).length : 0); } catch (e) { return ""; } };
         var s0 = sig(); clearInterval(sigT);
         sigT = setInterval(function () { if (!modal.classList.contains("open")) return clearInterval(sigT); var s1 = sig(); if (s1 !== s0) { s0 = s1; render(true); } }, 1500);
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
