@@ -137,7 +137,7 @@
         var sv = ""; if (cash != null) sv = it(bd("c", "green", "piggy-bank-fill", "", (function () { try { return A("cat-saving") || ""; } catch (e) { return ""; } })()), "Saved", cnt(cash, 1), inc ? [esc((cash / inc * 100).toFixed(0) + "% kept"), cash / inc >= 0.2 ? "up" : "dn"] : null, "title");
         var pinc = (window.incomeSeries && idx > 0 && window.incomeSeries[idx - 1]) ? window.incomeSeries[idx - 1].amount : 0, pm3 = MONTHS[(new Date().getMonth() + 11) % 12].slice(0, 3), chg = null;
         if (!incNote && inc && pinc && Math.abs(inc - pinc) / pinc >= 0.02) { var di = inc - pinc; chg = [ar(di, vnd(Math.abs(di)) + " vs " + pm3), ud(di)]; } // change between two adjacent months
-        var icm = ""; if (inc) icm = it(bd("c", "white", "cash-coin", "", (function () { try { return A("stat-stack-icon") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title");
+        var icm = ""; if (inc) icm = it(bd("c", "white", "cash-coin", "", (function () { try { return A("stat-stack-icon") || ""; } catch (e) { return ""; } })()), "Income", vnd(inc), incNote ? [esc("est. from " + incNote), ""] : chg, "title inc");
         var banks = ((fb && fb.debtBanks) || []).filter(function (x) { return x.v > 0; }).map(function (x) { var u = ""; try { u = A("ca-debt-" + x.n) || ""; } catch (e) { } return u; });
         var db = ""; if (debt != null) db = it(stk(banks), "Debt", vnd(debt), inc > 0 ? [esc(Math.round(debt / inc * 100) + "% income"), "pk"] : null, "sm");
         if (sv || db) o += rw([sv, db].filter(Boolean), "nw sd");
@@ -203,7 +203,7 @@
         if (gs && gs.daily && gs.daily.length) {
             var d = gs.daily, last = d[d.length - 1], pv = d.length > 1 ? d[d.length - 2] : null;
             var usd = (last.vcb && last.vcb[2]) || last.usd, sell = last.sjc && last.sjc[1];
-            var pUsd = pv ? ((pv.vcb && pv.vcb[2]) || pv.usd) : 0, pSell = pv && pv.sjc ? pv.sjc[1] : 0, pXau = pv ? pv.xau : 0;
+            var pUsd = pv ? ((pv.vcb && pv.vcb[2]) || pv.usd) : 0, pSell = pv && pv.sjc ? pv.sjc[1] : 0, pXau = 0; for (var qi = d.length - 2; qi >= 0; qi--) { if (d[qi] && d[qi].xau && Math.abs(d[qi].xau - last.xau) > 1e-9) { pXau = d[qi].xau; break; } }
             var chg = function (cur, prv, f) { var df = cur - prv; return prv && cur && Math.abs(df) > 1e-9 ? [ar(df, f(Math.abs(df))), ud(df)] : null; };
             if (sell) mk.push(xit(bd("s", "white", "gem", "", ai("market-sjc")), (sell / 1e6).toFixed(2) + "tr", chg(sell, pSell, function (x) { return (x / 1e6).toFixed(2) + "tr"; }), "", 0, 1.6, "mkx"));
             if (last.xau) mk.push(xit(bd("c", "white", "brightness-high-fill", "", ai("market-xauusd")).replace("ov-b c white", "ov-b c white ov-flat"), "$" + full(last.xau), chg(last.xau, pXau, function (x) { return "$" + full(x); }), "", 0, 1.6, "mkx"));
@@ -542,4 +542,21 @@
         if (window.__gfLoad) window.__gfLoad().then(again).catch(function () { });
         if (window.EconData) window.EconData.load().then(again);
     };
+
+    // auto-open once per page load at month start (1-3), mid-month (14-16) and month end (28+); closes itself unless the user touches it
+    (function () {
+        var dd = new Date().getDate();
+        if (!(dd <= 3 || (dd >= 14 && dd <= 16) || dd >= 28)) return;
+        var tries = 0, iv = setInterval(function () {
+            tries++;
+            if (window.__walletAccts && window.__walletAccts.length && window.allParsedItems || tries > 40) {
+                clearInterval(iv);
+                if (tries > 40 && !(window.__walletAccts && window.__walletAccts.length)) return;
+                if (modal && modal.classList.contains("open")) return;
+                window.openOverviewModal();
+                var touched = false; modal.addEventListener("pointerdown", function () { touched = true; }, { once: true });
+                setTimeout(function () { if (!touched && modal.classList.contains("open")) close(); }, 14000);
+            }
+        }, 1500);
+    })();
 })();
