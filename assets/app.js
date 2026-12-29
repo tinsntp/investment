@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.79";
+      const APP_VERSION = "v1.80";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9567,6 +9567,19 @@ outgoingPane.style.transform = 'translateX(100%)';
             (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "sub_" + (it.id ?? i), rowIndex: null, virtual: true, name: it.name || "Subscription", icon: "arrow-repeat", dateRangeText: fmtDMY(y, m, d), daysCount: "", note: "Subscription renewal" + (it.price ? " \u00b7 " + subMoney(it.price) : ""), imageUrl: "", type: "Renewal", location: "", effect: "", badgeCategory: "economic", theme: { bg: "#000000", fg: "#f8fafc" } });
         });
         injectDividends();
+        injectEcon();
+    }
+    /* US economic calendar (ECON_US tab, same list the Overview uses) -> virtual calendar items, skipping events the Holiday tab already has on that day */
+    function injectEcon() {
+        if (!window.EconData || !EconData.isLoaded()) return;
+        const tk = t => String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(the|and|rate|prelim|final|advance)$/.test(w));
+        EconData.all().forEach((e, i) => {
+            const [y, m0, d] = e.date.split("-").map(Number), m = m0 - 1, k = dKey(y, m, d), cur = holidaysByDate[k] || [];
+            const tt = new Set([...tk(e.titleEn), ...tk(e.title)]);
+            if (cur.some(x => !x.virtual && groupOf(x) === "economic" && tk(x.name).some(w => tt.has(w)))) return;
+            const diff = Math.round((new Date(y, m, d) - new Date(NOW_Y, NOW_M, NOW_D)) / 86400000);
+            (holidaysByDate[k] = holidaysByDate[k] || []).push({ id: "econ_" + i, rowIndex: null, virtual: true, name: e.title + (e.time ? " \u00b7 " + e.time : ""), icon: "graph-up-arrow", dateRangeText: fmtDMY(y, m, d), daysCount: "", note: [e.forecast && "Forecast " + e.forecast, e.previous && "Previous " + e.previous, e.actual && "Actual " + e.actual].filter(Boolean).join(" \u00b7 "), sub: e.titleEn, imageUrl: "", type: "Economic", location: "US", effect: "", badgeCategory: "economic", theme: { bg: "#6d28d9", fg: "#f5f3ff" }, diff });
+        });
     }
     function upcomingReminders(daysAhead, daysBack) {
         const t0 = new Date(NOW_Y, NOW_M, NOW_D), out = [];
@@ -9673,6 +9686,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         jpfBarKey = ""; renderFilterBar(); setActiveMonthUI(currentAbsMonth); refreshRenderedMonths(); refreshReminderUI(); syncTodayJpStyle();
     };
     if (window.DivData) { DivData.onChange(() => window.__jpDivChanged()); }
+    if (window.EconData) { EconData.onChange(() => window.__jpDivChanged()); }
     window.__jpOpenAt = function (dateStr) {
         const [y, m0, d] = String(dateStr).split("-").map(Number), m = m0 - 1;
         if (!y) return;
