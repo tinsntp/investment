@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.81";
+      const APP_VERSION = "v1.82";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9512,18 +9512,16 @@ outgoingPane.style.transform = 'translateX(100%)';
         });
         scrollArea.addEventListener("click", e => {
             if (viewMode !== "year") return;
-            const t = e.target.closest(".jpf-mm-t"), dEl = e.target.closest(".jpf-d");
-            if (t) { setViewMode("month"); goToAbsMonth(+t.dataset.abs); return; }
-            if (!dEl) return;
+            const t = e.target.closest(".jpf-mm-t"); if (t) { setViewMode("month"); goToAbsMonth(+t.dataset.abs); }
+        });
+        bindPress(scrollArea, ".jpf-d", dEl => {
+            if (viewMode !== "year") return;
             const [yy, mm, dd] = dEl.dataset.d.split("-").map(Number), k = dKey(yy, mm, dd);
-            if (selDayKey === k) { openCellCrudModal(yy, mm, dd); return; }
             selDayKey = k;
             scrollArea.querySelectorAll(".jpf-d.sel").forEach(x => x.classList.remove("sel")); dEl.classList.add("sel");
             userHoveredDetail = true;
-            const l = visList(k);
-            if (l.length) renderDetailBox(l, yy * 12 + mm);
-            else { const de = document.getElementById("jp-cal-detail"); if (de) de.innerHTML = `<div class="jp-cal-detail-title">${fmtDMY(yy, mm, dd)}</div><div class="jp-cal-detail-meta">Nothing scheduled. Tap the day again to add.</div>`; }
-        });
+            showDayFooter(yy, mm, dd, visList(k), yy * 12 + mm);
+        }, dEl => { if (viewMode !== "year") return; const [yy, mm, dd] = dEl.dataset.d.split("-").map(Number); openCellCrudModal(yy, mm, dd); });
         scrollArea.addEventListener("scroll", () => {
             if (viewMode === "year") { // table (year) view: keep adding the next / previous year as the user scrolls
                 const mx = +scrollArea.dataset.yMax || 0, mn = +scrollArea.dataset.yMin || 0;
@@ -10116,6 +10114,21 @@ outgoingPane.style.transform = 'translateX(100%)';
         detailEl.innerHTML = `<div class="jp-cal-detail-title">${fmtMY(mAbs)}</div><div class="jp-cal-detail-meta">No holiday scheduled in this visible view. Click any date cell to add/edit.</div>`;
     }
 
+    /* tap = show the note in the footer; long press (touch/mouse) or right click = open the edit pop-up */
+    function bindPress(root, sel, tap, long) {
+        let t = null, fired = false, sx = 0, sy = 0, tgt = null;
+        const el0 = e => sel ? e.target.closest(sel) : root;
+        root.addEventListener("pointerdown", e => { const el = el0(e); if (!el || (e.pointerType === "mouse" && e.button > 0)) return; fired = false; tgt = el; sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(12); } catch (e2) {} long(el, e); }, 550); });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(ev => root.addEventListener(ev, () => clearTimeout(t)));
+        root.addEventListener("pointermove", e => { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) clearTimeout(t); });
+        root.addEventListener("contextmenu", e => { const el = el0(e); if (!el) return; e.preventDefault(); clearTimeout(t); if (!fired) { fired = true; long(el, e); } });
+        root.addEventListener("click", e => { const el = el0(e); if (!el) return; e.stopPropagation(); if (fired) { fired = false; return; } tap(el, e); });
+    }
+    function showDayFooter(y, m, d, list, absM) {
+        if (list.length) { renderDetailBox(list, absM); return; }
+        const de = document.getElementById("jp-cal-detail"); if (de) de.innerHTML = `<div class="jp-cal-detail-title">${fmtDMY(y, m, d)}</div><div class="jp-cal-detail-meta">Nothing scheduled. Press and hold (or right click) to add.</div>`;
+    }
+
     function buildMonthCard(absM) {
         const { y, m } = splitM(absM), block = document.createElement("div");
         block.className = "jp-month-block"; block.dataset.absMonth = String(absM); block.id = "jp-cal-m-" + absM;
@@ -10148,12 +10161,11 @@ outgoingPane.style.transform = 'translateX(100%)';
                 cell.appendChild(tag);
                 cell.addEventListener("mouseenter", () => { userHoveredDetail = true; renderDetailBox(c.holidays, absM); });
             }
-            cell.addEventListener("click", e => {
-                e.stopPropagation();
+            bindPress(cell, null, () => {
                 userHoveredDetail = true;
-                if (c.holidays.length) renderDetailBox(c.holidays, absM);
-                openCellCrudModal(c.y, c.m, c.day);
-            });
+                gridEl.querySelectorAll(".jp-cal-cell.pressed").forEach(x => x.classList.remove("pressed")); cell.classList.add("pressed");
+                showDayFooter(c.y, c.m, c.day, c.holidays, absM);
+            }, () => { userHoveredDetail = true; openCellCrudModal(c.y, c.m, c.day); });
             gridEl.appendChild(cell);
         });
         block.appendChild(gridEl);
