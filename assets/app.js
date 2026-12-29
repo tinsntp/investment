@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v1.80";
+      const APP_VERSION = "v1.81";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9083,7 +9083,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     const NOW_Y = now.getFullYear(), NOW_M = now.getMonth(), NOW_D = now.getDate(), NOW_ABS = NOW_Y * 12 + NOW_M;
     let holidayEffectCol = 8, rawHolidayRows = [], holidaysByDate = {}, holidaysLoaded = false, availableYears = [NOW_Y], currentAbsMonth = NOW_ABS, loadedAbsMonths = [], modalEl = null, crudModalEl = null, userHoveredDetail = false;
     /* view mode (month scroll / whole-year zoom-out) + type filters */
-    const JPF_GROUPS = [["holiday", "Holiday", "#facc15"], ["pto", "PTO", "#fb923c"], ["birthday", "Birthday", "#f472b6"], ["economic", "Economic", "#a78bfa"], ["dividend", "Dividend", "#2dd4bf"], ["event", "Event", "#94a3b8"]];
+    const JPF_GROUPS = [["holiday", "Holiday", "#facc15"], ["pto", "PTO", "#2dd4bf"], ["birthday", "Birthday", "#a78bfa"], ["economic", "Economic", "#f472b6"], ["dividend", "Dividend", "#e2e8f0"], ["event", "Event", "#94a3b8"]];
     const JPF_COLOR = Object.fromEntries(JPF_GROUPS.map(g => [g[0], g[2]]));
     let viewMode = (() => { try { return localStorage.getItem("jp-cal-view") === "year" ? "year" : "month"; } catch (e) { return "month"; } })();
     let jpfOff = (() => { try { return JSON.parse(localStorage.getItem("jp-cal-off") || "{}") || {}; } catch (e) { return {}; } })();
