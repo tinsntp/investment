@@ -79,7 +79,7 @@
         if (!urls.length) return bd("s", "black", "credit-card-2-front-fill");
         return '<span class="ov-stk">' + urls.map(function (u) { return bd("c", "white", "bank2", "", u); }).join("") + '</span>';
     }
-    function blk(cls, body, style) { return '<div class="ov-blk ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + '>' + body + '</div>'; }
+    function blk(cls, body, style, attrs) { return '<div class="ov-blk ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + (attrs || "") + '>' + body + '</div>'; }
     function big(tone, blocks) { return '<div class="ov-panel bigcard t-' + tone + '">' + blocks.join("") + '</div>'; }
     function panel(tone, icon, title, body, cls, extraHead, style) {
         return '<div class="ov-panel t-' + tone + ' ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + '><div class="ov-ph">' + icon + '<span>' + title + '</span>' + (extraHead || "") + '</div><div class="ov-txt">' + body + '</div></div>';
@@ -254,6 +254,17 @@
         var body = show.length ? show.map(function (e) { return econLine(e, today); }).join("") + (list.length > show.length ? '<div class="ov-line mut">+' + (list.length - show.length) + ' tin nữa trong 30 ngày</div>' : "") : '<div class="ov-line mut">Chưa có tin quan trọng trong 30 ngày tới</div>';
         return blk("econ econbg g14", body + (extra || "") + '<div class="ov-note">US economy \u00b7 High \u00b7 Giờ Việt Nam \u00b7 A thực tế \u00b7 F dự báo \u00b7 P kỳ trước</div>', econBg(show));
     }
+    function placesLine(t) { // 3-5 random spots of the trip (food, cafes, sights) instead of the hotel line
+        var seen = {}, list = [];
+        (t.activities || []).forEach(function (a) {
+            if (!a.activity || !a.category || /transport|air ticket|flight|hotel|accommodation|bus|taxi|grab|xe /i.test(a.category)) return;
+            var k = String(a.activity).toLowerCase().trim(); if (seen[k]) return; seen[k] = 1; list.push(String(a.activity).trim());
+        });
+        for (var i = list.length - 1; i > 0; i--) { var r = Math.floor(Math.random() * (i + 1)), x = list[i]; list[i] = list[r]; list[r] = x; }
+        var n = Math.min(list.length, 3 + Math.floor(Math.random() * 3));
+        if (!n) return "";
+        return '<div class="ov-line wrapok ov-places">' + list.slice(0, n).map(function (nm) { return '<span class="ov-pl"><i class="bi bi-geo-alt-fill"></i>' + esc(nm) + '</span>'; }).join("") + '</div>';
+    }
     function tripCard() {
         var all = window.__travelTrips ? window.__travelTrips() : [], now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         var up = (all || []).filter(function (t) { return t.end && !t.isCompany && t.end >= t0; }).sort(function (a, b) { return a.start - b.start; });
@@ -264,7 +275,7 @@
         var when = ongoing ? "Đang đi" : diff === 1 ? "Ngày mai" : "Còn " + diff + " ngày";
         var body = '<div class="ov-kline"><div class="ov-kick">' + (ongoing ? "Now in" : "Trip to") + '</div>' + relBadge(diff, ongoing ? "red" : "white", "hourglass-split", "Còn", "Đang đi") + '</div><div class="ov-loc" data-fit="1">' + esc(t.name) + '</div>' +
             '<div class="ov-line">' + bd("p", "yellow", "moon-stars-fill", t.nights + (t.nights > 1 ? " nights" : " night")) + bd("p", "white", "calendar-event", rng) + (t.total ? bd("p", "green", "cash-coin", full(t.total) + " \u20ab").replace("ov-b p green", "ov-b p green ov-totb") : "") + '</div>' +
-            (t.hotel && t.hotel.name ? '<div class="ov-line">' + bd("c", "white", "building-fill", "", t.hotel.icon) + '<span class="ov-nm"><b>' + esc(t.hotel.name) + '</b></span></div>' : "");
+            placesLine(t);
         var pics = []; // pictures of the places to stay (hotel / accommodation rows of the trip), one picked at random
         (t.activities || []).forEach(function (a) { // the hotel photos are links pasted in the Notes of the hotel / accommodation rows
             if (!a.category || !/hotel|accommodation|homestay|resort|stay/i.test(a.category)) return;
@@ -273,7 +284,7 @@
         });
         var cv = pics.length ? pics[Math.floor(Math.random() * pics.length)] : t.cover;
         var st = /^https?:/i.test(cv || "") ? "background-image:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(cv).replace(/"/g, "'") + ")" : "";
-        return blk("trip g14", body, st);
+        return blk("trip g14", body, st, pics.length > 1 ? ' data-pics="' + esc(JSON.stringify(pics)) + '"' : "");
     }
     function nextCard(t0) { // no trip coming up: show the next holiday / event, background from the holiday / event pictures
         var ev = [], rows = [];
@@ -568,6 +579,21 @@
         if (window.EconData) window.EconData.load().then(again);
     };
 
+    // trip card: slowly cycle through the hotel photos (cross-fade, only swaps once the next picture has loaded)
+    setInterval(function () {
+        var m = document.getElementById("overview-modal"); if (!m || !m.classList.contains("open")) return;
+        m.querySelectorAll(".ov-blk[data-pics]").forEach(function (c) {
+            var pics; try { pics = JSON.parse(c.getAttribute("data-pics")); } catch (e) { return; }
+            if (!pics || pics.length < 2) return;
+            var cur = Number(c.getAttribute("data-pi") || 0), nx = (cur + 1 + Math.floor(Math.random() * (pics.length - 1))) % pics.length, im = new Image();
+            im.onload = function () {
+                var f = document.createElement("div"); f.className = "ov-bgf"; f.style.backgroundImage = "linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.78)),url(" + JSON.stringify(pics[nx]) + ")";
+                c.insertBefore(f, c.firstChild); void f.offsetWidth; f.style.opacity = 1;
+                setTimeout(function () { c.style.backgroundImage = f.style.backgroundImage; c.setAttribute("data-pi", nx); f.remove(); }, 1000);
+            };
+            im.src = pics[nx];
+        });
+    }, 5000);
     // auto-open once per page load on only 3 days a month: the 1st, the 15th and the last day
     (function () {
         var n = new Date(), dd = n.getDate(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
