@@ -106,7 +106,7 @@
       PROJ = { key: key, dates: dates, bal: bal, todayIdx: todayIdx, firstProj: firstProj, etaIdx: eta, eta: eta != null ? dates[eta] : null, G: G, E: E, OFF: OFF };
       projBusy = false;
       window.__projSeries = dates.map(function (dd, q) { return { date: dd, balance: bal[q] }; });
-      try { if (typeof currentRangeTC !== "undefined" && currentRangeTC === "max" && typeof renderChartTC === "function") renderChartTC("max"); } catch (e) { }
+      try { if (typeof currentRangeTC !== "undefined" && typeof renderChartTC === "function") renderChartTC(currentRangeTC); } catch (e) { }
       return PROJ;
     }).catch(function () { projBusy = false; return PROJ; });
   }
