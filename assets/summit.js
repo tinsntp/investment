@@ -219,6 +219,88 @@
     c.restore();
   }
 
+
+  /* ---------- live overlay: climber / ridges / flags / sun drawn directly on the balance chart ---------- */
+  function initLive() {
+    var wrap = document.getElementById("chart-wrap");
+    if (!wrap || wrap.__live) return; wrap.__live = 1;
+    var tk = themeKey(new Date()), th = TH[tk], cv = document.createElement("canvas"); cv.className = "sm-live"; wrap.appendChild(cv);
+    var bgUrl = window.A ? window.A("bg-summit-" + tk) : "";
+    if (bgUrl && /^https?:\/\//i.test(bgUrl)) { var bgd = document.createElement("div"); bgd.className = "sm-live-bg"; bgd.style.backgroundImage = "url('" + bgUrl.replace(/'/g, "%27") + "')"; wrap.insertBefore(bgd, wrap.firstChild); }
+    var c = cv.getContext("2d"), W = 0, H = 0, t0 = performance.now(), ps = [], hop = 0, hover = -1, bursts = [], lastKey = "", seen = 0, fade = 0;
+    function resize() { var r = wrap.getBoundingClientRect(); if (!r.width || !r.height) return false; var d = Math.min(2, devicePixelRatio || 1); if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1) { W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); ps = []; if (th.fx !== "firework") for (var i = 0; i < 22; i++) ps.push(spawn(th.fx, W, H, true)); } return true; }
+    function onlyBalance() { try { return lineVisibility.balance && !lineVisibility.invest && !lineVisibility.expense && !lineVisibility.debt; } catch (e) { return true; } }
+    function xy(p) { return { x: p.x / 640 * W, y: p.y / 300 * H }; }
+    function levelY(pts, G, v) {
+      var hi = pts[0], lo = pts[0], i; for (i = 0; i < pts.length; i++) { if (pts[i].balance > hi.balance) hi = pts[i]; if (pts[i].balance < lo.balance) lo = pts[i]; }
+      if (hi.balance === lo.balance) return null; var y = hi.y + (v - hi.balance) * (lo.y - hi.y) / (lo.balance - hi.balance); return y / 300 * H;
+    }
+    function burstAt(x, y) { for (var i = 0; i < 22; i++) { var a = i / 22 * 6.283, v = 1 + Math.random() * 2; bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#d9f24a", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
+    function local(e) { var r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    var geo = { sun: null, me: null, pts: null };
+    wrap.addEventListener("pointerdown", function (e) {
+      if (!geo.sun || fade < .5) return; var p = local(e);
+      if (Math.hypot(p.x - geo.sun.x, p.y - geo.sun.y) < 26) { burstAt(geo.sun.x, geo.sun.y); open(); }
+      else if (geo.me && Math.hypot(p.x - geo.me.x, p.y - geo.me.y + 12) < 22) hop = performance.now();
+    });
+    wrap.addEventListener("pointermove", function (e) {
+      var pts = window.currentXY; if (!pts || !pts.length || !W) return; var px = local(e).x / W * 640, bi = 0, bd = 1e9;
+      for (var i = 0; i < pts.length; i++) { var d = Math.abs(pts[i].x - px); if (d < bd) { bd = d; bi = i; } } hover = bi;
+    });
+    wrap.addEventListener("pointerleave", function () { hover = -1; });
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (document.hidden || !resize()) { return; }
+      var pts = window.currentXY, G = goal(), show = pts && pts.length > 1 && G > 0 && onlyBalance();
+      fade += ((show ? 1 : 0) - fade) * .15; if (fade < .02) { c.clearRect(0, 0, W, H); return; }
+      var key = pts.length + ":" + pts[0].balance + ":" + pts[pts.length - 1].balance; if (key !== lastKey) { lastKey = key; t0 = now; }
+      var tm = now - t0, i, k, idx = Math.max(0, Math.min(pts.length - 1, typeof getCurrentMonthIndex === "function" ? getCurrentMonthIndex() : pts.length - 1));
+      var curBal = pts[idx].balance, pct = curBal / G * 100, todayInView = true;
+      c.clearRect(0, 0, W, H); c.globalAlpha = fade;
+      // stacked ridge lines under the balance line
+      for (k = 1; k <= 5; k++) {
+        c.beginPath(); for (i = 0; i < pts.length; i++) { var q = xy(pts[i]), yy = q.y + k * 7 + Math.sin(q.x * .03 + k) * 1.4; i ? c.lineTo(q.x, yy) : c.moveTo(q.x, yy); }
+        c.strokeStyle = "rgba(255,255,255," + (.34 - k * .055) + ")"; c.lineWidth = 1; c.lineJoin = "round"; c.stroke();
+      }
+      // trail up to today (animated)
+      var prog = Math.min(1, tm / 1800), ease = 1 - Math.pow(1 - prog, 3), fIdx = idx * ease, i0 = Math.floor(fIdx);
+      c.beginPath(); for (i = 0; i <= i0; i++) { var a = xy(pts[i]); i ? c.lineTo(a.x, a.y) : c.moveTo(a.x, a.y); }
+      var fp = xy(pts[Math.min(idx, i0)]), np = xy(pts[Math.min(idx, i0 + 1)]), fr = fIdx - i0, cx = fp.x + (np.x - fp.x) * fr, cy = fp.y + (np.y - fp.y) * fr; c.lineTo(cx, cy);
+      c.strokeStyle = "#d9f24a"; c.lineWidth = 2.6; c.shadowColor = "#d9f24a"; c.shadowBlur = 10; c.lineCap = "round"; c.stroke(); c.shadowBlur = 0;
+      // goal sun (top right) + dashed climb path
+      var sx = W - 30, sy = 30, pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 34 * pulse);
+      g.addColorStop(0, th.sun); g.addColorStop(.4, th.sun + "99"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 34 * pulse, 0, 6.28); c.fill();
+      c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 9, 0, 6.28); c.fill();
+      c.save(); c.translate(sx, sy); c.rotate(now * .0004); c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(0, 0, 16, 0, 6.28); c.stroke(); c.restore();
+      c.font = "700 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(short(G), sx, sy + 26); c.shadowBlur = 0;
+      c.beginPath(); c.setLineDash([2, 5]); c.strokeStyle = "rgba(255,255,255,.4)"; c.moveTo(cx, cy - 22); c.quadraticCurveTo((cx + sx) / 2, Math.min(cy, sy) - 20, sx - 14, sy + 6); c.stroke(); c.setLineDash([]);
+      // milestone levels that fit inside the chart
+      var MS = [10, 25, 50, 75], nextTxt = "";
+      for (i = 0; i < MS.length; i++) {
+        var lv = G * MS[i] / 100, ly = levelY(pts, G, lv), ok = curBal >= lv;
+        if (!ok && !nextTxt) nextTxt = MS[i] + "% - " + short(lv);
+        if (ly == null || ly < 40 || ly > H - 8) continue;
+        c.setLineDash([3, 4]); c.strokeStyle = ok ? "rgba(217,242,74,.55)" : "rgba(255,255,255,.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, ly); c.lineTo(W, ly); c.stroke(); c.setLineDash([]);
+        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.9)"; c.beginPath(); c.moveTo(W - 40, ly); c.lineTo(W - 40, ly - 14); c.lineTo(W - 29, ly - 10); c.lineTo(W - 40, ly - 6); c.closePath(); c.fill();
+        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "right"; c.fillText(MS[i] + "% " + short(lv), W - 44, ly - 3);
+      }
+      if (nextTxt) { c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.85)"; c.fillText("next " + nextTxt, (cx + sx) / 2, Math.min(cy, sy) - 24); }
+      // climber
+      var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
+      drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
+      c.font = "700 10px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f24a"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 4; c.fillText((pct * ease).toFixed(0) + "%", cx, cy - 34 - hp); c.shadowBlur = 0;
+      geo.sun = { x: sx, y: sy }; geo.me = { x: cx, y: cy };
+      // hover ghost
+      if (hover >= 0 && hover < pts.length) { var hq = xy(pts[hover]), hp2 = pts[hover].balance / G * 100; c.globalAlpha = fade * .7; drawClimber(c, hq.x, hq.y, 0, .7, "#ffe9a8"); c.globalAlpha = fade; c.font = "600 9px system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(hp2.toFixed(0) + "% of goal", hq.x, hq.y - 30); }
+      // particles + bursts
+      if (th.fx === "firework") { if (Math.random() < .012) burstAt(W * (.1 + Math.random() * .7), H * (.1 + Math.random() * .3)); }
+      else for (i = 0; i < ps.length; i++) { var pp = ps[i]; pp.x += pp.vx + Math.sin(now * .001 * pp.s + pp.a) * .25; pp.y += pp.vy; drawP(c, th.fx, pp, th, now); if (pp.y > H + 10 || pp.y < -12 || pp.x > W + 12 || pp.x < -12) { if (th.fx === "firefly") { pp.vy = -pp.vy; pp.vx = -pp.vx; } else ps[i] = spawn(th.fx, W, H, false); } }
+      for (i = bursts.length - 1; i >= 0; i--) { var b = bursts[i]; b.x += b.vx; b.y += b.vy; b.vy += .03; b.l -= .015; if (b.l <= 0) { bursts.splice(i, 1); continue; } c.globalAlpha = fade * b.l; c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, 2, 0, 6.28); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  }
+
   function init() {
     var o = window.updateGoalRing;
     if (typeof o === "function" && !o.__summit) {
@@ -232,6 +314,7 @@
         grp.parentNode.insertBefore(hb, grp);
       }
     }
+    initLive();
     var ring = document.getElementById("goal-ring-wrap");
     if (ring && !ring.__summit) {
       ring.__summit = 1; ring.style.cursor = "pointer"; ring.title = "Summit";
