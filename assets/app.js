@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.14";
+      const APP_VERSION = "v2.15";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -8045,6 +8045,21 @@ function openStayLightbox(urls, idx) {
         return loadTravelData(true);
       };
     })();
+    // Travel config (locations, stay / background / type per month) lives in its own tab so row edits in Travel never shift it.
+    const TRAVEL_CFG_URL = "sheet://csv?format=csv&gid=135405255";
+    async function fetchTravelConfig(){
+      try{const r=await fetch(TRAVEL_CFG_URL+'&fresh=1&t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;const t=await r.text();
+        if(!t||t.trim().startsWith('<')||/^not allowed/i.test(t.trim()))return null;
+        const rows=parseCSV(t);if(rows.length<2||!/^location/i.test((rows[0][0]||'').trim()))return null;
+        return rows;}catch{return null;}
+    }
+    function applyTravelConfig(rows){
+      LOCATION_MAP={};EXCLUDE_CODES=new Set();monthBackgroundMap={};monthStayMap={};monthTypeMap={};
+      for(let i=1;i<rows.length;i++){const r=rows[i],ln=(r[0]||'').trim(),lc=(r[1]||'').trim().toUpperCase(),ex=(r[2]||'').trim().toUpperCase();
+        if(ln&&lc)LOCATION_MAP[lc]=ln;if(ex)EXCLUDE_CODES.add(ex);
+        const key=(r[4]||'').trim().replace(/\s+/g,' ');
+        if(key){const st=(r[5]||'').trim(),bg=(r[6]||'').trim(),ty=(r[7]||'').trim();if(st)monthStayMap[key]=st;if(/^https?:\/\//i.test(bg))monthBackgroundMap[key]=bg;if(ty)monthTypeMap[key]=ty;}}
+    }
     async function loadTravelData(silent){
       const _fu=TRAVEL_CSV_URL+'&fresh=1&t='+Date.now();
       if(!silent){setStatus('loading','Loading trips…');$id('dashContent').innerHTML='<div class="loading-msg"></div>';}
@@ -8054,6 +8069,7 @@ function openStayLightbox(urls, idx) {
 
       const rows=parseCSV(text).filter(r=>r.length>1&&r.some(c=>c&&c.trim()));
       if(!rows.length)return setStatus('err','Empty sheet');
+      const cfgRows=await fetchTravelConfig();
       const h=rows[0].map(x=>x.trim().toLowerCase()),fi=(fn,def)=>{const x=h.findIndex(fn);return x>=0?x:def;};
       const idx={activity:fi(x=>x.startsWith('activity'),0),category:fi(x=>x.startsWith('category'),1),code:fi(x=>x.startsWith('code'),2),date:fi(x=>x.startsWith('date'),3),expense:fi(x=>x.startsWith('expense'),4),notes:fi(x=>x.startsWith('notes'),5),review:fi(x=>x.startsWith('review'),6),icon:fi(x=>x.startsWith('icon'),7),coverUrl:fi((x,i)=>(x.startsWith('cover')||x.startsWith('image')||x.startsWith('photo')||x.startsWith('url'))&&i===8,8),locName:fi((x,i)=>x.startsWith('location')&&i>3,9),locCode:fi((x,i)=>x.startsWith('code')&&i>3,10),locExclude:11};
 
@@ -8067,6 +8083,7 @@ function openStayLightbox(urls, idx) {
         if(cat&&ico&&/^https?:\/\//i.test(ico))CATEGORY_ICON_MAP[cat]=ico;
         if(act&&dt)records.push({id:'item-'+i+'-'+Math.random().toString(36).slice(2,11),rowIndex:i+1,activity:act,category:cat,code:(r[idx.code]||'').trim(),date:dt,expense:parseAmount(r[idx.expense]||''),notes:(r[idx.notes]||'').trim(),review:(r[idx.review]||'').trim(),icon:ico,coverUrl:(r[idx.coverUrl]||'').trim()});
       }
+      if(cfgRows)applyTravelConfig(cfgRows);
       if(silent===true){const sig=records.map(r=>[r.rowIndex,r.activity,r.category,r.code,+r.date,r.expense,r.notes].join('|')).join('\n');if(sig===window.__travelSig)return;window.__travelSig=sig;}
       else window.__travelSig=records.map(r=>[r.rowIndex,r.activity,r.category,r.code,+r.date,r.expense,r.notes].join('|')).join('\n');
       trips=buildTrips(records);

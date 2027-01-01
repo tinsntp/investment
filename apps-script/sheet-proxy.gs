@@ -14,6 +14,7 @@
 
 // Only these tabs can be read through the proxy (gid = number after #gid= in the sheet URL).
 var ALLOWED_GIDS = [
+  '135405255',  // TravelConfig (locations, stay, background, type)
   '311369594',  // income / NAV / top chart
   '1608160084', // expenses
   '1324702331', // expense summary
