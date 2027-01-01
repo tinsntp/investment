@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.30";
+      const APP_VERSION = "v2.31";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -10547,9 +10547,9 @@ outgoingPane.style.transform = 'translateX(100%)';
         var prev = null; if (cur) { for (var j = daily.indexOf(cur) - 1; j >= 0; j--) { if (daily[j][ui.type][1]) { prev = daily[j]; break; } } }
         var dom = cur ? cur[ui.type] : [0, 0], domS = dom[1], tname = ui.type === 'sjc' ? 'SJC' : 'PNJ';
         var xau = L.xau || today.xau, fx = fxOf(L) || fxOf(today), srcVcb = !!(L.vcb && L.vcb[2]);
-        var worldV = xau && fx ? xau * OZ_PER_LUONG * fx : 0, diff = domS && worldV ? domS - worldV : 0, pct = worldV ? diff / worldV * 100 : 0;
+        var domB = dom[0] || domS, worldV = xau && fx ? xau * OZ_PER_LUONG * fx : 0, diff = domB && worldV ? domB - worldV : 0, pct = worldV ? diff / worldV * 100 : 0;
         var when = L.t.toLocaleString('en-GB', { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-        var maxV = Math.max(domS, worldV) || 1, barW = worldV / maxV * 100, domW = domS / maxV * 100;
+        var maxV = Math.max(domB, worldV) || 1, barW = worldV / maxV * 100, domW = domB / maxV * 100;
 
         // USD/VND mini card (like the VNI badge): source logo + title + rate + change + %
         var pd = null; for (var q = daily.length - 2; q >= 0; q--) { var okSrc = srcVcb ? !!(daily[q].vcb && daily[q].vcb[2]) : !(daily[q].vcb && daily[q].vcb[2]) && daily[q].usd; if (okSrc && daily[q].k !== dkey(L.t)) { pd = daily[q]; break; } }
@@ -10582,8 +10582,8 @@ outgoingPane.style.transform = 'translateX(100%)';
             '<div class="gv-layout"><div class="gv-col"><div class="gv-card gv-bars">' +
             '<div class="gv-bl"><span>Vàng thế giới</span><span class="gv-bv">$' + (xau ? xau.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-') + ' <small>/oz</small></span></div>' +
             '<div class="gv-bar' + gin + '"><i class="w" style="width:' + barW.toFixed(1) + '%"></i><span>' + fmt(worldV) + '</span></div>' +
-            '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domS - prev[ui.type][1], mil) : '') + '</span><span class="gv-bv">' + fmt(domS) + ' <small>đ/lượng</small></span></div>' +
-            '<div class="gv-bar' + gin + '"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domS) + '</span></div>' +
+            '<div class="gv-bl" style="margin-top:12px"><span class="gv-bn">' + logo('logo-' + ui.type, tname, 'gv-logo s') + 'Trong nước ' + tname + (prev ? ' ' + badge(domB - (prev[ui.type][0] || prev[ui.type][1]), mil) : '') + ' <small>mua vào</small></span><span class="gv-bv">' + fmt(domB) + ' <small>đ/lượng</small></span></div>' +
+            '<div class="gv-bar' + gin + '"><i class="d" style="width:' + domW.toFixed(1) + '%"></i>' + (diff > 0 ? '<em style="left:' + barW.toFixed(1) + '%;width:' + (domW - barW).toFixed(1) + '%"></em>' : '') + '<span>' + fmt(domB) + '</span></div>' +
             '<div class="gv-sub2"><span class="gv-pill t">Mua ' + mil(dom[0]) + '</span><span class="gv-pill p">Bán ' + mil(domS) + '</span><span class="gv-pill n">Δ' + mil(domS - dom[0]) + '</span><span class="gv-bd"><span>' + (diff < 0 ? 'Thấp hơn ' : 'Cao hơn ') + mil(Math.abs(diff)) + ' <b>(' + (diff < 0 ? '\u2212' : '+') + Math.abs(pct).toFixed(2) + '%)</b></span></span></div>' +
             '</div></div><div class="gv-col">' +
             '<div class="gv-card"><div class="gv-ch-h"><div class="gv-ch-t">' + viewSel + '</div><div class="gv-nav">' + [['1m','1M'],['3m','3M'],['6m','6M'],['1y','12M']].map(function (r) { return '<button type="button" class="gv-nb' + (ui.range === r[0] ? ' on' : '') + '" data-gv-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>' + (ui.view === 'price' ? legend + domPrice : c2) + '</div>' +
