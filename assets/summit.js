@@ -193,7 +193,7 @@
       var w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(st.W - w - 8, x - w / 2)) + "px"; tip.style.top = Math.max(48, y - h - 14) + "px";
       clearTimeout(st.tipT); if (ms) st.tipT = setTimeout(function () { tip.style.display = "none"; }, ms);
     }
-    function burst(x, y) { for (var i = 0; i < 26; i++) { var a = i / 26 * 6.283, v = 1 + Math.random() * 2.2; st.bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#ff7a59", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
+    function burst(x, y) { return;  for (var i = 0; i < 26; i++) { var a = i / 26 * 6.283, v = 1 + Math.random() * 2.2; st.bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#ff7a59", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
 
     function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     function hit(p) {
@@ -229,7 +229,7 @@
       }
       // goal sun at the peak
       var sunX = px(g, PEAK), sunY = py(g, PEAK) - 46, done = pct >= 100, pulse = 1 + .06 * Math.sin(tm * .003);
-      flag(c, sunX + 0, sunY + 46, 1.25, tm, th.sun);
+      flag(c, sunX, py(g, PEAK), .95, tm, th.sun);
       // ridges (back to front): index 0 = main ridge, 1..8 stacked lines below
       var px0 = (st.scrubPx || 0);
       for (k = 0; k <= 8; k++) {
@@ -311,7 +311,7 @@
       var hi = pts[0], lo = pts[0], i; for (i = 0; i < pts.length; i++) { if (pts[i].balance > hi.balance) hi = pts[i]; if (pts[i].balance < lo.balance) lo = pts[i]; }
       if (hi.balance === lo.balance) return null; var y = hi.y + (v - hi.balance) * (lo.y - hi.y) / (lo.balance - hi.balance); return y / 300 * H;
     }
-    function burstAt(x, y) { for (var i = 0; i < 22; i++) { var a = i / 22 * 6.283, v = 1 + Math.random() * 2; bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#d9f24a", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
+    function burstAt(x, y) { return;  for (var i = 0; i < 22; i++) { var a = i / 22 * 6.283, v = 1 + Math.random() * 2; bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#d9f24a", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
     function local(e) { var r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     var geo = { sun: null, me: null, pts: null };
     var tipEl = null, tipT = 0;
@@ -366,9 +366,9 @@
         pill(c, cp.x, cp.y - 8, MS[i] + "%" + (!ok && !nextDone ? " " + short(lv) : ""), ok, 8); if (!ok) nextDone = true;
       }
       // goal sun sits on the line where balance reaches the goal (or at the end of the line if it is not reached inside this range)
-      var fb = Math.max(60, gp.y + 2); sy = fb - 14; flag(c, sx, fb, 1, now, th.sun);
+      var fb = Math.max(30, gp.y); sy = fb - 10; flag(c, sx, fb, .72, now, th.sun);
       var gl = short(G) + (reached ? "" : " goal") + (PROJ && PROJ.eta ? " \u00b7 " + fmtD(PROJ.eta) : ""); c.font = "700 9px system-ui,sans-serif"; var gw = c.measureText(gl).width + 12;
-      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), (fb - 38), gl, false, 9);
+      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), (fb - 52 < 2 ? fb + 26 : fb - 26), gl, false, 9);
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
       drawClimber(c, cx, cy - hp, now * .012, .85, "#ffffff");
