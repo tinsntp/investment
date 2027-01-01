@@ -102,8 +102,12 @@
         var k = d.getFullYear() + "-" + d.getMonth(), n = k in net ? net[k] : lastNet, dp = pay[k] || 0;
         b += n - E - dp + OFF; dates.push(new Date(d)); bal.push(b); if (b >= G) eta = dates.length - 1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
       }
+      window.__projSeries = null;
       PROJ = { key: key, dates: dates, bal: bal, todayIdx: todayIdx, firstProj: firstProj, etaIdx: eta, eta: eta != null ? dates[eta] : null, G: G, E: E, OFF: OFF };
-      projBusy = false; return PROJ;
+      projBusy = false;
+      window.__projSeries = dates.map(function (dd, q) { return { date: dd, balance: bal[q] }; });
+      try { if (typeof currentRangeTC !== "undefined" && currentRangeTC === "max" && typeof renderChartTC === "function") renderChartTC("max"); } catch (e) { }
+      return PROJ;
     }).catch(function () { projBusy = false; return PROJ; });
   }
   function mkTerrain(P) {
@@ -374,7 +378,7 @@
   function init() {
     var o = window.updateGoalRing;
     if (typeof o === "function" && !o.__summit) {
-      var w = function (b) { bal = +b || 0; return o.apply(this, arguments); }; w.__summit = 1; window.updateGoalRing = w;
+      var w = function (b) { bal = +b || 0; var r = o.apply(this, arguments); try { buildProj(); } catch (e) { } return r; }; w.__summit = 1; window.updateGoalRing = w;
     }
     initLive();
     var ring = document.getElementById("goal-ring-wrap");
