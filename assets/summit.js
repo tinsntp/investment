@@ -60,14 +60,67 @@
 
   /* ---------- terrain ---------- */
   var PEAK = 0.82;
-  function main(x) {
+  function mainP(x) {
     var b = x < PEAK ? Math.pow(x / PEAK, 1.3) : 1 - Math.pow((x - PEAK) / (1 - PEAK), 1.15) * 0.82;
     var fade = 1 - Math.min(1, Math.abs(x - PEAK) / 0.05);
     var det = 0.022 * Math.sin(x * 23 + 1.3) + 0.016 * Math.sin(x * 41 + .4) + 0.01 * Math.sin(x * 67 + 2.1);
     return Math.max(0.04, 0.1 + 0.74 * b + det * (1 - fade * .9));
   }
-  function xOf(pct) { return 0.04 + (PEAK - 0.04) * Math.max(0, Math.min(1, pct / 100)); }
-  function pctOf(x) { return Math.max(0, Math.min(100, (x - 0.04) / (PEAK - 0.04) * 100)); }
+  function xOfP(pct) { return 0.04 + (PEAK - 0.04) * Math.max(0, Math.min(1, pct / 100)); }
+  function pctOfP(x) { return Math.max(0, Math.min(100, (x - 0.04) / (PEAK - 0.04) * 100)); }
+
+
+  /* ---------- projection: sheet plan until Dec 2028, then payroll net - expenses - debt payments until the goal is reached ---------- */
+  var PROJ = null, projBusy = false, MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtD(d) { return d ? MON[d.getMonth()] + " " + d.getFullYear() : ""; }
+  function num(v) { v = String(v || "").replace(/[^\d.\-]/g, ""); var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function buildProj() {
+    var G = goal();
+    if (!G || typeof fullSeries === "undefined" || !fullSeries || !fullSeries.length || typeof rawPayrollRows === "undefined" || !rawPayrollRows.length) return Promise.resolve(PROJ);
+    var key = fullSeries.length + ":" + fullSeries[fullSeries.length - 1].balance + ":" + G + ":" + rawPayrollRows.length + ":" + (typeof monthlyExpenseGoal !== "undefined" ? monthlyExpenseGoal : 0);
+    if (PROJ && PROJ.key === key) return Promise.resolve(PROJ);
+    if (projBusy) return Promise.resolve(PROJ);
+    projBusy = true;
+    return fetch(DEBT_CSV_URL + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }).then(function (txt) {
+      var pay = {}, lastDebt = null;
+      String(txt).split("\n").forEach(function (ln) {
+        if (!ln.trim()) return; var c = typeof parseCSVLine === "function" ? parseCSVLine(ln) : ln.split(","), m = String(c[0] || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) { var k = m[3] + "-" + (parseInt(m[1], 10) - 1); pay[k] = Math.abs(num(c[3])) + Math.abs(num(c[4])); var dd = new Date(+m[3], +m[1] - 1, 1); if (!lastDebt || dd > lastDebt) lastDebt = dd; }
+      });
+      var net = {}, lastNet = 0, lastKey = null;
+      rawPayrollRows.forEach(function (r) { net[r.year + "-" + (r.month - 1)] = r.net || 0; var kk = r.year * 12 + r.month; if (lastKey == null || kk > lastKey) { lastKey = kk; lastNet = r.net || 0; } });
+      var E = (typeof monthlyExpenseGoal !== "undefined" && monthlyExpenseGoal > 0) ? monthlyExpenseGoal : 0;
+      var cut = new Date(2029, 0, 1), dates = [], bal = [], i, last = null;
+      for (i = 0; i < fullSeries.length; i++) { if (fullSeries[i].date >= cut) break; dates.push(fullSeries[i].date); bal.push(fullSeries[i].balance); }
+      if (!dates.length) { projBusy = false; return PROJ; }
+      var now = new Date(), todayIdx = 0; for (i = 0; i < dates.length; i++) if (dates[i].getFullYear() === now.getFullYear() && dates[i].getMonth() === now.getMonth()) todayIdx = i;
+      var offs = [], j; for (j = 0; j < dates.length; j++) { var yy = dates[j].getFullYear(); if (yy < 2027 || yy > 2028 || j === 0) continue; var kk2 = yy + "-" + dates[j].getMonth(); offs.push((bal[j] - bal[j - 1]) - ((kk2 in net ? net[kk2] : lastNet) - E - (pay[kk2] || 0))); }
+      offs.sort(function (a, b2) { return a - b2; }); var OFF = offs.length ? offs[Math.floor(offs.length / 2)] : 0;
+      var d = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth() + 1, 1), b = bal[bal.length - 1], eta = null, guard = 0, firstProj = dates.length;
+      for (i = 0; i < dates.length; i++) if (bal[i] >= G && eta == null) eta = i;
+      while (eta == null && guard++ < 300) {
+        var k = d.getFullYear() + "-" + d.getMonth(), n = k in net ? net[k] : lastNet, dp = pay[k] || 0;
+        b += n - E - dp + OFF; dates.push(new Date(d)); bal.push(b); if (b >= G) eta = dates.length - 1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      PROJ = { key: key, dates: dates, bal: bal, todayIdx: todayIdx, firstProj: firstProj, etaIdx: eta, eta: eta != null ? dates[eta] : null, G: G, E: E, OFF: OFF };
+      projBusy = false; return PROJ;
+    }).catch(function () { projBusy = false; return PROJ; });
+  }
+  function mkTerrain(P) {
+    var N = P.bal.length, G = P.G, x0 = .04;
+    function f(x) { return Math.max(0, Math.min(N - 1, (x - x0) / (PEAK - x0) * (N - 1))); }
+    function balAt(x) { var q = f(x), i = Math.floor(q), r = q - i; return i >= N - 1 ? P.bal[N - 1] : P.bal[i] * (1 - r) + P.bal[i + 1] * r; }
+    return {
+      main: function (x) {
+        if (x <= PEAK) return Math.max(.04, .1 + .74 * Math.min(1, Math.max(0, balAt(x)) / G) + .012 * Math.sin(x * 41 + .4));
+        return .1 + .74 * Math.max(0, 1 - Math.pow((x - PEAK) / (1 - PEAK), 1.15) * .82);
+      },
+      xOf: function (pct) { var v = G * Math.max(0, Math.min(100, pct)) / 100, i; for (i = 0; i < N; i++) if (P.bal[i] >= v) { var pr = i ? P.bal[i - 1] : P.bal[0], dd = P.bal[i] - pr, r = dd > 0 && i ? (v - pr) / dd : 1; return x0 + (PEAK - x0) * ((i - 1 + r) < 0 ? 0 : (i - 1 + r)) / (N - 1); } return PEAK; },
+      pctOf: function (x) { return Math.max(0, Math.min(100, balAt(x) / G * 100)); },
+      dateOf: function (x) { return P.dates[Math.round(f(x))]; },
+      dateAtPct: function (pct) { var v = G * pct / 100; for (var i = 0; i < N; i++) if (P.bal[i] >= v) return P.dates[i]; return null; }
+    };
+  }
 
   /* ---------- particles ---------- */
   function spawn(fx, W, H, init) {
@@ -98,6 +151,7 @@
   function open() {
     if (document.getElementById("summitOverlay")) return;
     var G = goal(), tk = themeKey(new Date()), th = TH[tk], bgUrl = (window.A && (window.A("bg-summit-" + tk) || window.A("bg-summit-" + (th.fx === "snow" ? "winter" : "")))) || "";
+    var main = mainP, xOf = xOfP, pctOf = pctOfP, dateOf = function () { return null; }, dateAtPct = function () { return null; }, TERR = null;
     var pct = G > 0 ? Math.max(0, bal / G * 100) : 0, shown = Math.min(100, pct);
     var ov = document.createElement("div"); ov.id = "summitOverlay"; ov.className = "sm-overlay";
     ov.innerHTML = '<div class="sm-card"><div class="sm-stage"><canvas class="sm-cv"></canvas>' +
@@ -111,6 +165,11 @@
     ov.querySelector("#smNow").textContent = vnd(bal); ov.querySelector("#smNowU").textContent = usd(bal);
     ov.querySelector("#smPct").textContent = G ? pct.toFixed(1) + "%" : "-"; ov.querySelector("#smLeft").textContent = G ? (pct >= 100 ? "Summit reached" : "Left " + short(G - bal)) : "";
     ov.querySelector("#smGoal").textContent = G ? vnd(G) : "-"; ov.querySelector("#smGoalU").textContent = usd(G);
+    buildProj().then(function (P) {
+      if (!P || !document.getElementById("summitOverlay")) return;
+      TERR = mkTerrain(P); main = TERR.main; xOf = TERR.xOf; pctOf = TERR.pctOf; dateOf = TERR.dateOf; dateAtPct = TERR.dateAtPt || TERR.dateAtPct;
+      var lf = ov.querySelector("#smLeft"); if (lf && G) lf.textContent = (pct >= 100 ? "Summit reached" : (P.eta ? "ETA " + fmtD(P.eta) : "Left " + short(G - bal)));
+    });
     ov.querySelector(".sm-x").onclick = close; ov.onclick = function (e) { if (e.target === ov) close(); };
     document.addEventListener("keydown", esc);
 
@@ -143,12 +202,12 @@
     function scrubTo(p) {
       var g = geo(), x = Math.max(xOf(0), Math.min(PEAK, (p.x - g.x0) / (g.x1 - g.x0))), pc = pctOf(x), v = G * pc / 100;
       st.scrub = x; var d = bal - v;
-      showTip("<b>" + pc.toFixed(0) + "%</b> &middot; " + short(v) + (G ? (d >= 0 ? "<br><small>You passed this by " + short(d) + "</small>" : "<br><small>" + short(-d) + " to go</small>") : ""), px(g, x), py(g, x) - 20, 0);
+      showTip("<b>" + pc.toFixed(0) + "%</b> &middot; " + short(v) + (dateOf(x) ? " &middot; " + fmtD(dateOf(x)) : "") + (G ? (d >= 0 ? "<br><small>You passed this by " + short(d) + "</small>" : "<br><small>" + short(-d) + " to go</small>") : ""), px(g, x), py(g, x) - 20, 0);
     }
     var down = false;
     cv.addEventListener("pointerdown", function (e) {
       var p = pos(e), h = hit(p); down = true;
-      if (h && h.k === "sun") { burst(h.x, h.y); showTip("<b>Goal</b><br>" + vnd(G) + "<br><small>" + usd(G) + "</small>", h.x, h.y - 20, 3500); st.scrub = null; down = false; return; }
+      if (h && h.k === "sun") { burst(h.x, h.y); showTip("<b>Goal</b><br>" + vnd(G) + "<br><small>" + usd(G) + (PROJ && PROJ.eta ? " &middot; ETA " + fmtD(PROJ.eta) : "") + "</small>", h.x, h.y - 20, 3500); st.scrub = null; down = false; return; }
       if (h && h.k === "ms") { var v = G * h.v / 100, ok = bal >= v; burst(h.x, h.y); showTip("<b>" + h.v + "% checkpoint</b><br>" + short(v) + "<br><small>" + (ok ? "Reached" : short(v - bal) + " to go") + "</small>", h.x, h.y - 10, 3500); st.scrub = null; down = false; return; }
       if (h && h.k === "me") { st.hop = performance.now(); showTip("<b>You are here</b><br>" + short(bal) + " &middot; " + pct.toFixed(1) + "%", h.x, h.y, 3000); st.scrub = null; down = false; return; }
       try { cv.setPointerCapture(e.pointerId); } catch (x) { } scrubTo(p);
