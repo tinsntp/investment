@@ -68,13 +68,14 @@
               } finally { clearTimeout(timer); }
           }
 
+          const OPTIONAL_GIDS = new Set(["135405255"]);   // TravelConfig: app falls back to the old Travel columns while the proxy does not allow it yet
           function loadSheet(gid) {
               const hit = cache.get(gid);
               if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.text);
               if (inflight.has(gid)) return inflight.get(gid);
               pending++; showStatus();
               const p = callProxy(gid).then(text => { cache.set(gid, { t: Date.now(), text }); return text; })
-                  .catch(e => { failed.push(e.message); throw e; })
+                  .catch(e => { if (!OPTIONAL_GIDS.has(String(gid))) failed.push(e.message); throw e; })
                   .finally(() => { pending--; inflight.delete(gid); showStatus(); });
               inflight.set(gid, p);
               return p;

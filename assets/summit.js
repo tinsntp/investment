@@ -224,6 +224,14 @@
     if (typeof o === "function" && !o.__summit) {
       var w = function (b) { bal = +b || 0; return o.apply(this, arguments); }; w.__summit = 1; window.updateGoalRing = w;
     }
+    if (!document.getElementById("summitHdrBtn")) {
+      var grp = document.querySelector(".tab-btn-group");
+      if (grp && grp.parentNode) {
+        var hb = document.createElement("button"); hb.type = "button"; hb.id = "summitHdrBtn"; hb.className = "summit-hdr-btn"; hb.title = "Summit";
+        hb.innerHTML = '<i class="bi bi-flag-fill"></i>'; hb.onclick = function () { if (!bal && typeof totalBalanceVND !== "undefined") bal = totalBalanceVND || 0; open(); };
+        grp.parentNode.insertBefore(hb, grp);
+      }
+    }
     var ring = document.getElementById("goal-ring-wrap");
     if (ring && !ring.__summit) {
       ring.__summit = 1; ring.style.cursor = "pointer"; ring.title = "Summit";
