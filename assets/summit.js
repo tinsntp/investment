@@ -389,10 +389,6 @@
     }
     initLive();
     var ring = document.getElementById("goal-ring-wrap");
-    if (ring && !ring.__summit) {
-      ring.__summit = 1; ring.style.cursor = "pointer"; ring.title = "Summit";
-      ring.addEventListener("click", function (e) { e.stopPropagation(); if (!bal && typeof totalBalanceVND !== "undefined") bal = totalBalanceVND || 0; open(); });
-    }
   }
   window.openSummit = open;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
