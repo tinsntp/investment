@@ -1,0 +1,235 @@
+/* Summit: interactive "climb the mountain" view for the Balance card.
+   Opens from the goal ring. Progress = balance / FIRE goal. Background + effects follow season / holiday.
+   Asset keys (Assets tab): bg-summit-<theme> where theme = spring|summer|autumn|winter|tet|newyear|xmas|valentine|midautumn|halloween|national|laborday|hungking
+   Optional: summit-climber, summit-sun (image urls). Missing keys fall back to a painted sky. ASCII only in this file. */
+(function () {
+  "use strict";
+  var bal = 0, raf = 0, st = null;
+  var ICO = { spring: "bi-flower1", summer: "bi-brightness-high-fill", autumn: "bi-wind", winter: "bi-snow2", tet: "bi-stars", newyear: "bi-stars", xmas: "bi-gift-fill", valentine: "bi-heart-fill", midautumn: "bi-moon-stars-fill", halloween: "bi-moon-fill", national: "bi-flag-fill", laborday: "bi-flag-fill", hungking: "bi-flag-fill" };
+  var TH = {
+    spring:    { n: "Spring",        sky: ["#7b8fd1", "#e7a9c4", "#fbe3d0"], gr: "#46507a", fx: "petal",  sun: "#fff2a8" },
+    summer:    { n: "Summer",        sky: ["#2f6fb5", "#5fb0e0", "#ffd9a0"], gr: "#23506f", fx: "firefly", sun: "#fff06a" },
+    autumn:    { n: "Autumn",        sky: ["#5b3a5e", "#c5684a", "#f3b35c"], gr: "#4a2f45", fx: "leaf",   sun: "#ffd24a" },
+    winter:    { n: "Winter",        sky: ["#1b2340", "#3b4a7a", "#8fa3c9"], gr: "#2c3557", fx: "snow",   sun: "#e9f3ff" },
+    tet:       { n: "Tet",           sky: ["#4a0d16", "#b3202f", "#f5a623"], gr: "#5a1620", fx: "firework", sun: "#ffe066", petals: 1 },
+    newyear:   { n: "New Year",      sky: ["#0b1030", "#2a2c6b", "#7a5aa8"], gr: "#1c2050", fx: "firework", sun: "#fff3b0" },
+    xmas:      { n: "Christmas",     sky: ["#0d2a2a", "#1d5a4a", "#a8c8b8"], gr: "#17403a", fx: "snow",   sun: "#ffe9a8", stars: 1 },
+    valentine: { n: "Valentine",     sky: ["#3a1240", "#b5427a", "#f7b2c4"], gr: "#4a1f55", fx: "heart",  sun: "#ffd6e0" },
+    midautumn: { n: "Mid-Autumn",    sky: ["#0d1233", "#2a2f6b", "#f0b84a"], gr: "#1c2250", fx: "lantern", sun: "#fff0b3" },
+    halloween: { n: "Halloween",     sky: ["#120a1f", "#3b1a4d", "#d2691e"], gr: "#24123a", fx: "ember",  sun: "#ffb347" },
+    national:  { n: "National Day",  sky: ["#5b0a12", "#c8232c", "#ffcc33"], gr: "#5a1218", fx: "star",   sun: "#ffe066" },
+    laborday:  { n: "Labour Day",    sky: ["#5b0a12", "#c8232c", "#ffcc33"], gr: "#5a1218", fx: "star",   sun: "#ffe066" },
+    hungking:  { n: "Hung Kings",    sky: ["#5b0a12", "#b8322a", "#f2c14e"], gr: "#5a1218", fx: "star",   sun: "#ffe066" }
+  };
+  function lunar(d) {
+    try {
+      var p = new Intl.DateTimeFormat("en-u-ca-chinese", { month: "numeric", day: "numeric" }).formatToParts(d), m = 0, dd = 0;
+      p.forEach(function (x) { if (x.type === "month") m = parseInt(x.value, 10); if (x.type === "day") dd = parseInt(x.value, 10); });
+      return m ? { m: m, d: dd } : null;
+    } catch (e) { return null; }
+  }
+  function themeKey(now) {
+    var q = location.search.match(/[?&]summit=([a-z]+)/); if (q && TH[q[1]]) return q[1];
+    var m = now.getMonth() + 1, d = now.getDate(), l = lunar(now);
+    if (l) {
+      if (l.m === 1 && l.d <= 5) return "tet";
+      if (l.m === 12 && l.d >= 27) return "tet";
+      if (l.m === 8 && l.d >= 14 && l.d <= 16) return "midautumn";
+      if (l.m === 3 && l.d === 10) return "hungking";
+    }
+    if (m === 1 && d <= 2) return "newyear";
+    if (m === 12 && d === 31) return "newyear";
+    if (m === 2 && d === 14) return "valentine";
+    if ((m === 4 && d === 30) || (m === 5 && d === 1)) return "laborday";
+    if (m === 9 && d <= 3) return "national";
+    if (m === 10 && d === 31) return "halloween";
+    if (m === 12 && d >= 23 && d <= 26) return "xmas";
+    if (m >= 3 && m <= 5) return "spring";
+    if (m >= 6 && m <= 8) return "summer";
+    if (m >= 9 && m <= 11) return "autumn";
+    return "winter";
+  }
+  function goal() { return (typeof goalTarget !== "undefined" && goalTarget > 0) ? goalTarget : 0; }
+  function hidden() { try { return typeof balanceVisible !== "undefined" && !balanceVisible; } catch (e) { return false; } }
+  function vnd(v) { return hidden() ? "***" : Math.round(v).toLocaleString("en-US") + "\u20ab"; }
+  function short(v) {
+    if (hidden()) return "***"; var a = Math.abs(v);
+    if (a >= 1e9) return (v / 1e9).toFixed(2) + "B"; if (a >= 1e6) return (v / 1e6).toFixed(1) + "M"; if (a >= 1e3) return Math.round(v / 1e3) + "K"; return String(Math.round(v));
+  }
+  function usd(v) { var r = (typeof USD_RATE !== "undefined" && USD_RATE) || 26300; return hidden() ? "" : "$" + Math.round(v / r).toLocaleString("en-US"); }
+
+  /* ---------- terrain ---------- */
+  var PEAK = 0.82;
+  function main(x) {
+    var b = x < PEAK ? Math.pow(x / PEAK, 1.3) : 1 - Math.pow((x - PEAK) / (1 - PEAK), 1.15) * 0.82;
+    var fade = 1 - Math.min(1, Math.abs(x - PEAK) / 0.05);
+    var det = 0.022 * Math.sin(x * 23 + 1.3) + 0.016 * Math.sin(x * 41 + .4) + 0.01 * Math.sin(x * 67 + 2.1);
+    return Math.max(0.04, 0.1 + 0.74 * b + det * (1 - fade * .9));
+  }
+  function xOf(pct) { return 0.04 + (PEAK - 0.04) * Math.max(0, Math.min(1, pct / 100)); }
+  function pctOf(x) { return Math.max(0, Math.min(100, (x - 0.04) / (PEAK - 0.04) * 100)); }
+
+  /* ---------- particles ---------- */
+  function spawn(fx, W, H, init) {
+    var p = { x: Math.random() * W, y: init ? Math.random() * H : -10, r: 1 + Math.random() * 2.5, vx: (Math.random() - .5) * .4, vy: .3 + Math.random() * .8, a: Math.random() * 6.28, s: Math.random() * 1.5 + .5, t: 0 };
+    if (fx === "firefly") { p.y = H * (.4 + Math.random() * .5); p.vy = (Math.random() - .5) * .3; p.vx = (Math.random() - .5) * .4; }
+    if (fx === "lantern" || fx === "ember") { p.y = init ? Math.random() * H : H + 10; p.vy = -(.25 + Math.random() * .5); p.r = 3 + Math.random() * 4; }
+    if (fx === "heart") { p.r = 4 + Math.random() * 5; p.vy = -(.2 + Math.random() * .5); p.y = init ? Math.random() * H : H + 10; }
+    if (fx === "leaf" || fx === "petal") { p.r = 3 + Math.random() * 3; p.vx = .3 + Math.random() * .6; }
+    if (fx === "star") { p.r = 3 + Math.random() * 4; p.vy = .4 + Math.random() * .6; }
+    return p;
+  }
+  function drawP(c, fx, p, th, tm) {
+    c.save(); c.translate(p.x, p.y);
+    if (fx === "snow") { c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(0, 0, p.r, 0, 6.28); c.fill(); }
+    else if (fx === "petal") { c.rotate(p.a + tm * .001 * p.s); c.fillStyle = th.petals ? "rgba(255,214,102,.9)" : "rgba(255,190,214,.9)"; c.beginPath(); c.ellipse(0, 0, p.r * 1.6, p.r * .8, 0, 0, 6.28); c.fill(); }
+    else if (fx === "leaf") { c.rotate(p.a + tm * .002 * p.s); c.fillStyle = ["#e0782b", "#c9402b", "#e8b339"][(p.s * 3 | 0) % 3]; c.beginPath(); c.ellipse(0, 0, p.r * 1.7, p.r * .9, 0, 0, 6.28); c.fill(); }
+    else if (fx === "firefly") { var g = .4 + .6 * Math.abs(Math.sin(tm * .002 * p.s + p.a)); c.fillStyle = "rgba(255,245,150," + g + ")"; c.shadowColor = "#fff58a"; c.shadowBlur = 10; c.beginPath(); c.arc(0, 0, p.r, 0, 6.28); c.fill(); }
+    else if (fx === "lantern" || fx === "ember") { var col = fx === "ember" ? "255,140,40" : "255,190,80"; c.shadowColor = "rgb(" + col + ")"; c.shadowBlur = 14; c.fillStyle = "rgba(" + col + ",.9)"; if (fx === "lantern") c.fillRect(-p.r, -p.r * 1.3, p.r * 2, p.r * 2.6); else { c.beginPath(); c.arc(0, 0, p.r * .5, 0, 6.28); c.fill(); } }
+    else if (fx === "heart") { c.fillStyle = "rgba(255,120,160,.85)"; var r = p.r; c.beginPath(); c.moveTo(0, r * .35); c.bezierCurveTo(-r, -r * .6, -r * .2, -r * 1.1, 0, -r * .4); c.bezierCurveTo(r * .2, -r * 1.1, r, -r * .6, 0, r * .35); c.fill(); }
+    else if (fx === "star") { c.rotate(p.a + tm * .002); c.fillStyle = "rgba(255,221,90,.9)"; c.beginPath(); for (var i = 0; i < 10; i++) { var rr = i % 2 ? p.r * .45 : p.r; c.lineTo(Math.cos(i * .6283) * rr, Math.sin(i * .6283) * rr); } c.closePath(); c.fill(); }
+    c.restore();
+  }
+
+  /* ---------- modal ---------- */
+  function close() { cancelAnimationFrame(raf); raf = 0; var o = document.getElementById("summitOverlay"); if (o) o.remove(); document.removeEventListener("keydown", esc); st = null; }
+  function esc(e) { if (e.key === "Escape") close(); }
+
+  function open() {
+    if (document.getElementById("summitOverlay")) return;
+    var G = goal(), tk = themeKey(new Date()), th = TH[tk], bgUrl = (window.A && (window.A("bg-summit-" + tk) || window.A("bg-summit-" + (th.fx === "snow" ? "winter" : "")))) || "";
+    var pct = G > 0 ? Math.max(0, bal / G * 100) : 0, shown = Math.min(100, pct);
+    var ov = document.createElement("div"); ov.id = "summitOverlay"; ov.className = "sm-overlay";
+    ov.innerHTML = '<div class="sm-card"><div class="sm-stage"><canvas class="sm-cv"></canvas>' +
+      '<div class="sm-top"><div class="sm-ttl"><i class="bi bi-flag-fill"></i><span>Summit</span></div><div class="sm-theme"><i class="bi ' + ICO[tk] + '"></i><span>' + th.n + '</span></div><button type="button" class="sm-x" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>' +
+      '<div class="sm-tip" style="display:none"></div></div>' +
+      '<div class="sm-stats"><div class="sm-st"><em>Now</em><b id="smNow"></b><small id="smNowU"></small></div><div class="sm-st"><em>Progress</em><b id="smPct"></b><small id="smLeft"></small></div><div class="sm-st"><em>Goal</em><b id="smGoal"></b><small id="smGoalU"></small></div></div></div>';
+    document.body.appendChild(ov);
+    var stage = ov.querySelector(".sm-stage"), cv = ov.querySelector(".sm-cv"), tip = ov.querySelector(".sm-tip"), c = cv.getContext("2d");
+    if (bgUrl && /^https?:\/\//i.test(bgUrl)) { stage.style.backgroundImage = "linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.35)),url('" + bgUrl.replace(/'/g, "%27") + "')"; stage.classList.add("has-img"); }
+    else stage.style.background = "linear-gradient(180deg," + th.sky[0] + "," + th.sky[1] + " 55%," + th.sky[2] + ")";
+    ov.querySelector("#smNow").textContent = vnd(bal); ov.querySelector("#smNowU").textContent = usd(bal);
+    ov.querySelector("#smPct").textContent = G ? pct.toFixed(1) + "%" : "-"; ov.querySelector("#smLeft").textContent = G ? (pct >= 100 ? "Summit reached" : "Left " + short(G - bal)) : "";
+    ov.querySelector("#smGoal").textContent = G ? vnd(G) : "-"; ov.querySelector("#smGoalU").textContent = usd(G);
+    ov.querySelector(".sm-x").onclick = close; ov.onclick = function (e) { if (e.target === ov) close(); };
+    document.addEventListener("keydown", esc);
+
+    st = { W: 0, H: 0, t0: performance.now(), scrub: null, ps: [], hop: 0, flash: 0, bursts: [], tipT: 0 };
+    var MS = [10, 25, 50, 75, 100];
+    function size() {
+      var dpr = Math.min(2, window.devicePixelRatio || 1), r = stage.getBoundingClientRect();
+      st.W = r.width; st.H = r.height; cv.width = r.width * dpr; cv.height = r.height * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      st.ps = []; for (var i = 0; i < (th.fx === "firework" ? 0 : 46); i++) st.ps.push(spawn(th.fx, st.W, st.H, true));
+    }
+    size(); window.addEventListener("resize", size, { once: true });
+    function geo() { var W = st.W, H = st.H; return { x0: 14, x1: W - 14, yb: H * .66, hm: H * .5, dy: Math.max(9, H * .024) }; }
+    function px(g, x) { return g.x0 + (g.x1 - g.x0) * x; }
+    function py(g, x) { return g.yb - main(x) * g.hm; }
+    function showTip(html, x, y, ms) {
+      tip.innerHTML = html; tip.style.display = "block";
+      var w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(st.W - w - 8, x - w / 2)) + "px"; tip.style.top = Math.max(48, y - h - 14) + "px";
+      clearTimeout(st.tipT); if (ms) st.tipT = setTimeout(function () { tip.style.display = "none"; }, ms);
+    }
+    function burst(x, y) { for (var i = 0; i < 26; i++) { var a = i / 26 * 6.283, v = 1 + Math.random() * 2.2; st.bursts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: ["#ffe066", "#ff7a59", "#7ce0ff", "#ff9bd2"][i % 4] }); } }
+
+    function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function hit(p) {
+      var g = geo(), i, sx = px(g, PEAK), sy = py(g, PEAK) - 46;
+      if (Math.hypot(p.x - sx, p.y - sy) < 26) return { k: "sun", x: sx, y: sy };
+      for (i = 0; i < MS.length - 1; i++) { var xx = px(g, xOf(MS[i])), yy = py(g, xOf(MS[i])) - 16; if (Math.hypot(p.x - xx, p.y - yy) < 20) return { k: "ms", v: MS[i], x: xx, y: yy }; }
+      var cx = px(g, xOf(shown)), cy = py(g, xOf(shown)) - 14; if (Math.hypot(p.x - cx, p.y - cy) < 24) return { k: "me", x: cx, y: cy };
+      return null;
+    }
+    function scrubTo(p) {
+      var g = geo(), x = Math.max(xOf(0), Math.min(PEAK, (p.x - g.x0) / (g.x1 - g.x0))), pc = pctOf(x), v = G * pc / 100;
+      st.scrub = x; var d = bal - v;
+      showTip("<b>" + pc.toFixed(0) + "%</b> &middot; " + short(v) + (G ? (d >= 0 ? "<br><small>You passed this by " + short(d) + "</small>" : "<br><small>" + short(-d) + " to go</small>") : ""), px(g, x), py(g, x) - 20, 0);
+    }
+    var down = false;
+    cv.addEventListener("pointerdown", function (e) {
+      var p = pos(e), h = hit(p); down = true;
+      if (h && h.k === "sun") { burst(h.x, h.y); showTip("<b>Goal</b><br>" + vnd(G) + "<br><small>" + usd(G) + "</small>", h.x, h.y - 20, 3500); st.scrub = null; down = false; return; }
+      if (h && h.k === "ms") { var v = G * h.v / 100, ok = bal >= v; burst(h.x, h.y); showTip("<b>" + h.v + "% checkpoint</b><br>" + short(v) + "<br><small>" + (ok ? "Reached" : short(v - bal) + " to go") + "</small>", h.x, h.y - 10, 3500); st.scrub = null; down = false; return; }
+      if (h && h.k === "me") { st.hop = performance.now(); showTip("<b>You are here</b><br>" + short(bal) + " &middot; " + pct.toFixed(1) + "%", h.x, h.y, 3000); st.scrub = null; down = false; return; }
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { } scrubTo(p);
+    });
+    cv.addEventListener("pointermove", function (e) { if (down) scrubTo(pos(e)); });
+    function up() { if (!down) return; down = false; st.scrub = null; clearTimeout(st.tipT); st.tipT = setTimeout(function () { tip.style.display = "none"; }, 1400); }
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+
+    function frame(now) {
+      var tm = now - st.t0, g = geo(), W = st.W, H = st.H, i, k;
+      c.clearRect(0, 0, W, H);
+      // stars for night themes
+      if (!stage.classList.contains("has-img") && (tk === "winter" || tk === "xmas" || tk === "newyear" || tk === "midautumn" || tk === "halloween")) {
+        c.fillStyle = "rgba(255,255,255,.7)"; for (i = 0; i < 40; i++) { var sx = (i * 97.3 % 1) * W, sy = ((i * 53.7) % 1) * H * .45; c.globalAlpha = .35 + .5 * Math.abs(Math.sin(tm * .001 + i)); c.fillRect((i * 137.5) % W, (i * 71.3) % (H * .42), 1.6, 1.6); } c.globalAlpha = 1;
+      }
+      // goal sun at the peak
+      var sunX = px(g, PEAK), sunY = py(g, PEAK) - 46, done = pct >= 100, pulse = 1 + .06 * Math.sin(tm * .003);
+      var gr = c.createRadialGradient(sunX, sunY, 2, sunX, sunY, 46 * pulse); gr.addColorStop(0, th.sun); gr.addColorStop(.35, th.sun + "cc"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = gr; c.globalAlpha = done ? 1 : .8; c.beginPath(); c.arc(sunX, sunY, 46 * pulse, 0, 6.28); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = th.sun; c.beginPath(); c.arc(sunX, sunY, 12, 0, 6.28); c.fill();
+      c.save(); c.translate(sunX, sunY); c.rotate(tm * .0004); c.setLineDash([2, 5]); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 22, 0, 6.28); c.stroke(); c.restore();
+      if (done) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; for (i = 0; i < 12; i++) { var a = i / 12 * 6.283 + tm * .0005; c.beginPath(); c.moveTo(sunX + Math.cos(a) * 30, sunY + Math.sin(a) * 30); c.lineTo(sunX + Math.cos(a) * 44, sunY + Math.sin(a) * 44); c.stroke(); } }
+      // ridges (back to front): index 0 = main ridge, 1..8 stacked lines below
+      var px0 = (st.scrubPx || 0);
+      for (k = 8; k >= 0; k--) {
+        c.beginPath();
+        for (i = 0; i <= 120; i++) { var x = i / 120, y = py(g, x) + k * g.dy + (k ? Math.sin(x * (9 + k) + k * 1.7) * 3 * k * .4 : 0); if (i) c.lineTo(px(g, x), y); else c.moveTo(px(g, x), y); }
+        if (k) { c.lineTo(g.x1, H); c.lineTo(g.x0, H); c.closePath(); var f = c.createLinearGradient(0, g.yb - g.hm * .5, 0, H); f.addColorStop(0, th.gr + "ee"); f.addColorStop(1, th.gr); c.fillStyle = f; c.fill(); }
+        c.strokeStyle = "rgba(255,255,255," + (k ? Math.max(.18, .8 - k * .08) : .95) + ")"; c.lineWidth = k ? 1.1 : 1.6; c.lineJoin = "round"; if (k === 0) { c.setLineDash([2, 4]); } c.stroke(); c.setLineDash([]);
+      }
+      // conquered part: bright trail
+      var prog = Math.min(1, tm / 1900), ease = 1 - Math.pow(1 - prog, 3), cur = xOf(shown * ease);
+      c.save(); c.beginPath(); for (i = 0; i <= 80; i++) { var xx = xOf(0) + (cur - xOf(0)) * i / 80; if (i) c.lineTo(px(g, xx), py(g, xx)); else c.moveTo(px(g, xx), py(g, xx)); }
+      c.strokeStyle = "#d9f24a"; c.lineWidth = 3.2; c.shadowColor = "#d9f24a"; c.shadowBlur = 12; c.lineCap = "round"; c.stroke(); c.restore();
+      // checkpoint flags
+      for (i = 0; i < MS.length - 1; i++) {
+        var fx = px(g, xOf(MS[i])), fy = py(g, xOf(MS[i])), ok = shown * ease >= MS[i];
+        c.strokeStyle = ok ? "#d9f24a" : "rgba(255,255,255,.7)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 20); c.stroke();
+        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.75)"; c.beginPath(); c.moveTo(fx, fy - 20); c.lineTo(fx + 11, fy - 16); c.lineTo(fx, fy - 12); c.closePath(); c.fill();
+        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.9)"; c.fillText(MS[i] + "%", fx, fy - 24);
+      }
+      // climber
+      var cx = px(g, cur), cy = py(g, cur), walking = prog < 1, hopT = Math.max(0, 1 - (now - st.hop) / 450), hop = st.hop ? Math.sin(hopT * 3.14) * 14 * (hopT > 0 ? 1 : 0) : 0;
+      drawClimber(c, cx, cy - hop, walking ? tm * .012 : 0, 1, "#ffffff");
+      c.font = "700 12px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f24a"; c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 4; c.fillText((shown * ease).toFixed(0) + "%", cx, cy - 40 - hop); c.shadowBlur = 0;
+      if (st.scrub != null) { var gx = px(g, st.scrub), gy = py(g, st.scrub); c.globalAlpha = .6; drawClimber(c, gx, gy, 0, .8, "#ffe9a8"); c.globalAlpha = 1; c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, H - 6); c.stroke(); c.setLineDash([]); }
+      // particles / fireworks
+      if (th.fx === "firework") { if (Math.random() < .018) burst(W * (.15 + Math.random() * .7), H * (.12 + Math.random() * .3)); }
+      else for (i = 0; i < st.ps.length; i++) {
+        var p = st.ps[i]; p.x += p.vx + Math.sin(tm * .001 * p.s + p.a) * .3; p.y += p.vy; drawP(c, th.fx, p, th, tm);
+        if (p.y > H + 12 || p.y < -14 || p.x > W + 14 || p.x < -14) { if (th.fx === "firefly") { p.vy = -p.vy; p.vx = -p.vx; } else st.ps[i] = spawn(th.fx, W, H, false); }
+      }
+      for (i = st.bursts.length - 1; i >= 0; i--) { var b = st.bursts[i]; b.x += b.vx; b.y += b.vy; b.vy += .03; b.l -= .014; if (b.l <= 0) { st.bursts.splice(i, 1); continue; } c.globalAlpha = b.l; c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, 2, 0, 6.28); c.fill(); } c.globalAlpha = 1;
+      if (done && prog >= 1 && Math.random() < .02) burst(sunX + (Math.random() - .5) * 60, sunY + (Math.random() - .5) * 40);
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    if (!G) showTip("Goal not loaded yet", st.W / 2, st.H / 2, 2500);
+  }
+
+  function drawClimber(c, x, y, ph, s, col) {
+    c.save(); c.translate(x, y); c.scale(s, s); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2; c.lineCap = "round";
+    var sw = Math.sin(ph) * 5;
+    c.beginPath(); c.arc(1, -25, 3.6, 0, 6.28); c.fill();
+    c.beginPath(); c.moveTo(0, -20); c.lineTo(-2, -11); c.stroke();               // torso (leaning)
+    c.beginPath(); c.moveTo(-2, -11); c.lineTo(-2 + sw, -1); c.moveTo(-2, -11); c.lineTo(-2 - sw, -1); c.stroke(); // legs
+    c.beginPath(); c.moveTo(0, -18); c.lineTo(7, -13 + sw * .3); c.lineTo(10, -2); c.stroke(); // arm + pole
+    c.restore();
+  }
+
+  function init() {
+    var o = window.updateGoalRing;
+    if (typeof o === "function" && !o.__summit) {
+      var w = function (b) { bal = +b || 0; return o.apply(this, arguments); }; w.__summit = 1; window.updateGoalRing = w;
+    }
+    var ring = document.getElementById("goal-ring-wrap");
+    if (ring && !ring.__summit) {
+      ring.__summit = 1; ring.style.cursor = "pointer"; ring.title = "Summit";
+      ring.addEventListener("click", function (e) { e.stopPropagation(); if (!bal && typeof totalBalanceVND !== "undefined") bal = totalBalanceVND || 0; open(); });
+    }
+  }
+  window.openSummit = open;
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
