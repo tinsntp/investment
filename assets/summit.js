@@ -288,7 +288,7 @@
       g.addColorStop(0, th.sun); g.addColorStop(.4, th.sun + "99"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 30 * pulse, 0, 6.28); c.fill();
       c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 8, 0, 6.28); c.fill();
       c.save(); c.translate(sx, sy); c.rotate(now * .0004); c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(0, 0, 14, 0, 6.28); c.stroke(); c.restore();
-      c.font = "700 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(short(G) + (reached ? "" : " goal"), sx, sy - 16); c.shadowBlur = 0;
+      c.font = "700 9px system-ui,sans-serif"; var gl = short(G) + (reached ? "" : " goal"), gw = c.measureText(gl).width; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(gl, Math.max(gw / 2 + 4, Math.min(W - gw / 2 - 4, sx)), sy - 16); c.shadowBlur = 0;
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
       drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
