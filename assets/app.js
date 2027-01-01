@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.31";
+      const APP_VERSION = "v2.32";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -7914,16 +7914,14 @@ function openStayLightbox(urls, idx) {
     const urls = it ? extractImageUrlsFromNotes(it.notes || '') : [];
     box.querySelectorAll('.stay-photo').forEach(im => im.onclick = e => { e.stopPropagation(); openStayLightbox(urls, parseInt(im.dataset.i, 10) || 0); });
   });
-  el.querySelectorAll(".act-card").forEach(c => c.onclick = () => {
-  const it = t.activities.find(x => x.id === c.dataset.itemId);
-  if (it) openEditModal(it, t.id, c);
-});
+  window.__setupActSelect(el, t, (it, c) => openEditModal(it, t.id, c));
   (function(){const sc=el.querySelector('.det-sticky-container');if(!sc)return;
     const b=document.createElement('button');b.type='button';b.id='tripCoverEditBtn';b.className='trip-cover-edit';b.title='Main photo';b.innerHTML='<i class="bi bi-pencil-fill"></i>';
     b.onclick=e=>{e.stopPropagation();openTripCoverEditor(t);};sc.appendChild(b);})();
   stickyCleanup && (stickyCleanup(), stickyCleanup = null);
 
   $id("backBtn").onclick = () => {
+    window.__actSelExit&&window.__actSelExit();
     dayObserver && (dayObserver.disconnect(), dayObserver = null);
     stickyCleanup && (stickyCleanup(), stickyCleanup = null);
     document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
@@ -8923,7 +8921,7 @@ outgoingPane.style.transform = 'translateX(100%)';
     }
     window.openTripCoverEditor=openTripCoverEditor;
     // Re-read the sheet right now and find the row that really holds this activity (rows may have moved since the last load: other device, earlier add/delete, blank rows).
-    async function resolveTravelRow(tgt){
+    async function resolveTravelRow(tgt,taken){
       let text;try{const r=await fetch(TRAVEL_CSV_URL+'&fresh=1&t='+Date.now(),{cache:'no-store'});if(!r.ok)return {err:'fetch'};text=await r.text();if(text.trim().startsWith('<'))return {err:'fetch'};}catch{return {err:'fetch'};}
       const all=parseCSV(text);if(!all.length)return {err:'empty'};
       const h=all[0].map(x=>x.trim().toLowerCase()),fi=(fn,def)=>{const x=h.findIndex(fn);return x>=0?x:def;};
@@ -8935,6 +8933,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         if(Math.abs((parseAmount(r[ix.expense]||'')||0)-(tgt.expense||0))>0.005)continue;
         hits.push(i+1);}
       if(!hits.length)return {err:'gone'};
+      if(taken){for(let k=hits.length-1;k>=0;k--)if(taken.has(hits[k]))hits.splice(k,1);if(!hits.length)return {err:'gone'};}
       hits.sort((a,b)=>Math.abs(a-(tgt.rowIndex||0))-Math.abs(b-(tgt.rowIndex||0)));
       return {row:hits[0],dupes:hits.length};
     }
@@ -8955,6 +8954,64 @@ outgoingPane.style.transform = 'translateX(100%)';
       }finally{window.__travelBusy=false;}
     }
     window.addActivity=addActivity;window.deleteActivity=deleteActivity;
+
+    /* ---- Travel detail: long-press to multi-select activities, then delete them together ---- */
+    (function(){
+      if(!document.getElementById('actSelStyle')){const st=document.createElement('style');st.id='actSelStyle';st.textContent=
+        '.act-card{position:relative;transition:background .15s,transform .15s}body.act-sel-on .act-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'+
+        '.act-card.act-sel{background:rgba(20,184,166,.22)!important;transform:scale(.985)}'+
+        '.act-card.act-sel::after{content:"\\2713";position:absolute;right:10px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:#14b8a6;color:#042f2e;font:700 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}'+
+        '#actSelBar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:2147483640;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(30,41,59,.94);backdrop-filter:blur(16px);box-shadow:0 12px 32px rgba(0,0,0,.5);color:#f8fafc;font:600 13px system-ui,sans-serif;transition:all .2s}'+
+        '#actSelBar.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}#actSelBar button{border:0;border-radius:999px;padding:9px 15px;font:700 12px system-ui,sans-serif;cursor:pointer;color:#fff}'+
+        '#actSelBar .as-del{background:#f43f5e}#actSelBar .as-del:disabled{opacity:.4}#actSelBar .as-x{background:rgba(255,255,255,.14)}'+
+        '#actSelConfirm{position:fixed;inset:0;z-index:2147483649;background:rgba(15,23,42,.7);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:14px}'+
+        '#actSelConfirm .box{width:100%;max-width:330px;border-radius:20px;padding:22px;background:rgba(30,41,59,.96);box-shadow:0 25px 50px rgba(0,0,0,.7);color:#f8fafc;text-align:center;font-family:system-ui,sans-serif}'+
+        '#actSelConfirm .box b{display:block;font-size:16px;margin-bottom:6px}#actSelConfirm .box p{margin:0 0 16px;font-size:13px;color:rgba(255,255,255,.7)}'+
+        '#actSelConfirm .row{display:flex;gap:10px}#actSelConfirm button{flex:1;border:0;border-radius:12px;padding:12px;font:700 13px system-ui,sans-serif;color:#fff;cursor:pointer}'+
+        '#actSelConfirm .n{background:rgba(255,255,255,.14)}#actSelConfirm .y{background:#f43f5e}';
+        document.head.appendChild(st);}
+      let sel=new Set(),mode=false,tripRef=null,bar=null;
+      function barEl(){if(bar&&document.body.contains(bar))return bar;bar=document.createElement('div');bar.id='actSelBar';bar.innerHTML='<span class="as-n">0</span><button type="button" class="as-del">Delete</button><button type="button" class="as-x">Cancel</button>';document.body.appendChild(bar);
+        bar.querySelector('.as-x').onclick=()=>exit();bar.querySelector('.as-del').onclick=()=>confirmDel();return bar;}
+      function paint(root){(root||document).querySelectorAll('.act-card').forEach(c=>c.classList.toggle('act-sel',sel.has(c.dataset.itemId)));
+        const b=barEl();b.querySelector('.as-n').textContent=sel.size+' selected';b.querySelector('.as-del').disabled=!sel.size;b.classList.toggle('on',mode);document.body.classList.toggle('act-sel-on',mode);}
+      function exit(){sel.clear();mode=false;paint();}
+      function toggle(id){if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size)mode=false;paint();}
+      function confirmDel(){
+        if(!sel.size||window.__travelBusy)return;
+        const ov=document.createElement('div');ov.id='actSelConfirm';ov.innerHTML='<div class="box"><b>Delete '+sel.size+' activities?</b><p>They will be removed from the sheet and cannot be restored here.</p><div class="row"><button type="button" class="n">Cancel</button><button type="button" class="y">Delete</button></div></div>';
+        document.body.appendChild(ov);ov.querySelector('.n').onclick=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)ov.remove();};
+        ov.querySelector('.y').onclick=()=>{ov.remove();runDel();};
+      }
+      async function runDel(){
+        if(window.__travelBusy)return;window.__travelBusy=true;const tid=tripRef&&tripRef.id;
+        try{
+          const all=trips.flatMap(t=>t.activities),tg=[...sel].map(id=>all.find(a=>a.id===id)).filter(Boolean),taken=new Set(),rows=[];
+          setStatus('loading','Checking '+tg.length+' rows…');
+          for(const a of tg){const r=await resolveTravelRow(a,taken);if(r.err){setStatus('err',r.err==='gone'?'One activity no longer exists in the sheet - nothing deleted':'Cannot verify the sheet rows - nothing deleted');if(r.err==='gone'){window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;}return;}taken.add(r.row);rows.push(r.row);}
+          rows.sort((a,b)=>b-a);let done=0;
+          for(const rw of rows){setStatus('loading','Deleting '+(done+1)+'/'+rows.length+'…');const ok=await postTravel({action:'delete-travel',rowIndex:rw});if(!ok){setStatus('err','Stopped after '+done+'/'+rows.length+' - reload to check');break;}done++;}
+          exit();window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;
+          if(done===rows.length){triggerPaperFirework(null);}
+          if(tid&&trips.some(x=>x.id===tid))openTrip(tid);else{const bb=$id('backBtn');bb&&bb.click();}
+        }finally{window.__travelBusy=false;}
+      }
+      window.__actSelExit=exit;
+      window.__setupActSelect=function(root,t,openFn){
+        sel=new Set();mode=false;tripRef=t;paint(root);
+        root.querySelectorAll('.act-card').forEach(c=>{
+          let tm=0,sx=0,sy=0,fired=false;const id=c.dataset.itemId;
+          const clr=()=>{clearTimeout(tm);tm=0;};
+          c.addEventListener('pointerdown',e=>{if(e.button>0)return;fired=false;sx=e.clientX;sy=e.clientY;clr();tm=setTimeout(()=>{fired=true;mode=true;toggle(id);try{navigator.vibrate&&navigator.vibrate(18);}catch(_){}},480);});
+          c.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-sx,e.clientY-sy)>9)clr();});
+          ['pointerup','pointercancel','pointerleave'].forEach(ev=>c.addEventListener(ev,clr));
+          c.addEventListener('contextmenu',e=>{if(mode||fired)e.preventDefault();});
+          c.onclick=e=>{if(fired){fired=false;e.stopPropagation();return;}
+            if(mode){toggle(id);return;}
+            const it=t.activities.find(x=>x.id===id);if(it)openFn(it,c);};
+        });
+      };
+    })();
 
     function placeDtPopup(wrap,pop){
       if(!wrap||!pop)return;
