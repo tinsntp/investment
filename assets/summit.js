@@ -257,13 +257,13 @@
       pill(c, cx, cy - 44 - hop, (shown * ease).toFixed(0) + "%", true, 11);
       if (st.scrub != null) { var gx = px(g, st.scrub), gy = py(g, st.scrub); c.globalAlpha = .6; drawClimber(c, gx, gy, 0, .8, "rgba(255,255,255,.85)"); c.globalAlpha = 1; c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, H - 6); c.stroke(); c.setLineDash([]); }
       // particles / fireworks
-      if (th.fx === "firework") { if (Math.random() < .018) burst(W * (.15 + Math.random() * .7), H * (.12 + Math.random() * .3)); }
+      if (th.fx === "firework") { if (Math.random() < .004) burst(W * (.15 + Math.random() * .7), H * (.12 + Math.random() * .3)); }
       else for (i = 0; i < st.ps.length; i++) {
         var p = st.ps[i]; p.x += p.vx + Math.sin(tm * .001 * p.s + p.a) * .3; p.y += p.vy; drawP(c, th.fx, p, th, tm);
         if (p.y > H + 12 || p.y < -14 || p.x > W + 14 || p.x < -14) { if (th.fx === "firefly") { p.vy = -p.vy; p.vx = -p.vx; } else st.ps[i] = spawn(th.fx, W, H, false); }
       }
       for (i = st.bursts.length - 1; i >= 0; i--) { var b = st.bursts[i]; b.x += b.vx; b.y += b.vy; b.vy += .03; b.l -= .014; if (b.l <= 0) { st.bursts.splice(i, 1); continue; } c.globalAlpha = b.l; c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, 2, 0, 6.28); c.fill(); } c.globalAlpha = 1;
-      if (done && prog >= 1 && Math.random() < .02) burst(sunX + (Math.random() - .5) * 60, sunY + (Math.random() - .5) * 40);
+      if (done && prog >= 1 && Math.random() < .004) burst(sunX + (Math.random() - .5) * 60, sunY + (Math.random() - .5) * 40);
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
@@ -313,7 +313,7 @@
     function sunTip(x, y) {
       if (!tipEl) { tipEl = document.createElement("div"); tipEl.style.cssText = "position:absolute;z-index:6;background:#fff;color:#000;padding:6px 9px;border-radius:8px;font-size:.72rem;line-height:1.3;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap;transition:opacity .2s"; wrap.appendChild(tipEl); }
       var Gv = goal(); tipEl.innerHTML = "<b>Goal</b> " + short(Gv) + (PROJ && PROJ.eta ? "<br>ETA " + fmtD(PROJ.eta) : ""); tipEl.style.opacity = "1";
-      tipEl.style.left = Math.max(4, Math.min(W - 110, x - 55)) + "px"; tipEl.style.top = Math.max(4, y + 16) + "px";
+      tipEl.style.left = Math.max(4, Math.min(W - 110, x - 55)) + "px"; tipEl.style.top = Math.max(4, Math.min(H - 40, y + 16)) + "px";
       clearTimeout(tipT); tipT = setTimeout(function () { tipEl.style.opacity = "0"; }, 3000);
     }
     wrap.addEventListener("pointerdown", function (e) {
@@ -365,16 +365,16 @@
       c.save(); c.shadowColor = th.sun; c.shadowBlur = 12; c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 11, 0, 6.28); c.fill(); c.restore();
       star(c, sx, sy + .5, 6.4, 2.8, "#7c4a00");
       var gl = short(G) + (reached ? "" : " goal") + (PROJ && PROJ.eta ? " \u00b7 " + fmtD(PROJ.eta) : ""); c.font = "700 9px system-ui,sans-serif"; var gw = c.measureText(gl).width + 12;
-      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), sy - 16, gl, false, 9);
+      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), (sy - 16 - 17 < 6 ? sy + 38 : sy - 16), gl, false, 9);
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
       drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
       pill(c, cx, cy - 38 - hp, (pct * ease).toFixed(0) + "%", true, 9);
       geo.sun = { x: sx, y: sy }; geo.me = { x: cx, y: cy };
       // hover ghost
-      if (hover >= 0 && hover < pts.length) { var hq = xy(pts[hover]), hp2 = pts[hover].balance / G * 100; c.globalAlpha = fade * .7; drawClimber(c, hq.x, hq.y, 0, .7, "rgba(255,255,255,.85)"); c.globalAlpha = fade; c.font = "600 9px system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(hp2.toFixed(0) + "% of goal", hq.x, hq.y - 30); }
+      if (hover >= 0 && hover < pts.length) { var hq = xy(pts[hover]), hp2 = pts[hover].balance / G * 100; c.globalAlpha = fade * .7; drawClimber(c, hq.x, hq.y, 0, .7, "rgba(255,255,255,.85)"); c.globalAlpha = fade; c.font = "600 9px system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(hp2.toFixed(0) + "% of goal", Math.max(34, Math.min(W - 34, hq.x)), Math.max(14, hq.y - 30)); }
       // particles + bursts
-      if (th.fx === "firework") { if (Math.random() < .012) burstAt(W * (.1 + Math.random() * .7), H * (.1 + Math.random() * .3)); }
+      if (th.fx === "firework") { if (Math.random() < .0018) burstAt(W * (.1 + Math.random() * .7), H * (.1 + Math.random() * .3)); }
       else for (i = 0; i < ps.length; i++) { var pp = ps[i]; pp.x += pp.vx + Math.sin(now * .001 * pp.s + pp.a) * .25; pp.y += pp.vy; drawP(c, th.fx, pp, th, now); if (pp.y > H + 10 || pp.y < -12 || pp.x > W + 12 || pp.x < -12) { if (th.fx === "firefly") { pp.vy = -pp.vy; pp.vx = -pp.vx; } else ps[i] = spawn(th.fx, W, H, false); } }
       for (i = bursts.length - 1; i >= 0; i--) { var b = bursts[i]; b.x += b.vx; b.y += b.vy; b.vy += .03; b.l -= .015; if (b.l <= 0) { bursts.splice(i, 1); continue; } c.globalAlpha = fade * b.l; c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, 2, 0, 6.28); c.fill(); }
       c.globalAlpha = 1;
