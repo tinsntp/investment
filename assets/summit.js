@@ -197,7 +197,7 @@
 
     function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     function hit(p) {
-      var g = geo(), i, sx = px(g, PEAK), sy = py(g, PEAK) - 46;
+      var g = geo(), i, sx = px(g, PEAK), sy = py(g, PEAK) - 20;
       if (Math.hypot(p.x - sx, p.y - sy) < 26) return { k: "sun", x: sx, y: sy };
       for (i = 0; i < MS.length - 1; i++) { var xx = px(g, xOf(MS[i])), yy = py(g, xOf(MS[i])) - 16; if (Math.hypot(p.x - xx, p.y - yy) < 20) return { k: "ms", v: MS[i], x: xx, y: yy }; }
       var cx = px(g, xOf(shown)), cy = py(g, xOf(shown)) - 14; if (Math.hypot(p.x - cx, p.y - cy) < 24) return { k: "me", x: cx, y: cy };
@@ -229,10 +229,7 @@
       }
       // goal sun at the peak
       var sunX = px(g, PEAK), sunY = py(g, PEAK) - 46, done = pct >= 100, pulse = 1 + .06 * Math.sin(tm * .003);
-      var gr = c.createRadialGradient(sunX, sunY, 2, sunX, sunY, 46 * pulse); gr.addColorStop(0, th.sun); gr.addColorStop(.35, th.sun + "cc"); gr.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = gr; c.globalAlpha = done ? 1 : .8; c.beginPath(); c.arc(sunX, sunY, 46 * pulse, 0, 6.28); c.fill(); c.globalAlpha = 1;
-      c.save(); c.shadowColor = th.sun; c.shadowBlur = 16; c.fillStyle = th.sun; c.beginPath(); c.arc(sunX, sunY, 15, 0, 6.28); c.fill(); c.restore(); star(c, sunX, sunY + .5, 8.5, 3.7, "#7c4a00");
-      if (done) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; for (i = 0; i < 12; i++) { var a = i / 12 * 6.283 + tm * .0005; c.beginPath(); c.moveTo(sunX + Math.cos(a) * 30, sunY + Math.sin(a) * 30); c.lineTo(sunX + Math.cos(a) * 44, sunY + Math.sin(a) * 44); c.stroke(); } }
+      flag(c, sunX + 0, sunY + 46, 1.25, tm, th.sun);
       // ridges (back to front): index 0 = main ridge, 1..8 stacked lines below
       var px0 = (st.scrubPx || 0);
       for (k = 0; k <= 8; k++) {
@@ -248,12 +245,13 @@
       // checkpoint flags
       for (i = 0; i < MS.length - 1; i++) {
         var fx = px(g, xOf(MS[i])), fy = py(g, xOf(MS[i])), ok = shown * ease >= MS[i];
-        c.fillStyle = ok ? "#14b8a6" : "rgba(255,255,255,.85)"; c.beginPath(); c.arc(fx, fy, 3.2, 0, 6.28); c.fill();
+        if (ok) continue;
+        c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(fx, fy, 3.2, 0, 6.28); c.fill();
         pill(c, fx, fy - 10, MS[i] + "%", ok, 9);
       }
       // climber
       var cx = px(g, cur), cy = py(g, cur), walking = prog < 1, hopT = Math.max(0, 1 - (now - st.hop) / 450), hop = st.hop ? Math.sin(hopT * 3.14) * 14 * (hopT > 0 ? 1 : 0) : 0;
-      drawClimber(c, cx, cy - hop, walking ? tm * .012 : 0, 1, "#ffffff");
+      drawClimber(c, cx, cy - hop, tm * .012, 1, "#ffffff");
       pill(c, cx, cy - 44 - hop, (shown * ease).toFixed(0) + "%", true, 11);
       if (st.scrub != null) { var gx = px(g, st.scrub), gy = py(g, st.scrub); c.globalAlpha = .6; drawClimber(c, gx, gy, 0, .8, "rgba(255,255,255,.85)"); c.globalAlpha = 1; c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, H - 6); c.stroke(); c.setLineDash([]); }
       // particles / fireworks
@@ -277,6 +275,13 @@
     c.fillStyle = on ? "#042f2e" : "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, x, y - h / 2 + .5); c.textBaseline = "alphabetic";
   }
   function star(c, x, y, R, r, col) { c.beginPath(); for (var i = 0; i < 10; i++) { var a = -1.5708 + i * .62832, q = i % 2 ? r : R; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = col; c.fill(); }
+  function flag(c, x, y, sc, t, col) {
+    var H = 30 * sc, w = 17 * sc, wv = Math.sin(t * .005) * 2.2 * sc;
+    c.save(); c.shadowColor = col; c.shadowBlur = 12;
+    c.fillStyle = "#fff"; rr(c, x - 1.3 * sc, y - H, 2.6 * sc, H, 1.3 * sc); c.fill();
+    c.fillStyle = col; c.beginPath(); c.moveTo(x + 1.3 * sc, y - H); c.quadraticCurveTo(x + w * .55, y - H - 2 * sc + wv, x + w, y - H + 4 * sc + wv * .6); c.quadraticCurveTo(x + w * .55, y - H + 8 * sc + wv, x + 1.3 * sc, y - H + 11 * sc); c.closePath(); c.fill();
+    c.restore(); c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, 2.6 * sc, 0, 6.28); c.fill();
+  }
   function drawClimber(c, x, y, ph, s, col) {
     c.save(); c.translate(x, y); c.scale(s, s);
     var sw = Math.sin(ph), bob = Math.abs(sw) * 1.6;
@@ -356,19 +361,17 @@
       sx = Math.max(24, Math.min(W - 24, sx)); sy = Math.max(26, sy);
       for (i = 0; i < MS.length; i++) {
         var lv = G * MS[i] / 100, cp = cross(lv), ok = curBal >= lv; if (!cp) continue;
-        c.fillStyle = ok ? "#14b8a6" : "rgba(255,255,255,.9)"; c.beginPath(); c.arc(cp.x, cp.y, 3, 0, 6.28); c.fill();
+        if (ok) continue;
+        c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.arc(cp.x, cp.y, 3, 0, 6.28); c.fill();
         pill(c, cp.x, cp.y - 8, MS[i] + "%" + (!ok && !nextDone ? " " + short(lv) : ""), ok, 8); if (!ok) nextDone = true;
       }
       // goal sun sits on the line where balance reaches the goal (or at the end of the line if it is not reached inside this range)
-      var pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 28 * pulse);
-      g.addColorStop(0, th.sun + "ee"); g.addColorStop(.45, th.sun + "55"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 28 * pulse, 0, 6.28); c.fill();
-      c.save(); c.shadowColor = th.sun; c.shadowBlur = 12; c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 11, 0, 6.28); c.fill(); c.restore();
-      star(c, sx, sy + .5, 6.4, 2.8, "#7c4a00");
+      var fb = Math.max(60, gp.y + 2); sy = fb - 14; flag(c, sx, fb, 1, now, th.sun);
       var gl = short(G) + (reached ? "" : " goal") + (PROJ && PROJ.eta ? " \u00b7 " + fmtD(PROJ.eta) : ""); c.font = "700 9px system-ui,sans-serif"; var gw = c.measureText(gl).width + 12;
-      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), (sy - 16 - 17 < 6 ? sy + 38 : sy - 16), gl, false, 9);
+      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), (fb - 38), gl, false, 9);
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
-      drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
+      drawClimber(c, cx, cy - hp, now * .012, .85, "#ffffff");
       pill(c, cx, cy - 38 - hp, (pct * ease).toFixed(0) + "%", true, 9);
       geo.sun = { x: sx, y: sy }; geo.me = { x: cx, y: cy };
       // hover ghost

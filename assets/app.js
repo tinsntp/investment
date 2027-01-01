@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.27";
+      const APP_VERSION = "v2.28";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -212,7 +212,7 @@
       
       if(lineVisibility.expense)minV=Math.min(0,minV),maxV=maxV>0?1.8*maxV:.82*maxV;else if(lineVisibility.invest)minV=Math.min(0,minV),maxV=maxV>0?2.3*maxV:.85*maxV;else{var padV=.12*range_;minV-=padV,maxV+=padV}
       var plotW=VB_W-PAD_LEFT-PAD_RIGHT,plotH=VB_H-PAD_TOP-PAD_BOTTOM,
-          xy=pts.map(function(p,i){var x=PAD_LEFT+(1===pts.length?0:i/(pts.length-1)*plotW),y=PAD_TOP+(1-(p.balance-minV)/(maxV-minV))*plotH,fullIdx=p.originalIndex,prevBalance=fullIdx>0&&fullIdx<fullSeries.length?fullSeries[fullIdx-1].balance:p.balance;return{x,y,date:p.date,balance:p.balance,momDelta:p.balance-prevBalance}});
+          xy=pts.map(function(p,i){var x=PAD_LEFT+(1===pts.length?0:i/(pts.length-1)*plotW),y=PAD_TOP+(1-(p.balance-minV)/(maxV-minV))*plotH,fullIdx=p.originalIndex,prevBalance=void 0!==p.proj?(i>0?pts[i-1].balance:p.balance):fullIdx>0&&fullIdx<fullSeries.length?fullSeries[fullIdx-1].balance:p.balance;return{x,y,date:p.date,balance:p.balance,momDelta:p.balance-prevBalance}});
       
       currentXY=xy,currentExpenseXY=[],currentIncomeXY=[],currentInvestXY=[],currentSavingXY=[],currentStockXY=[],currentForexXY=[],currentCryptoXY=[],currentGoldXY=[];
       
