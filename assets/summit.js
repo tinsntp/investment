@@ -267,24 +267,28 @@
       c.beginPath(); for (i = 0; i <= i0; i++) { var a = xy(pts[i]); i ? c.lineTo(a.x, a.y) : c.moveTo(a.x, a.y); }
       var fp = xy(pts[Math.min(idx, i0)]), np = xy(pts[Math.min(idx, i0 + 1)]), fr = fIdx - i0, cx = fp.x + (np.x - fp.x) * fr, cy = fp.y + (np.y - fp.y) * fr; c.lineTo(cx, cy);
       c.strokeStyle = "#d9f24a"; c.lineWidth = 2.6; c.shadowColor = "#d9f24a"; c.shadowBlur = 10; c.lineCap = "round"; c.stroke(); c.shadowBlur = 0;
-      // goal sun (top right) + dashed climb path
-      var sx = W - 30, sy = 30, pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 34 * pulse);
-      g.addColorStop(0, th.sun); g.addColorStop(.4, th.sun + "99"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 34 * pulse, 0, 6.28); c.fill();
-      c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 9, 0, 6.28); c.fill();
-      c.save(); c.translate(sx, sy); c.rotate(now * .0004); c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(0, 0, 16, 0, 6.28); c.stroke(); c.restore();
-      c.font = "700 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(short(G), sx, sy + 26); c.shadowBlur = 0;
-      c.beginPath(); c.setLineDash([2, 5]); c.strokeStyle = "rgba(255,255,255,.4)"; c.moveTo(cx, cy - 22); c.quadraticCurveTo((cx + sx) / 2, Math.min(cy, sy) - 20, sx - 14, sy + 6); c.stroke(); c.setLineDash([]);
-      // milestone levels that fit inside the chart
-      var MS = [10, 25, 50, 75], nextTxt = "";
-      for (i = 0; i < MS.length; i++) {
-        var lv = G * MS[i] / 100, ly = levelY(pts, G, lv), ok = curBal >= lv;
-        if (!ok && !nextTxt) nextTxt = MS[i] + "% - " + short(lv);
-        if (ly == null || ly < 40 || ly > H - 8) continue;
-        c.setLineDash([3, 4]); c.strokeStyle = ok ? "rgba(217,242,74,.55)" : "rgba(255,255,255,.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, ly); c.lineTo(W, ly); c.stroke(); c.setLineDash([]);
-        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.9)"; c.beginPath(); c.moveTo(W - 40, ly); c.lineTo(W - 40, ly - 14); c.lineTo(W - 29, ly - 10); c.lineTo(W - 40, ly - 6); c.closePath(); c.fill();
-        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "right"; c.fillText(MS[i] + "% " + short(lv), W - 44, ly - 3);
+      // everything below is placed ON the chart line by balance value: find where the line reaches a level
+      function cross(v) {
+        for (var j = 0; j < pts.length; j++) if (pts[j].balance >= v) {
+          if (j === 0) return xy(pts[0]); var A = xy(pts[j - 1]), B = xy(pts[j]), d = pts[j].balance - pts[j - 1].balance, f = d ? (v - pts[j - 1].balance) / d : 0; return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f };
+        }
+        return null;
       }
-      if (nextTxt) { c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.85)"; c.fillText("next " + nextTxt, (cx + sx) / 2, Math.min(cy, sy) - 24); }
+      var MS = [10, 25, 50, 75], nextDone = false, reached = cross(G), gp = reached || xy(pts[pts.length - 1]), sx = gp.x, sy = gp.y - 20;
+      sx = Math.max(24, Math.min(W - 24, sx)); sy = Math.max(26, sy);
+      for (i = 0; i < MS.length; i++) {
+        var lv = G * MS[i] / 100, cp = cross(lv), ok = curBal >= lv; if (!cp) continue;
+        c.strokeStyle = ok ? "#d9f24a" : "rgba(255,255,255,.85)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cp.x, cp.y); c.lineTo(cp.x, cp.y - 20); c.stroke();
+        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.9)"; c.beginPath(); c.moveTo(cp.x, cp.y - 20); c.lineTo(cp.x + 10, cp.y - 16); c.lineTo(cp.x, cp.y - 12); c.closePath(); c.fill();
+        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3;
+        c.fillText(MS[i] + "%" + (!ok && !nextDone ? " " + short(lv) : ""), cp.x, cp.y - 24); c.shadowBlur = 0; if (!ok) nextDone = true;
+      }
+      // goal sun sits on the line where balance reaches the goal (or at the end of the line if it is not reached inside this range)
+      var pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 30 * pulse);
+      g.addColorStop(0, th.sun); g.addColorStop(.4, th.sun + "99"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 30 * pulse, 0, 6.28); c.fill();
+      c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 8, 0, 6.28); c.fill();
+      c.save(); c.translate(sx, sy); c.rotate(now * .0004); c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(0, 0, 14, 0, 6.28); c.stroke(); c.restore();
+      c.font = "700 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(short(G) + (reached ? "" : " goal"), sx, sy - 16); c.shadowBlur = 0;
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
       drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
