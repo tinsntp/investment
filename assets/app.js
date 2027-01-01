@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.29";
+      const APP_VERSION = "v2.30";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -7785,7 +7785,7 @@ function renderAccordion(portfolioGroups) {
 
     const PALETTE = ['#f2a341','#5b9cf2','#b184f2','#4fd8b0','#ff8fa3','#e2c14d','#7dd3fc','#f2789e','#9ae6b4','#c4b5fd'];
  
-    let trips=[],dayObserver=null,stickyCleanup=null,LOCATION_MAP={},monthBackgroundMap={},monthStayMap={},monthTypeMap={};function parseCSV(text){const rows=[];let row=[],field="",inQuotes=!1;for(let i=0;i<text.length;i++){const c=text[i];inQuotes?'"'===c?'"'===text[i+1]?(field+='"',i++):inQuotes=!1:field+=c:'"'===c?inQuotes=!0:","===c?(row.push(field),field=""):"\n"===c?(row.push(field),rows.push(row),row=[],field=""):"\r"===c||(field+=c)}return(field.length||row.length)&&(row.push(field),rows.push(row)),monthBackgroundMap={},monthStayMap={},monthTypeMap={},rows.forEach(r=>{if(r[13]){const timeKey=r[13].trim().replace(/\s+/g," ");timeKey&&(r[14]&&r[14].trim()&&(monthStayMap[timeKey]=r[14].trim()),r[15]&&/^https?:\/\//i.test(r[15].trim())&&(monthBackgroundMap[timeKey]=r[15].trim()),r[16]&&r[16].trim()&&(monthTypeMap[timeKey]=r[16].trim()))}}),rows}function parseAmount(s){if(!s)return 0;if(!(s=s.trim()))return 0;const cleaned=s.replace(/,/g,""),n=parseFloat(cleaned);return isNaN(n)?0:n}function parseDate(s){if(!s)return null;const d=new Date(s.trim());return isNaN(d.getTime())?null:d}
+    let trips=[],dayObserver=null,stickyCleanup=null,LOCATION_MAP={},monthBackgroundMap={},monthStayMap={},monthTypeMap={};function parseCSV(text){const rows=[];let row=[],field="",inQuotes=!1;for(let i=0;i<text.length;i++){const c=text[i];inQuotes?'"'===c?'"'===text[i+1]?(field+='"',i++):inQuotes=!1:field+=c:'"'===c?inQuotes=!0:","===c?(row.push(field),field=""):"\n"===c?(row.push(field),rows.push(row),row=[],field=""):"\r"===c||(field+=c)}return(field.length||row.length)&&(row.push(field),rows.push(row)),rows}function parseAmount(s){if(!s)return 0;if(!(s=s.trim()))return 0;const cleaned=s.replace(/,/g,""),n=parseFloat(cleaned);return isNaN(n)?0:n}function parseDate(s){if(!s)return null;const d=new Date(s.trim());return isNaN(d.getTime())?null:d}
     window.__travelTrips = function () { return trips; }; /* Travel tab data, read by the Overview popup */
     let EXCLUDE_CODES = new Set();
     const DEFAULT_ICON_URL = A("travel-default-icon");
@@ -8076,10 +8076,8 @@ function openStayLightbox(urls, idx) {
       LOCATION_MAP={};EXCLUDE_CODES=new Set();CATEGORY_ICON_MAP={};
       const records=[];
       for(let i=1;i<rows.length;i++){
-        const r=rows[i],ln=(r[idx.locName]||'').trim(),lc=(r[idx.locCode]||'').trim().toUpperCase(),ex=(r[idx.locExclude]||'').trim().toUpperCase();
+        const r=rows[i];
         const cat=(r[idx.category]||'').trim(),ico=(r[idx.icon]||'').trim(),act=(r[idx.activity]||'').trim(),dt=parseDate(r[idx.date]||'');
-        if(ln&&lc)LOCATION_MAP[lc]=ln;
-        if(ex)EXCLUDE_CODES.add(ex);
         if(cat&&ico&&/^https?:\/\//i.test(ico))CATEGORY_ICON_MAP[cat]=ico;
         if(act&&dt)records.push({id:'item-'+i+'-'+Math.random().toString(36).slice(2,11),rowIndex:i+1,activity:act,category:cat,code:(r[idx.code]||'').trim(),date:dt,expense:parseAmount(r[idx.expense]||''),notes:(r[idx.notes]||'').trim(),review:(r[idx.review]||'').trim(),icon:ico,coverUrl:(r[idx.coverUrl]||'').trim()});
       }
