@@ -173,11 +173,11 @@
       if (done) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; for (i = 0; i < 12; i++) { var a = i / 12 * 6.283 + tm * .0005; c.beginPath(); c.moveTo(sunX + Math.cos(a) * 30, sunY + Math.sin(a) * 30); c.lineTo(sunX + Math.cos(a) * 44, sunY + Math.sin(a) * 44); c.stroke(); } }
       // ridges (back to front): index 0 = main ridge, 1..8 stacked lines below
       var px0 = (st.scrubPx || 0);
-      for (k = 8; k >= 0; k--) {
+      for (k = 0; k <= 8; k++) {
         c.beginPath();
         for (i = 0; i <= 120; i++) { var x = i / 120, y = py(g, x) + k * g.dy + (k ? Math.sin(x * (9 + k) + k * 1.7) * 3 * k * .4 : 0); if (i) c.lineTo(px(g, x), y); else c.moveTo(px(g, x), y); }
         if (k) { c.lineTo(g.x1, H); c.lineTo(g.x0, H); c.closePath(); var f = c.createLinearGradient(0, g.yb - g.hm * .5, 0, H); f.addColorStop(0, th.gr + "ee"); f.addColorStop(1, th.gr); c.fillStyle = f; c.fill(); }
-        c.strokeStyle = "rgba(255,255,255," + (k ? Math.max(.18, .8 - k * .08) : .95) + ")"; c.lineWidth = k ? 1.1 : 1.6; c.lineJoin = "round"; if (k === 0) { c.setLineDash([2, 4]); } c.stroke(); c.setLineDash([]);
+        c.strokeStyle = "rgba(255,255,255," + (k ? Math.max(.3, .92 - k * .07) : .95) + ")"; c.lineWidth = k ? 1.1 : 1.6; c.lineJoin = "round"; if (k === 0) { c.setLineDash([2, 4]); } c.stroke(); c.setLineDash([]);
       }
       // conquered part: bright trail
       var prog = Math.min(1, tm / 1900), ease = 1 - Math.pow(1 - prog, 3), cur = xOf(shown * ease);
