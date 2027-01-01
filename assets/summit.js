@@ -13,7 +13,7 @@
     winter:    { n: "Winter",        sky: ["#1b2340", "#3b4a7a", "#8fa3c9"], gr: "#2c3557", fx: "snow",   sun: "#e9f3ff" },
     tet:       { n: "Tet",           sky: ["#4a0d16", "#b3202f", "#f5a623"], gr: "#5a1620", fx: "firework", sun: "#ffe066", petals: 1 },
     newyear:   { n: "New Year",      sky: ["#0b1030", "#2a2c6b", "#7a5aa8"], gr: "#1c2050", fx: "firework", sun: "#fff3b0" },
-    xmas:      { n: "Christmas",     sky: ["#0d2a2a", "#1d5a4a", "#a8c8b8"], gr: "#17403a", fx: "snow",   sun: "#ffe9a8", stars: 1 },
+    xmas:      { n: "Christmas",     sky: ["#0d2a2a", "#1d5a4a", "#a8c8b8"], gr: "#17403a", fx: "snow",   sun: "rgba(255,255,255,.85)", stars: 1 },
     valentine: { n: "Valentine",     sky: ["#3a1240", "#b5427a", "#f7b2c4"], gr: "#4a1f55", fx: "heart",  sun: "#ffd6e0" },
     midautumn: { n: "Mid-Autumn",    sky: ["#0d1233", "#2a2f6b", "#f0b84a"], gr: "#1c2250", fx: "lantern", sun: "#fff0b3" },
     halloween: { n: "Halloween",     sky: ["#120a1f", "#3b1a4d", "#d2691e"], gr: "#24123a", fx: "ember",  sun: "#ffb347" },
@@ -231,8 +231,7 @@
       var sunX = px(g, PEAK), sunY = py(g, PEAK) - 46, done = pct >= 100, pulse = 1 + .06 * Math.sin(tm * .003);
       var gr = c.createRadialGradient(sunX, sunY, 2, sunX, sunY, 46 * pulse); gr.addColorStop(0, th.sun); gr.addColorStop(.35, th.sun + "cc"); gr.addColorStop(1, "rgba(255,255,255,0)");
       c.fillStyle = gr; c.globalAlpha = done ? 1 : .8; c.beginPath(); c.arc(sunX, sunY, 46 * pulse, 0, 6.28); c.fill(); c.globalAlpha = 1;
-      c.fillStyle = th.sun; c.beginPath(); c.arc(sunX, sunY, 12, 0, 6.28); c.fill();
-      c.save(); c.translate(sunX, sunY); c.rotate(tm * .0004); c.setLineDash([2, 5]); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 22, 0, 6.28); c.stroke(); c.restore();
+      c.save(); c.shadowColor = th.sun; c.shadowBlur = 16; c.fillStyle = th.sun; c.beginPath(); c.arc(sunX, sunY, 15, 0, 6.28); c.fill(); c.restore(); star(c, sunX, sunY + .5, 8.5, 3.7, "#7c4a00");
       if (done) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; for (i = 0; i < 12; i++) { var a = i / 12 * 6.283 + tm * .0005; c.beginPath(); c.moveTo(sunX + Math.cos(a) * 30, sunY + Math.sin(a) * 30); c.lineTo(sunX + Math.cos(a) * 44, sunY + Math.sin(a) * 44); c.stroke(); } }
       // ridges (back to front): index 0 = main ridge, 1..8 stacked lines below
       var px0 = (st.scrubPx || 0);
@@ -249,15 +248,14 @@
       // checkpoint flags
       for (i = 0; i < MS.length - 1; i++) {
         var fx = px(g, xOf(MS[i])), fy = py(g, xOf(MS[i])), ok = shown * ease >= MS[i];
-        c.strokeStyle = ok ? "#d9f24a" : "rgba(255,255,255,.7)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 20); c.stroke();
-        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.75)"; c.beginPath(); c.moveTo(fx, fy - 20); c.lineTo(fx + 11, fy - 16); c.lineTo(fx, fy - 12); c.closePath(); c.fill();
-        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.9)"; c.fillText(MS[i] + "%", fx, fy - 24);
+        c.fillStyle = ok ? "#14b8a6" : "rgba(255,255,255,.85)"; c.beginPath(); c.arc(fx, fy, 3.2, 0, 6.28); c.fill();
+        pill(c, fx, fy - 10, MS[i] + "%", ok, 9);
       }
       // climber
       var cx = px(g, cur), cy = py(g, cur), walking = prog < 1, hopT = Math.max(0, 1 - (now - st.hop) / 450), hop = st.hop ? Math.sin(hopT * 3.14) * 14 * (hopT > 0 ? 1 : 0) : 0;
       drawClimber(c, cx, cy - hop, walking ? tm * .012 : 0, 1, "#ffffff");
-      c.font = "700 12px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f24a"; c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 4; c.fillText((shown * ease).toFixed(0) + "%", cx, cy - 40 - hop); c.shadowBlur = 0;
-      if (st.scrub != null) { var gx = px(g, st.scrub), gy = py(g, st.scrub); c.globalAlpha = .6; drawClimber(c, gx, gy, 0, .8, "#ffe9a8"); c.globalAlpha = 1; c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, H - 6); c.stroke(); c.setLineDash([]); }
+      pill(c, cx, cy - 44 - hop, (shown * ease).toFixed(0) + "%", true, 11);
+      if (st.scrub != null) { var gx = px(g, st.scrub), gy = py(g, st.scrub); c.globalAlpha = .6; drawClimber(c, gx, gy, 0, .8, "rgba(255,255,255,.85)"); c.globalAlpha = 1; c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, H - 6); c.stroke(); c.setLineDash([]); }
       // particles / fireworks
       if (th.fx === "firework") { if (Math.random() < .018) burst(W * (.15 + Math.random() * .7), H * (.12 + Math.random() * .3)); }
       else for (i = 0; i < st.ps.length; i++) {
@@ -272,16 +270,26 @@
     if (!G) showTip("Goal not loaded yet", st.W / 2, st.H / 2, 2500);
   }
 
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r); c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r); c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath(); }
+  function pill(c, x, y, text, on, fs) {
+    c.font = "700 " + (fs || 9) + "px system-ui,sans-serif"; var w = c.measureText(text).width + 12, h = (fs || 9) + 8;
+    c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 6; c.shadowOffsetY = 2; c.fillStyle = on ? "#14b8a6" : "rgba(15,23,42,.72)"; rr(c, x - w / 2, y - h, w, h, h / 2); c.fill(); c.restore();
+    c.fillStyle = on ? "#042f2e" : "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, x, y - h / 2 + .5); c.textBaseline = "alphabetic";
+  }
+  function star(c, x, y, R, r, col) { c.beginPath(); for (var i = 0; i < 10; i++) { var a = -1.5708 + i * .62832, q = i % 2 ? r : R; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = col; c.fill(); }
   function drawClimber(c, x, y, ph, s, col) {
-    c.save(); c.translate(x, y); c.scale(s, s); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2; c.lineCap = "round";
-    var sw = Math.sin(ph) * 5;
-    c.beginPath(); c.arc(1, -25, 3.6, 0, 6.28); c.fill();
-    c.beginPath(); c.moveTo(0, -20); c.lineTo(-2, -11); c.stroke();               // torso (leaning)
-    c.beginPath(); c.moveTo(-2, -11); c.lineTo(-2 + sw, -1); c.moveTo(-2, -11); c.lineTo(-2 - sw, -1); c.stroke(); // legs
-    c.beginPath(); c.moveTo(0, -18); c.lineTo(7, -13 + sw * .3); c.lineTo(10, -2); c.stroke(); // arm + pole
+    c.save(); c.translate(x, y); c.scale(s, s);
+    var sw = Math.sin(ph), bob = Math.abs(sw) * 1.6;
+    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(0, 1, 9 - bob * .4, 2.6, 0, 0, 6.28); c.fill();
+    c.translate(0, -bob);
+    c.shadowColor = "rgba(20,184,166,.55)"; c.shadowBlur = 10;
+    c.fillStyle = col; rr(c, -6.5, -22, 13, 19, 6.5); c.fill();                      // body (capsule)
+    c.shadowBlur = 0; c.fillStyle = "#14b8a6"; rr(c, -9.5, -19, 5, 11, 2.5); c.fill(); // backpack
+    c.fillStyle = col; c.beginPath(); c.arc(1, -28, 5.4, 0, 6.28); c.fill();         // head
+    c.fillStyle = "#0f766e"; c.beginPath(); c.arc(2.6, -28.4, 1.1, 0, 6.28); c.fill(); // eye
+    c.fillStyle = "rgba(15,23,42,.55)"; c.beginPath(); c.ellipse(-2.5 + sw * 2, -2.6, 2.6, 1.7, 0, 0, 6.28); c.ellipse(3 - sw * 2, -2.6, 2.6, 1.7, 0, 0, 6.28); c.fill(); // feet
     c.restore();
   }
-
 
   /* ---------- live overlay: climber / ridges / flags / sun drawn directly on the balance chart ---------- */
   function initLive() {
@@ -348,24 +356,23 @@
       sx = Math.max(24, Math.min(W - 24, sx)); sy = Math.max(26, sy);
       for (i = 0; i < MS.length; i++) {
         var lv = G * MS[i] / 100, cp = cross(lv), ok = curBal >= lv; if (!cp) continue;
-        c.strokeStyle = ok ? "#d9f24a" : "rgba(255,255,255,.85)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cp.x, cp.y); c.lineTo(cp.x, cp.y - 20); c.stroke();
-        c.fillStyle = ok ? "#d9f24a" : "rgba(255,255,255,.9)"; c.beginPath(); c.moveTo(cp.x, cp.y - 20); c.lineTo(cp.x + 10, cp.y - 16); c.lineTo(cp.x, cp.y - 12); c.closePath(); c.fill();
-        c.font = "600 9px system-ui,sans-serif"; c.textAlign = "center"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3;
-        c.fillText(MS[i] + "%" + (!ok && !nextDone ? " " + short(lv) : ""), cp.x, cp.y - 24); c.shadowBlur = 0; if (!ok) nextDone = true;
+        c.fillStyle = ok ? "#14b8a6" : "rgba(255,255,255,.9)"; c.beginPath(); c.arc(cp.x, cp.y, 3, 0, 6.28); c.fill();
+        pill(c, cp.x, cp.y - 8, MS[i] + "%" + (!ok && !nextDone ? " " + short(lv) : ""), ok, 8); if (!ok) nextDone = true;
       }
       // goal sun sits on the line where balance reaches the goal (or at the end of the line if it is not reached inside this range)
-      var pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 30 * pulse);
-      g.addColorStop(0, th.sun); g.addColorStop(.4, th.sun + "99"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 30 * pulse, 0, 6.28); c.fill();
-      c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 8, 0, 6.28); c.fill();
-      c.save(); c.translate(sx, sy); c.rotate(now * .0004); c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(0, 0, 14, 0, 6.28); c.stroke(); c.restore();
-      c.font = "700 9px system-ui,sans-serif"; var gl = short(G) + (reached ? "" : " goal"), gw = c.measureText(gl).width; c.textAlign = "center"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 3; c.fillText(gl, Math.max(gw / 2 + 4, Math.min(W - gw / 2 - 4, sx)), sy - 16); c.shadowBlur = 0;
+      var pulse = 1 + .06 * Math.sin(now * .003), g = c.createRadialGradient(sx, sy, 2, sx, sy, 28 * pulse);
+      g.addColorStop(0, th.sun + "ee"); g.addColorStop(.45, th.sun + "55"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 28 * pulse, 0, 6.28); c.fill();
+      c.save(); c.shadowColor = th.sun; c.shadowBlur = 12; c.fillStyle = th.sun; c.beginPath(); c.arc(sx, sy, 11, 0, 6.28); c.fill(); c.restore();
+      star(c, sx, sy + .5, 6.4, 2.8, "#7c4a00");
+      var gl = short(G) + (reached ? "" : " goal") + (PROJ && PROJ.eta ? " \u00b7 " + fmtD(PROJ.eta) : ""); c.font = "700 9px system-ui,sans-serif"; var gw = c.measureText(gl).width + 12;
+      pill(c, Math.max(gw / 2 + 2, Math.min(W - gw / 2 - 2, sx)), sy - 16, gl, false, 9);
       // climber
       var ht = Math.max(0, 1 - (now - hop) / 450), hp = hop ? Math.sin(ht * 3.14) * 12 : 0, walking = prog < 1;
       drawClimber(c, cx, cy - hp, walking ? now * .012 : 0, .85, "#ffffff");
-      c.font = "700 10px system-ui,sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f24a"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 4; c.fillText((pct * ease).toFixed(0) + "%", cx, cy - 34 - hp); c.shadowBlur = 0;
+      pill(c, cx, cy - 38 - hp, (pct * ease).toFixed(0) + "%", true, 9);
       geo.sun = { x: sx, y: sy }; geo.me = { x: cx, y: cy };
       // hover ghost
-      if (hover >= 0 && hover < pts.length) { var hq = xy(pts[hover]), hp2 = pts[hover].balance / G * 100; c.globalAlpha = fade * .7; drawClimber(c, hq.x, hq.y, 0, .7, "#ffe9a8"); c.globalAlpha = fade; c.font = "600 9px system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(hp2.toFixed(0) + "% of goal", hq.x, hq.y - 30); }
+      if (hover >= 0 && hover < pts.length) { var hq = xy(pts[hover]), hp2 = pts[hover].balance / G * 100; c.globalAlpha = fade * .7; drawClimber(c, hq.x, hq.y, 0, .7, "rgba(255,255,255,.85)"); c.globalAlpha = fade; c.font = "600 9px system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(hp2.toFixed(0) + "% of goal", hq.x, hq.y - 30); }
       // particles + bursts
       if (th.fx === "firework") { if (Math.random() < .012) burstAt(W * (.1 + Math.random() * .7), H * (.1 + Math.random() * .3)); }
       else for (i = 0; i < ps.length; i++) { var pp = ps[i]; pp.x += pp.vx + Math.sin(now * .001 * pp.s + pp.a) * .25; pp.y += pp.vy; drawP(c, th.fx, pp, th, now); if (pp.y > H + 10 || pp.y < -12 || pp.x > W + 12 || pp.x < -12) { if (th.fx === "firefly") { pp.vy = -pp.vy; pp.vx = -pp.vx; } else ps[i] = spawn(th.fx, W, H, false); } }
