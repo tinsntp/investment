@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.63";
+      const APP_VERSION = "v2.64";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -831,14 +831,26 @@
         }
         if (ups[0]) ins.push({ i: "bi-arrow-up-right-circle-fill", c: "up", t: "<b>" + esc(ups[0].name) + "</b> is " + fmtK(ups[0].diff) + " above its average, the biggest increase." });
         if (downs[0]) ins.push({ i: "bi-arrow-down-right-circle-fill", c: "down", t: "<b>" + esc(downs[0].name) + "</b> is " + fmtK(-downs[0].diff) + " below its average, the biggest saving." });
-        if (anomalies.length) ins.push({ i: "bi-exclamation-triangle-fill", c: "warn", t: anomalies.length + " unusual " + (anomalies.length > 1 ? "items" : "item") + " (2x average or more): " + anomalies.slice(0, 3).map(function(a){ return esc(a.name); }).join(", ") + "." });
 
         var h = '<div class="an-wrap">';
-        var segH = '<div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div>';
+        var segH = '<button type="button" class="an-seg1" data-n="' + N + '" aria-label="Average window">' + N + 'M<i class="bi bi-chevron-expand"></i></button>';
         h += '<div class="an-card an-hero"><div class="an-hero-r">' +
           '<div><small>' + (fc ? "forecast " : "") + 'vs last month</small>' + badge(cmpTot, prevTot) + "</div><div><small>" + (fc ? "forecast " : "") + 'vs average</small>' + badge(cmpTot, avgTot) + "</div>" +
           (fc ? '<div><small>Forecast (day ' + fc.day + "/" + fc.dim + ')</small><b class="an-fc">' + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
-        var shd = host.closest && host.closest(".an-sheet"); if (shd) { var hh = shd.querySelector(".an-sh-h"), sf = hh && hh.querySelector(".an-sofar"); if (hh && !sf) { sf = document.createElement("em"); sf.className = "an-sofar"; hh.insertBefore(sf, hh.querySelector(".an-x")); } if (hh) { var sg0 = hh.querySelector(".an-seg"); sg0 && sg0.remove(); hh.insertBefore((function(){ var t = document.createElement("div"); t.innerHTML = segH; return t.firstChild; })(), hh.querySelector(".an-x")); hh.onclick = function(e){ var sg = e.target.closest && e.target.closest(".an-seg button"); if (sg) { try { localStorage.setItem(AN_N_KEY, sg.dataset.n); } catch(_){} renderAnalysis(host, y, m, groups); } }; }
+        var shd = host.closest && host.closest(".an-sheet"); if (shd) { var hh = shd.querySelector(".an-sh-h"), sf = hh && hh.querySelector(".an-sofar"); if (hh && !sf) { sf = document.createElement("em"); sf.className = "an-sofar"; hh.insertBefore(sf, hh.querySelector(".an-x")); } if (hh) { var sg0 = hh.querySelector(".an-seg"); sg0 && sg0.remove(); hh.insertBefore((function(){ var t = document.createElement("div"); t.innerHTML = segH; return t.firstChild; })(), hh.querySelector(".an-x")); var sb = hh.querySelector(".an-seg1"), tm = null, lp = false;
+            function setN(n){ try { localStorage.setItem(AN_N_KEY, String(n)); } catch(_){} var mn = hh.querySelector(".an-nmenu"); mn && mn.remove(); renderAnalysis(host, y, m, groups); }
+            function openMenu(){
+              var old = hh.querySelector(".an-nmenu"); if (old) { old.remove(); return; }
+              var mn = document.createElement("div"); mn.className = "an-nmenu";
+              mn.innerHTML = [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + ' months</button>'; }).join("");
+              mn.onclick = function(e){ var b = e.target.closest && e.target.closest("button"); b && setN(+b.dataset.n); };
+              hh.appendChild(mn);
+              setTimeout(function(){ document.addEventListener("pointerdown", function cl(e){ if (!mn.contains(e.target)) { mn.remove(); } document.removeEventListener("pointerdown", cl, true); }, true); }, 0);
+            }
+            sb.onpointerdown = function(){ lp = false; tm = setTimeout(function(){ lp = true; openMenu(); }, 420); };
+            sb.onpointerup = sb.onpointerleave = sb.onpointercancel = function(e){ if (tm) { clearTimeout(tm); tm = null; if (e.type === "pointerup" && !lp) { var o = [3, 6, 12]; setN(o[(o.indexOf(N) + 1) % 3]); } } };
+            sb.oncontextmenu = function(e){ e.preventDefault(); };
+          }
           sf && (sf.innerHTML = fmtFull(curTot) + "<small>" + (fc ? "so far" : "total") + "</small>"); }
         if (fc) { var fp2 = Math.round(fc.fixed / fc.total * 100); h += '<div class="an-split"><span style="width:' + fp2 + '%" class="fx"></span><span style="width:' + (100 - fp2) + '%" class="fl"></span></div><div class="an-split-l"><span><i class="fx"></i>Fixed ' + fmtK(fc.fixed) + '</span><span><i class="fl"></i>Flexible ' + fmtK(fc.flex) + "</span></div>"; }
         var mStr = "";
@@ -873,7 +885,7 @@
             mStr += '<div class="an-sum">' + mAbove.hi.length + ' of ' + mAbove.ms.length + ' months were above average' + (mAbove.top && mAbove.topN > 1 ? '. Most frequent driver: <b>' + esc(mAbove.top) + '</b> (' + mAbove.topN + ' months)' : '') + '.</div>';
             mStr += mAbove.hi.map(function(q){
               var dd2 = q.t - mAbove.avg;
-              return '<div class="an-mrow"><div class="an-mh"><b>' + MONTH_ABBR[q.m] + " '" + String(q.y).slice(-2) + '</b><span class="an-mv">' + fmtK(q.t) + '</span><span class="an-b up">+' + fmtK(dd2) + ' \u00b7 ' + Math.round(dd2 / mAbove.avg * 100) + '%</span></div>' +
+              return '<div class="an-mrow"><div class="an-mh"><b>' + MONTH_ABBR[q.m] + " '" + String(q.y).slice(-2) + '</b><span class="an-mv">' + fmtK(q.t) + '</span>' + (function(){ var pc = dd2 / mAbove.avg * 100, k = Math.min(pc, 40) / 40, hu = Math.round(48 - k * 48); return '<span class="an-b" style="background:hsla(' + hu + ',92%,58%,' + (0.14 + k * 0.2).toFixed(2) + ');color:hsl(' + hu + ',95%,' + (66 + Math.round(k * 4)) + '%)">+' + fmtK(dd2) + ' \u00b7 ' + Math.round(pc) + '%</span>'; })() + '</div>' +
                 '<div class="an-chips">' + (q.causes.length ? q.causes.map(function(c){ return '<span class="an-c cz">' + ico(c) + esc(c.name) + ' +' + fmtK(c.d) + '</span>'; }).join("") : '<span class="an-c av">spread across many categories</span>') + '</div></div>';
             }).join("");
           } else mStr += '<div class="an-none">No month is above average</div>';
@@ -887,7 +899,6 @@
         }
         function list(arr, cls){ return arr.length ? arr.map(function(x){ return row(x, cls, badge(x.cmp, x.avg)); }).join("") : '<div class="an-none">None</div>'; }
         h += '<div class="an-card"><div class="an-t">Top changes<span class="an-note">' + (fc ? "projected month-end" : "this month") + " vs " + N + "M average</span></div><div class=\"an-sub\">Rising</div>" + list(ups, "up") + '<div class="an-sub">Falling</div>' + list(downs, "down") + "</div>";
-        h += '<div class="an-card"><div class="an-t">Unusual spending<span class="an-note">2x average or more, and at least +300K</span></div>' + (anomalies.length ? anomalies.map(function(x){ return row(x, "up", '<span class="an-b up">' + (x.avg ? "x" + (x.cmp / x.avg).toFixed(1) : "new") + "</span>"); }).join("") : '<div class="an-none">Nothing unusual this month</div>') + "</div>";
         h += "</div>";
         host.innerHTML = h;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
