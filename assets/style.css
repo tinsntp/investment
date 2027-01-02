@@ -100,7 +100,7 @@ h1,h2,h3,.num{font-family:'Manrope',sans-serif;}
   box-shadow: 0 10px 30px rgba(0,0,0,.5);
   z-index: 9000;
   display: none;
-  min-width: 140px;
+  min-width: 220px;
 }
 .theme-menu.open { display: block; }
 .theme-menu-item {
@@ -2546,3 +2546,6 @@ img.jpf-ic{background:rgba(255,255,255,.9);padding:1px;box-sizing:border-box}
 .goal-sw.on i{transform:translateX(14px)}
 html.light-mode .goal-sw{background:rgba(0,0,0,.18)}
 html.light-mode .goal-sw.on{background:var(--accent-teal)}
+
+/* v2.36 pull-to-refresh over balance chart: vertical drags reach the PTR handler while the page is at the top */
+body.ptr-top #chart-wrap{touch-action:pan-x pinch-zoom}
