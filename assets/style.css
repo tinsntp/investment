@@ -2565,3 +2565,59 @@ html,body{overscroll-behavior-y:none}
 @keyframes asspin{to{transform:rotate(360deg)}}
 /* v2.48 pull-to-refresh indicator: start lower so it clears the status bar / cutout when the browser is fullscreen */
 #ptr-indicator{top:calc(-20px + env(safe-area-inset-top,0px))!important}
+
+/* Detail: Insight (analysis) view */
+.an-wrap{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.an-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.an-seg{display:flex;gap:2px;padding:3px;border-radius:16px;background:rgba(var(--k-255-255-255),.06)}
+.an-seg button{border:none;background:transparent;color:#94a3b8;font:500 12px "DM Sans",sans-serif;padding:3px 10px;border-radius:13px;cursor:pointer}
+.an-seg button.on{background:rgb(var(--k-55-65-81));color:rgb(var(--k-255-255-255))}
+.an-note{font-size:10.5px;font-weight:400;opacity:.5;margin-left:8px}
+.an-card{background:rgba(var(--k-255-255-255),.05);border-radius:14px;padding:12px}
+.an-t{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:baseline}
+.an-sub{font-size:10.5px;opacity:.5;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.an-hero{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.an-hero small{display:block;font-size:10.5px;opacity:.55;margin-bottom:3px}
+.an-hero-l b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.an-hero-r{display:flex;gap:14px}
+.an-hero-r b.an-fc{font-size:15px;color:#FF69B4}
+.an-b{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:2px 7px;border-radius:9px;font-variant-numeric:tabular-nums}
+.an-b i{font-size:9px}
+.an-b.up{background:rgba(255,105,180,.16);color:#ff8fc7}
+.an-b.down{background:rgba(20,184,166,.16);color:#2dd4bf}
+.an-b.flat{background:rgba(var(--k-255-255-255),.08);opacity:.75}
+.an-split{display:flex;height:7px;border-radius:4px;overflow:hidden;gap:2px;margin:-2px 2px 0}
+.an-split .fx,.an-split-l i.fx{background:#14b8a6}.an-split .fl,.an-split-l i.fl{background:#FF69B4}
+.an-split span{display:block;height:100%}
+.an-split-l{display:flex;gap:14px;font-size:10.5px;opacity:.7;margin:-4px 4px 0}
+.an-split-l i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.an-ins{display:flex;gap:9px;font-size:12.5px;line-height:1.4;padding:5px 0}
+.an-ins i{font-size:14px;margin-top:1px;flex:0 0 16px}
+.an-ins.up i{color:#ff8fc7}.an-ins.down i{color:#2dd4bf}.an-ins.warn i{color:#f59e0b}
+.an-svg{width:100%;height:116px;display:block}
+.an-ax{font-size:10px;fill:rgba(148,163,184,.9)}.an-val{font-size:10px;font-weight:700;fill:#FF69B4}
+.an-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;padding:5px 0;font-size:12.5px}
+.an-n{display:flex;align-items:center;min-width:0}.an-n span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.an-v.an-up{color:#ff8fc7}.an-v.an-down{color:#2dd4bf}
+.an-bb{display:flex;gap:4px;justify-content:flex-end;min-width:0}
+.an-none{font-size:12px;opacity:.5;padding:4px 0}
+.an-bar{height:5px;border-radius:3px;background:rgba(var(--k-255-255-255),.07);margin:0 0 4px;overflow:hidden}
+.an-bar i{display:block;height:100%;background:#14b8a6;border-radius:3px}.an-bar i.ov{background:#FF69B4}
+.an-chip{display:inline-block;min-width:46px;text-align:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:9px;background:rgba(var(--k-255-255-255),.08);cursor:pointer;font-variant-numeric:tabular-nums}
+.an-inp{width:70px;background:transparent;border:none;outline:none;color:inherit;font:600 11px "DM Sans",sans-serif;text-align:center;padding:0}
+.an-btot{margin-top:4px;padding-top:6px;font-weight:700}
+
+/* Detail table: compact so 6 month columns fit */
+.dv-table{min-width:0;width:100%}
+.dv-table td:not(.dv-first){font-size:12.5px;padding:7px 3px}
+.dv-table tr.dv-sub td:not(.dv-first){font-size:11.5px}
+.dv-table tr.dv-total td:not(.dv-first){font-size:12.5px}
+.dv-table th{font-size:11px;padding:6px 3px}
+.dv-table .dv-first{min-width:88px}
+.dv-table .dv-name{max-width:66px}
+.dv-ico .cat-ico-fb,.dv-ico .cat-ico{width:20px;height:20px;flex-basis:20px}
+.dv-ico{margin-right:5px}
+.dv-table tr.dv-sub .dv-first{padding-left:14px}
+.dv-table td.dv-h{border-radius:6px}
+.gv-vs{opacity:.5;font-size:10px;margin-left:2px}
