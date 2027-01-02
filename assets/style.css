@@ -2635,3 +2635,28 @@ html,body{overscroll-behavior-y:none}
   .dv-ico{margin-right:4px}
   .dv-chev{margin-right:3px}
 }
+
+/* Expense detail is table-only now; insight lives in a popup */
+#det-view-toggle{display:none!important}
+.dv-table th.dv-avg,.dv-table td.dv-avg{position:sticky;right:0;z-index:1;background:rgb(var(--k-10-10-12));box-shadow:-6px 0 6px -6px rgba(0,0,0,.6);font-weight:700;color:#e8c468;padding-left:6px;padding-right:6px}
+.dv-table tr.dv-sub td.dv-avg{font-weight:600}
+.insight-btn{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(var(--k-255-255-255),.08);color:#f5c542;font-size:15px;cursor:pointer;border:none;padding:0;transition:background .2s}
+.insight-btn:hover{background:rgba(var(--k-255-255-255),.14)}
+.an-pop{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);opacity:0;transition:opacity .2s}
+.an-pop.on{opacity:1}
+.an-sheet{width:min(520px,94vw);max-height:86vh;display:flex;flex-direction:column;border-radius:20px;background:rgb(var(--k-10-10-12));box-shadow:0 20px 60px rgba(0,0,0,.6);transform:translateY(12px);transition:transform .2s}
+.an-pop.on .an-sheet{transform:none}
+.an-sh-h{display:flex;align-items:baseline;gap:10px;padding:14px 16px 8px}
+.an-sh-h b{font-size:16px}.an-sh-h span{font-size:12px;opacity:.55}
+.an-x{margin-left:auto;align-self:center;width:28px;height:28px;border-radius:50%;background:rgba(var(--k-255-255-255),.08);color:inherit;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px}
+.an-sh-b{overflow-y:auto;padding:4px 14px 16px;-webkit-overflow-scrolling:touch}
+@media (max-width:480px){
+  .an-pop{align-items:flex-end}
+  .an-sheet{width:100%;max-height:90vh;border-radius:20px 20px 0 0}
+  .dv-table td:not(.dv-first){font-size:12px}
+  .dv-table tr.dv-sub td:not(.dv-first){font-size:11px}
+  .dv-table tr.dv-total td:not(.dv-first){font-size:12px}
+  .dv-table .dv-first{min-width:0}
+  .dv-table .dv-name{max-width:40px}
+  .dv-table th.dv-avg,.dv-table td.dv-avg{padding-left:4px;padding-right:4px}
+}
