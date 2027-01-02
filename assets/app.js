@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.51";
+      const APP_VERSION = "v2.52";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -774,19 +774,7 @@
         function avgOf(fn){ return valid.length ? valid.reduce(function(s, p){ return s + fn(p.row); }, 0) / valid.length : 0; }
         var prevRow = prevs[0] && prevs[0].row;
         var curTot = tot(curRow), prevTot = prevRow ? tot(prevRow) : 0, avgTot = avgOf(tot);
-        var isNow = y === today.getFullYear() && m === today.getMonth();
-
-        // items: subs (or main when it has no subs)
-        var items = [];
-        groups.forEach(function(g){
-          var subs = g.subs.filter(function(sb){ return val(curRow, sb.idx) || valid.some(function(p){ return val(p.row, sb.idx); }); });
-          if (subs.length) subs.forEach(function(sb){ items.push({ name: sb.name, icon: sb.icon, parent: g.name, cur: val(curRow, sb.idx), avg: avgOf(function(r){ return val(r, sb.idx); }) }); });
-          else items.push({ name: g.name, icon: g.icon, parent: g.name, cur: groupVal(curRow, g), avg: avgOf(function(r){ return groupVal(r, g); }) });
-        });
-        items.forEach(function(it){ it.diff = it.cur - it.avg; });
-        var ups = items.filter(function(i){ return i.diff >= 50000; }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 3);
-        var downs = items.filter(function(i){ return i.diff <= -50000; }).sort(function(a, b){ return a.diff - b.diff; }).slice(0, 3);
-        var anomalies = items.filter(function(i){ return (i.avg > 0 && i.cur >= 2 * i.avg && i.diff >= 300000) || (!i.avg && valid.length && i.cur >= 500000); }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 6);
+        var isNow = y === today.getFullYear() && m === today.getMonth(), cmpTot = 0;
 
         // forecast (current calendar month only): fixed = bills-like, flexible = everything else
         var fc = null;
@@ -798,14 +786,31 @@
           fc = { total: Math.max(fixedCur, fixedAvg) + flexCur + rate * (dim - dd), fixed: Math.max(fixedCur, fixedAvg), flex: flexCur + rate * (dim - dd), day: dd, dim: dim };
         }
 
+        // items: subs (or main when it has no subs)
+        var items = [];
+        groups.forEach(function(g){
+          var subs = g.subs.filter(function(sb){ return val(curRow, sb.idx) || valid.some(function(p){ return val(p.row, sb.idx); }); });
+          if (subs.length) subs.forEach(function(sb){ items.push({ name: sb.name, icon: sb.icon, parent: g.name, cur: val(curRow, sb.idx), avg: avgOf(function(r){ return val(r, sb.idx); }) }); });
+          else items.push({ name: g.name, icon: g.icon, parent: g.name, cur: groupVal(curRow, g), avg: avgOf(function(r){ return groupVal(r, g); }) });
+        });
+        items.forEach(function(it){
+          var c = it.cur;
+          if (fc) { var fixedI = /rent|bill|insur|subs|electric|water/i.test(it.parent), wI = fc.day / fc.dim, rateI = wI * (it.cur / fc.day) + (1 - wI) * (it.avg / fc.dim); c = fixedI ? Math.max(it.cur, it.avg) : it.cur + rateI * (fc.dim - fc.day); }
+          it.cmp = c; it.diff = c - it.avg;
+        });
+        var ups = items.filter(function(i){ return i.diff >= 50000; }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 3);
+        var downs = items.filter(function(i){ return i.diff <= -50000; }).sort(function(a, b){ return a.diff - b.diff; }).slice(0, 3);
+        var anomalies = items.filter(function(i){ return (i.avg > 0 && i.cmp >= 2 * i.avg && i.diff >= 300000) || (!i.avg && valid.length && i.cmp >= 500000); }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 6);
+
+        cmpTot = fc ? fc.total : curTot;
         // budget
         var bg = anBudget();
 
         // insights
         var ins = [];
-        if (valid.length && curTot) {
-          var pt = (curTot - avgTot) / avgTot * 100;
-          ins.push({ i: pt > 3 ? "bi-graph-up-arrow" : pt < -3 ? "bi-graph-down-arrow" : "bi-dash-lg", c: pt > 3 ? "up" : pt < -3 ? "down" : "", t: "Spending is <b>" + (Math.abs(pt) < 3 ? "about the same as" : Math.abs(pt).toFixed(0) + "% " + (pt > 0 ? "above" : "below")) + "</b> your " + valid.length + "-month average (" + fmtK(curTot) + " vs " + fmtK(avgTot) + ")." });
+        if (valid.length && cmpTot && avgTot) {
+          var pt = (cmpTot - avgTot) / avgTot * 100;
+          ins.push({ i: pt > 3 ? "bi-graph-up-arrow" : pt < -3 ? "bi-graph-down-arrow" : "bi-dash-lg", c: pt > 3 ? "up" : pt < -3 ? "down" : "", t: "Spending is <b>" + (Math.abs(pt) < 3 ? "about the same as" : Math.abs(pt).toFixed(0) + "% " + (pt > 0 ? "above" : "below")) + "</b> your " + valid.length + "-month average (" + fmtK(cmpTot) + (fc ? " projected" : "") + " vs " + fmtK(avgTot) + ")." });
         }
         if (ups[0]) ins.push({ i: "bi-arrow-up-right-circle-fill", c: "up", t: "<b>" + esc(ups[0].name) + "</b> is up " + fmtK(ups[0].diff) + " vs average, the biggest increase." });
         if (downs[0]) ins.push({ i: "bi-arrow-down-right-circle-fill", c: "down", t: "<b>" + esc(downs[0].name) + "</b> is down " + fmtK(-downs[0].diff) + " vs average, the biggest saving." });
@@ -818,8 +823,8 @@
         // header
         h += '<div class="an-head"><div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div><span class="an-note">vs average of ' + (valid.length || 0) + " previous " + (valid.length === 1 ? "month" : "months") + "</span></div>";
         // hero
-        h += '<div class="an-card an-hero"><div class="an-hero-l"><small>' + MONTH_ABBR[m] + " '" + String(y).slice(-2) + ' total</small><b>' + fmtK(curTot) + '</b></div><div class="an-hero-r">' +
-          '<div><small>vs last month</small>' + badge(curTot, prevTot) + "</div><div><small>vs average</small>" + badge(curTot, avgTot) + "</div>" +
+        h += '<div class="an-card an-hero"><div class="an-hero-l"><small>' + MONTH_ABBR[m] + " '" + String(y).slice(-2) + (fc ? " so far" : " total") + '</small><b>' + fmtK(curTot) + '</b></div><div class="an-hero-r">' +
+          '<div><small>' + (fc ? "forecast " : "") + 'vs last month</small>' + badge(cmpTot, prevTot) + "</div><div><small>" + (fc ? "forecast " : "") + 'vs average</small>' + badge(cmpTot, avgTot) + "</div>" +
           (fc ? "<div><small>Forecast (day " + fc.day + "/" + fc.dim + ")</small><b class=\"an-fc\">" + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
         if (fc) { var fp2 = Math.round(fc.fixed / fc.total * 100); h += '<div class="an-split"><span style="width:' + fp2 + '%" class="fx"></span><span style="width:' + (100 - fp2) + '%" class="fl"></span></div><div class="an-split-l"><span><i class="fx"></i>Fixed ' + fmtK(fc.fixed) + '</span><span><i class="fl"></i>Flexible ' + fmtK(fc.flex) + "</span></div>"; }
         // insights
@@ -834,11 +839,12 @@
         svg += "</svg>";
         h += '<div class="an-card"><div class="an-t">12-month trend<span class="an-note">dashed = ' + N + "M average</span></div>" + svg + "</div>";
         // by category
-        h += '<div class="an-card"><div class="an-t">By category<span class="an-note">vs last month / average</span></div>';
+        h += '<div class="an-card"><div class="an-t">By category<span class="an-note">' + (fc ? "forecast " : "") + 'vs last month / average</span></div>';
         groups.forEach(function(g){
           var c = groupVal(curRow, g), pv = prevRow ? groupVal(prevRow, g) : 0, av = avgOf(function(r){ return groupVal(r, g); });
           if (!c && !pv && !av) return;
-          h += '<div class="an-row"><div class="an-n">' + ico(g) + '<span title="' + esc(g.name) + '">' + esc(shortName(g.name)) + '</span></div><div class="an-v">' + fmtK(c) + '</div><div class="an-bb">' + badge(c, pv) + badge(c, av) + "</div></div>";
+          var cc = c; if (fc) { var wG = fc.day / fc.dim; cc = /rent|bill|insur|subs|electric|water/i.test(g.name) ? Math.max(c, av) : c + (wG * (c / fc.day) + (1 - wG) * (av / fc.dim)) * (fc.dim - fc.day); }
+          h += '<div class="an-row"><div class="an-n">' + ico(g) + '<span title="' + esc(g.name) + '">' + esc(shortName(g.name)) + '</span></div><div class="an-v">' + fmtK(c) + '</div><div class="an-bb">' + badge(cc, pv) + badge(cc, av) + "</div></div>";
         });
         h += "</div>";
         // top changes
