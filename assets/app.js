@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.57";
+      const APP_VERSION = "v2.58";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -708,6 +708,9 @@
         for (var k = nCols - 1; k >= 0; k--) { var d = new Date(y, m - k, 1); cols.push({ y: d.getFullYear(), m: d.getMonth(), row: findSheetRowForMonth(d.getFullYear(), d.getMonth()) }); }
         var okCol = cols.map(function(c){ return !!c.row && groups.reduce(function(sm, g){ return sm + groupVal(c.row, g); }, 0) > 0; });
         function avgOfVals(vs){ var sm = 0, nn = 0; vs.forEach(function(v, i){ if (okCol[i]) { sm += v; nn++; } }); return nn ? sm / nn : 0; }
+        function colLab(i){ return MONTH_ABBR[cols[i].m] + " '" + String(cols[i].y).slice(-2); }
+        function chg(v, b){ if (!b) return v ? "new" : "\u2014"; var pc = (v - b) / Math.abs(b) * 100, up = pc >= 0; return (Math.abs(pc) < 0.5 ? "\u00b10%" : (up ? "\u25b2 +" : "\u25bc \u2212") + Math.abs(pc).toFixed(0) + "%") + " (" + (v - b >= 0 ? "+" : "\u2212") + fmtT(Math.abs(v - b)) + ")"; }
+        function tipAttr(vs, i){ var v = vs[i], pv = i > 0 ? vs[i - 1] : 0; if (!v && !pv) return ""; var L = [colLab(i) + ": " + (v ? fmtT(v) : "\u2014")]; if (i > 0) L.push("vs " + colLab(i - 1) + ": " + chg(v, pv)); var a = avgOfVals(vs); if (a) L.push("vs avg: " + chg(v, a)); return ' data-t="' + esc(L.join("|")) + '"'; }
         var html = '<div class="dv-scroll"><table class="dv-table"><thead><tr><th class="dv-first">Category</th>' + cols.map(function(c){ return "<th>" + MONTH_ABBR[c.m] + "<small>'" + String(c.y).slice(-2) + "</small></th>"; }).join("") + '<th class="dv-avg">AVG</th></tr></thead><tbody>';
         var totals = cols.map(function(){ return 0; });
         var gmax = 0; groups.forEach(function(g){ cols.forEach(function(c){ var v = groupVal(c.row, g); v > gmax && (gmax = v); }); });
@@ -717,19 +720,38 @@
           if (!vals.some(function(v){ return v; })) return;
           vals.forEach(function(v, i){ totals[i] += v; });
           var mx = Math.max.apply(null, vals);
-          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '" title="' + esc(g.name) + '">' + esc(shortName(g.name)) + "</span></td>" + vals.map(function(v, i){ return '<td class="dv-h ' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '"' + heat(v, gmax) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(vals) ? fmtT(avgOfVals(vals)) : "\u2014") + "</td></tr>";
+          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '" title="' + esc(g.name) + '">' + esc(shortName(g.name)) + "</span></td>" + vals.map(function(v, i){ return '<td class="dv-h ' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '"' + heat(v, gmax) + tipAttr(vals, i) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(vals) ? fmtT(avgOfVals(vals)) : "\u2014") + "</td></tr>";
           g.subs.forEach(function(sb){
             var sv = cols.map(function(c){ return val(c.row, sb.idx); });
             if (!sv.some(function(v){ return v; })) return;
             var smx = Math.max.apply(null, g.subs.map(function(x){ return Math.max.apply(null, cols.map(function(c){ return val(c.row, x.idx); })); }));
-            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name" title="' + esc(sb.name) + '">' + esc(shortName(sb.name)) + "</span></td>" + sv.map(function(v, i){ return '<td class="dv-h ' + (i === sv.length - 1 ? "dv-cur" : "") + '"' + heat(v, smx) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(sv) ? fmtT(avgOfVals(sv)) : "\u2014") + "</td></tr>";
+            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name" title="' + esc(sb.name) + '">' + esc(shortName(sb.name)) + "</span></td>" + sv.map(function(v, i){ return '<td class="dv-h ' + (i === sv.length - 1 ? "dv-cur" : "") + '"' + heat(v, smx) + tipAttr(sv, i) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(sv) ? fmtT(avgOfVals(sv)) : "\u2014") + "</td></tr>";
           });
         });
-        html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(totals) ? fmtT(avgOfVals(totals)) : "\u2014") + "</td></tr></tbody></table></div>";
+        html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '"' + tipAttr(totals, i) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(totals) ? fmtT(avgOfVals(totals)) : "\u2014") + "</td></tr></tbody></table></div>";
         html += '<div class="dv-legend"><span>Low</span><i></i><span>High</span></div>';
         host.innerHTML = html;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
         var sc = host.querySelector(".dv-scroll"); sc && (sc.scrollLeft = sc.scrollWidth);
+        bindTip(host);
+      }
+      function tipEl(){ var t = document.getElementById("dv-tip"); if (!t) { t = document.createElement("div"); t.id = "dv-tip"; t.className = "dv-tip"; document.body.appendChild(t); } return t; }
+      function hideTip(){ var t = document.getElementById("dv-tip"); t && (t.style.display = "none", t.__td = null); }
+      function showTip(td){
+        var t = tipEl(), L = String(td.getAttribute("data-t") || "").split("|");
+        t.innerHTML = L.map(function(x, i){ return i === 0 ? "<b>" + esc(x) + "</b>" : "<span>" + esc(x) + "</span>"; }).join("");
+        t.style.display = "block"; t.__td = td;
+        var r = td.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+        var left = Math.max(6, Math.min(innerWidth - tw - 6, r.left + r.width / 2 - tw / 2)), top = r.top - th - 8; if (top < 6) top = r.bottom + 8;
+        t.style.left = left + "px"; t.style.top = top + "px";
+      }
+      function bindTip(host){
+        if (host.__tipBound) return; host.__tipBound = true;
+        host.addEventListener("mouseover", function(e){ var td = e.target.closest && e.target.closest("td[data-t]"); td ? showTip(td) : hideTip(); });
+        host.addEventListener("mouseleave", hideTip);
+        host.addEventListener("click", function(e){ var td = e.target.closest && e.target.closest("td[data-t]"), t = document.getElementById("dv-tip"); if (!td) return hideTip(); if (t && t.style.display === "block" && t.__td === td) hideTip(); else showTip(td); });
+        document.addEventListener("click", function(e){ if (!(e.target.closest && e.target.closest("#det-alt-view"))) hideTip(); });
+        window.addEventListener("scroll", hideTip, { passive: true, capture: true });
       }
 
       var openSet = null;
@@ -752,137 +774,86 @@
         });
       }
 
-      /* ===== Analysis view ===== */
-      var AN_N_KEY = "an_n", AN_BG_KEY = "an_budget";
+      /* ===== Analysis view (popup) ===== */
+      var AN_N_KEY = "an_n";
       function anN(){ var n = 6; try { n = +localStorage.getItem(AN_N_KEY) || 6; } catch(e){} return [3, 6, 12].indexOf(n) >= 0 ? n : 6; }
-      function anBudget(){ try { return JSON.parse(localStorage.getItem(AN_BG_KEY) || "{}") || {}; } catch(e){ return {}; } }
-      function anSaveBudget(o){ try { localStorage.setItem(AN_BG_KEY, JSON.stringify(o)); } catch(e){} }
-      function parseAmt(s){ s = String(s || "").trim().toLowerCase().replace(/[,\s\u20ab]/g, ""); var mm = s.match(/^([\d.]+)(k|m|b)?$/); if (!mm) return 0; var v = parseFloat(mm[1]) || 0; return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[mm[2]] || 1)); }
+      function fmtFull(v){ return Math.round(v).toLocaleString("vi-VN") + " \u20ab"; }
       function fmtT(v){ return fmtK(v).replace("\u20ab", ""); }
-      function badge(curr, base, inv){
+      function badge(curr, base){
         if (!base) return '<span class="an-b flat">new</span>';
         var pct = (curr - base) / Math.abs(base) * 100;
         if (Math.abs(pct) < 0.5) return '<span class="an-b flat">\u00b10%</span>';
         var up = pct > 0;
         return '<span class="an-b ' + (up ? "up" : "down") + '"><i class="bi bi-caret-' + (up ? "up" : "down") + '-fill"></i>' + Math.abs(pct).toFixed(0) + "%</span>";
       }
+      var AN_FIXED_RE = /rent|bill|insur|subs|electric|water/i;
+      // projection of a month-end value: fixed = whichever is higher (spent vs typical); others = spent + the unspent part of a typical month, scaled by days left
+      function anProj(cur, avg, fixed, rem, dim){ return fixed ? Math.max(cur, avg) : cur + Math.max(0, avg - cur) * rem / dim; }
       function renderAnalysis(host, y, m, groups){
-        var N = anN(), today = new Date();
-        var icons = [];
+        var N = anN(), today = new Date(), icons = [];
         function ico(o){ icons.push(o); return '<span class="dv-ico" data-k="' + (icons.length - 1) + '"></span>'; }
-        var curRow = monthRow(y, m);
-        var prevs = [];
+        var curRow = monthRow(y, m), prevs = [];
         for (var k = 1; k <= N; k++) { var d = new Date(y, m - k, 1); prevs.push({ y: d.getFullYear(), m: d.getMonth(), row: findSheetRowForMonth(d.getFullYear(), d.getMonth()) }); }
         function tot(row){ return groups.reduce(function(s, g){ return s + groupVal(row, g); }, 0); }
         var valid = prevs.filter(function(p){ return p.row && tot(p.row) > 0; });
         function avgOf(fn){ return valid.length ? valid.reduce(function(s, p){ return s + fn(p.row); }, 0) / valid.length : 0; }
+        function peakOf(fn){ return valid.reduce(function(s, p){ return Math.max(s, fn(p.row)); }, 0); }
         var prevRow = prevs[0] && prevs[0].row;
         var curTot = tot(curRow), prevTot = prevRow ? tot(prevRow) : 0, avgTot = avgOf(tot);
-        var isNow = y === today.getFullYear() && m === today.getMonth(), cmpTot = 0;
+        var isNow = y === today.getFullYear() && m === today.getMonth();
+        var dim = new Date(y, m + 1, 0).getDate(), dd = today.getDate(), rem = dim - dd;
 
-        // forecast (current calendar month only): fixed = bills-like, flexible = everything else
         var fc = null;
         if (isNow && valid.length) {
-          var dim = new Date(y, m + 1, 0).getDate(), dd = today.getDate(), w = dd <= 7 ? 0 : dd / dim, fixedRe = /rent|bill|insur|subs|electric|water/i;
-          var fixedCur = 0, fixedAvg = 0, flexCur = 0, flexAvg = 0;
-          groups.forEach(function(g){ var c = groupVal(curRow, g), a = avgOf(function(r){ return groupVal(r, g); }); if (fixedRe.test(g.name)) { fixedCur += c; fixedAvg += a; } else { flexCur += c; flexAvg += a; } });
-          var rate = w * (flexCur / dd) + (1 - w) * (flexAvg / dim);
-          fc = { w: w, total: Math.max(fixedCur, fixedAvg) + flexCur + rate * (dim - dd), fixed: Math.max(fixedCur, fixedAvg), flex: flexCur + rate * (dim - dd), day: dd, dim: dim };
+          var fx = 0, fl = 0;
+          groups.forEach(function(g){ var c = groupVal(curRow, g), a = avgOf(function(r){ return groupVal(r, g); }), f = AN_FIXED_RE.test(g.name), p = anProj(c, a, f, rem, dim); f ? (fx += p) : (fl += p); });
+          fc = { total: fx + fl, fixed: fx, flex: fl, day: dd, dim: dim };
         }
+        var cmpTot = fc ? fc.total : curTot;
 
-        // items: subs (or main when it has no subs)
         var items = [];
         groups.forEach(function(g){
           var subs = g.subs.filter(function(sb){ return val(curRow, sb.idx) || valid.some(function(p){ return val(p.row, sb.idx); }); });
-          if (subs.length) subs.forEach(function(sb){ items.push({ name: sb.name, icon: sb.icon, parent: g.name, cur: val(curRow, sb.idx), avg: avgOf(function(r){ return val(r, sb.idx); }) }); });
-          else items.push({ name: g.name, icon: g.icon, parent: g.name, cur: groupVal(curRow, g), avg: avgOf(function(r){ return groupVal(r, g); }) });
+          var fixed = AN_FIXED_RE.test(g.name);
+          function mk(name, icon, fn){ var c = fn(curRow), a = avgOf(fn); return { name: name, icon: icon, parent: g.name, cur: c, avg: a, peak: peakOf(fn), cmp: fc ? anProj(c, a, fixed, rem, dim) : c }; }
+          if (subs.length) subs.forEach(function(sb){ items.push(mk(sb.name, sb.icon, function(r){ return val(r, sb.idx); })); });
+          else items.push(mk(g.name, g.icon, function(r){ return groupVal(r, g); }));
         });
-        items.forEach(function(it){
-          var c = it.cur;
-          if (fc) { var fixedI = /rent|bill|insur|subs|electric|water/i.test(it.parent), wI = fc.w, rateI = wI * (it.cur / fc.day) + (1 - wI) * (it.avg / fc.dim); c = fixedI ? Math.max(it.cur, it.avg) : it.cur + rateI * (fc.dim - fc.day); }
-          it.cmp = c; it.diff = c - it.avg;
-        });
-        var ups = items.filter(function(i){ return i.diff >= 50000; }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 3);
-        var downs = items.filter(function(i){ return i.diff <= -50000; }).sort(function(a, b){ return a.diff - b.diff; }).slice(0, 3);
-        var anomalies = items.filter(function(i){ return (i.avg > 0 && i.cmp >= 2 * i.avg && i.diff >= 300000) || (!i.avg && valid.length && i.cmp >= 500000); }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 6);
+        items.forEach(function(it){ it.diff = it.cmp - it.avg; });
+        var ups = items.filter(function(i){ return i.diff >= 50000; }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 5);
+        var downs = items.filter(function(i){ return i.diff <= -50000; }).sort(function(a, b){ return a.diff - b.diff; }).slice(0, 5);
+        var anomalies = items.filter(function(i){ return (i.avg > 0 && i.cmp >= 2 * i.avg && i.diff >= 300000) || (!i.avg && valid.length && i.cmp >= 500000); }).sort(function(a, b){ return b.diff - a.diff; }).slice(0, 8);
 
-        cmpTot = fc ? fc.total : curTot;
-        // budget
-        var bg = anBudget();
-
-        // insights
         var ins = [];
         if (valid.length && cmpTot && avgTot) {
           var pt = (cmpTot - avgTot) / avgTot * 100;
           ins.push({ i: pt > 3 ? "bi-graph-up-arrow" : pt < -3 ? "bi-graph-down-arrow" : "bi-dash-lg", c: pt > 3 ? "up" : pt < -3 ? "down" : "", t: "Spending is <b>" + (Math.abs(pt) < 3 ? "about the same as" : Math.abs(pt).toFixed(0) + "% " + (pt > 0 ? "above" : "below")) + "</b> your " + valid.length + "-month average (" + fmtK(cmpTot) + (fc ? " projected" : "") + " vs " + fmtK(avgTot) + ")." });
         }
-        if (ups[0]) ins.push({ i: "bi-arrow-up-right-circle-fill", c: "up", t: "<b>" + esc(ups[0].name) + "</b> is up " + fmtK(ups[0].diff) + " vs average, the biggest increase." });
-        if (downs[0]) ins.push({ i: "bi-arrow-down-right-circle-fill", c: "down", t: "<b>" + esc(downs[0].name) + "</b> is down " + fmtK(-downs[0].diff) + " vs average, the biggest saving." });
-        if (anomalies.length) ins.push({ i: "bi-exclamation-triangle-fill", c: "warn", t: anomalies.length + " unusual " + (anomalies.length > 1 ? "items" : "item") + " (2x their average or more): " + anomalies.slice(0, 3).map(function(a){ return esc(a.name); }).join(", ") + "." });
-        if (fc && avgTot) { var fp = (fc.total - avgTot) / avgTot * 100; ins.push({ i: "bi-bullseye", c: fp > 3 ? "up" : "down", t: "On track for <b>" + fmtK(fc.total) + "</b> this month, " + Math.abs(fp).toFixed(0) + "% " + (fp >= 0 ? "above" : "below") + " average." }); }
-        var over = groups.filter(function(g){ return bg[g.name] && groupVal(curRow, g) > bg[g.name]; });
-        if (over.length) ins.push({ i: "bi-cash-coin", c: "up", t: "Over budget: " + over.map(function(g){ return "<b>" + esc(shortName(g.name)) + "</b> (+" + fmtK(groupVal(curRow, g) - bg[g.name]) + ")"; }).join(", ") + "." });
+        if (ups[0]) ins.push({ i: "bi-arrow-up-right-circle-fill", c: "up", t: "<b>" + esc(ups[0].name) + "</b> is " + fmtK(ups[0].diff) + " above its average, the biggest increase." });
+        if (downs[0]) ins.push({ i: "bi-arrow-down-right-circle-fill", c: "down", t: "<b>" + esc(downs[0].name) + "</b> is " + fmtK(-downs[0].diff) + " below its average, the biggest saving." });
+        if (anomalies.length) ins.push({ i: "bi-exclamation-triangle-fill", c: "warn", t: anomalies.length + " unusual " + (anomalies.length > 1 ? "items" : "item") + " (2x average or more): " + anomalies.slice(0, 3).map(function(a){ return esc(a.name); }).join(", ") + "." });
 
         var h = '<div class="an-wrap">';
-        // header
         h += '<div class="an-head"><div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div><span class="an-note">vs average of ' + (valid.length || 0) + " previous " + (valid.length === 1 ? "month" : "months") + "</span></div>";
-        // hero
-        h += '<div class="an-card an-hero"><div class="an-hero-l"><small>' + MONTH_ABBR[m] + " '" + String(y).slice(-2) + (fc ? " so far" : " total") + '</small><b>' + fmtK(curTot) + '</b></div><div class="an-hero-r">' +
+        h += '<div class="an-card an-hero"><div class="an-hero-l"><small>' + MONTH_ABBR[m] + " '" + String(y).slice(-2) + (fc ? " spending so far" : " spending") + '</small><b>' + fmtFull(curTot) + '</b></div><div class="an-hero-r">' +
           '<div><small>' + (fc ? "forecast " : "") + 'vs last month</small>' + badge(cmpTot, prevTot) + "</div><div><small>" + (fc ? "forecast " : "") + 'vs average</small>' + badge(cmpTot, avgTot) + "</div>" +
-          (fc ? "<div><small>Forecast (day " + fc.day + "/" + fc.dim + ")</small><b class=\"an-fc\">" + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
+          (fc ? '<div><small>Forecast (day ' + fc.day + "/" + fc.dim + ')</small><b class="an-fc">' + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
         if (fc) { var fp2 = Math.round(fc.fixed / fc.total * 100); h += '<div class="an-split"><span style="width:' + fp2 + '%" class="fx"></span><span style="width:' + (100 - fp2) + '%" class="fl"></span></div><div class="an-split-l"><span><i class="fx"></i>Fixed ' + fmtK(fc.fixed) + '</span><span><i class="fl"></i>Flexible ' + fmtK(fc.flex) + "</span></div>"; }
-        // insights
-        if (ins.length) h += '<div class="an-card"><div class="an-t">Insights</div>' + ins.slice(0, 6).map(function(x){ return '<div class="an-ins ' + x.c + '"><i class="bi ' + x.i + '"></i><span>' + x.t + "</span></div>"; }).join("") + "</div>";
-        // trend
-        var tm = []; for (var q = 11; q >= 0; q--) { var dq = new Date(y, m - q, 1), rq = findSheetRowForMonth(dq.getFullYear(), dq.getMonth()); tm.push({ m: dq.getMonth(), y: dq.getFullYear(), v: rq ? tot(rq) : 0 }); }
-        var tmax = Math.max.apply(null, tm.map(function(x){ return x.v; }).concat([avgTot, fc ? fc.total : 0, 1]));
-        var W = 360, H = 116, bw = 20, gap = (W - 12 * bw) / 13, svg = '<svg viewBox="0 0 ' + W + " " + H + '" class="an-svg" preserveAspectRatio="none">';
-        tm.forEach(function(x, i){ var bh = Math.round(x.v / tmax * 78), bx = gap + i * (bw + gap), last = i === 11; svg += '<rect x="' + bx.toFixed(1) + '" y="' + (86 - bh) + '" width="' + bw + '" height="' + bh + '" rx="5" fill="' + (last ? "#FF69B4" : "#14b8a6") + '" opacity="' + (last ? 1 : 0.55) + '"/>'; svg += '<text x="' + (bx + bw / 2).toFixed(1) + '" y="104" text-anchor="middle" class="an-ax">' + MONTH_ABBR[x.m].slice(0, 1) + "</text>"; if (last && x.v) svg += '<text x="' + Math.min(W - 24, Math.max(24, bx + bw / 2)).toFixed(1) + '" y="' + (80 - bh) + '" text-anchor="middle" class="an-val">' + fmtT(x.v) + "</text>"; });
-        if (avgTot) svg += '<line x1="0" x2="' + W + '" y1="' + (86 - Math.round(avgTot / tmax * 78)) + '" y2="' + (86 - Math.round(avgTot / tmax * 78)) + '" stroke="rgba(255,255,255,.45)" stroke-width="1" stroke-dasharray="4 4"/>';
-        if (fc) { var lb = tm[11], fx = gap + 11 * (bw + gap), fh = Math.round(fc.total / tmax * 78), ch = Math.round(lb.v / tmax * 78); svg += '<rect x="' + fx.toFixed(1) + '" y="' + (86 - fh) + '" width="' + bw + '" height="' + Math.max(0, fh - ch) + '" rx="5" fill="#FF69B4" opacity=".28"/>'; }
-        svg += "</svg>";
-        h += '<div class="an-card"><div class="an-t">12-month trend<span class="an-note">dashed = ' + N + "M average</span></div>" + svg + "</div>";
-        // by category
-        h += '<div class="an-card"><div class="an-t">By category<span class="an-note">' + (fc ? "forecast " : "") + 'vs last month / average</span></div>';
-        groups.forEach(function(g){
-          var c = groupVal(curRow, g), pv = prevRow ? groupVal(prevRow, g) : 0, av = avgOf(function(r){ return groupVal(r, g); });
-          if (!c && !pv && !av) return;
-          var cc = c; if (fc) { var wG = fc.w; cc = /rent|bill|insur|subs|electric|water/i.test(g.name) ? Math.max(c, av) : c + (wG * (c / fc.day) + (1 - wG) * (av / fc.dim)) * (fc.dim - fc.day); }
-          h += '<div class="an-row"><div class="an-n">' + ico(g) + '<span title="' + esc(g.name) + '">' + esc(shortName(g.name)) + '</span></div><div class="an-v">' + fmtK(c) + '</div><div class="an-bb">' + badge(cc, pv) + badge(cc, av) + "</div></div>";
-        });
+        if (ins.length) h += '<div class="an-card"><div class="an-t">Insights</div>' + ins.map(function(x){ return '<div class="an-ins ' + x.c + '"><i class="bi ' + x.i + '"></i><span>' + x.t + "</span></div>"; }).join("") + "</div>";
+
+        function row(x, cls, badgeHtml){
+          var sub = esc(shortName(x.parent)) + " \u00b7 " + (fc ? "so far " + fmtK(x.cur) + " \u2192 proj " + fmtK(x.cmp) : "now " + fmtK(x.cur)) + " \u00b7 avg " + fmtK(x.avg) + (x.peak ? " \u00b7 peak " + fmtK(x.peak) : "");
+          return '<div class="an-row2"><div class="an-n">' + ico(x) + '<div class="an-nn"><b title="' + esc(x.name) + '">' + esc(x.name) + "</b><small>" + sub + '</small></div></div><div class="an-r"><div class="an-v an-' + cls + '">' + (x.diff > 0 ? "+" : "\u2212") + fmtK(Math.abs(x.diff)) + "</div>" + badgeHtml + "</div></div>";
+        }
+        function list(arr, cls){ return arr.length ? arr.map(function(x){ return row(x, cls, badge(x.cmp, x.avg)); }).join("") : '<div class="an-none">None</div>'; }
+        h += '<div class="an-card"><div class="an-t">Top changes<span class="an-note">' + (fc ? "projected month-end" : "this month") + " vs " + N + "M average</span></div><div class=\"an-sub\">Rising</div>" + list(ups, "up") + '<div class="an-sub">Falling</div>' + list(downs, "down") + "</div>";
+        h += '<div class="an-card"><div class="an-t">Unusual spending<span class="an-note">2x average or more, and at least +300K</span></div>' + (anomalies.length ? anomalies.map(function(x){ return row(x, "up", '<span class="an-b up">' + (x.avg ? "x" + (x.cmp / x.avg).toFixed(1) : "new") + "</span>"); }).join("") : '<div class="an-none">Nothing unusual this month</div>') + "</div>";
         h += "</div>";
-        // top changes
-        function list(arr, cls){ return arr.length ? arr.map(function(x){ return '<div class="an-row"><div class="an-n">' + ico(x) + '<span title="' + esc(x.name) + '">' + esc(shortName(x.name)) + '</span></div><div class="an-v an-' + cls + '">' + (x.diff > 0 ? "+" : "\u2212") + fmtK(Math.abs(x.diff)) + "</div></div>"; }).join("") : '<div class="an-none">None</div>'; }
-        h += '<div class="an-card"><div class="an-t">Top changes<span class="an-note">vs ' + N + "M average</span></div><div class=\"an-sub\">Rising</div>" + list(ups, "up") + '<div class="an-sub">Falling</div>' + list(downs, "down") + "</div>";
-        // anomalies
-        h += '<div class="an-card"><div class="an-t">Unusual spending<span class="an-note">2x average or more</span></div>' + (anomalies.length ? anomalies.map(function(x){ return '<div class="an-row"><div class="an-n">' + ico(x) + '<span title="' + esc(x.name) + '">' + esc(shortName(x.name)) + '</span></div><div class="an-v">' + fmtK(x.cur) + '</div><div class="an-bb"><span class="an-b up">' + (x.avg ? "x" + (x.cur / x.avg).toFixed(1) : "new") + "</span></div></div>"; }).join("") : '<div class="an-none">Nothing unusual this month</div>') + "</div>";
-        // budget
-        var btot = 0, stot = 0;
-        h += '<div class="an-card"><div class="an-t">Budget<span class="an-note">tap a amount to edit (e.g. 5m, 500k)</span></div>';
-        groups.forEach(function(g){
-          var c = groupVal(curRow, g), b = bg[g.name] || 0, av = avgOf(function(r){ return groupVal(r, g); });
-          if (!c && !b && !av) return;
-          if (b) { btot += b; stot += c; }
-          var pc = b ? Math.min(100, Math.round(c / b * 100)) : 0, ov = b && c > b;
-          h += '<div class="an-brow"><div class="an-row"><div class="an-n">' + ico(g) + '<span title="' + esc(g.name) + '">' + esc(shortName(g.name)) + '</span></div><div class="an-v">' + fmtK(c) + '</div><div class="an-bb"><span class="an-chip" data-bg="' + esc(g.name) + '">' + (b ? fmtK(b) : "Set") + "</span></div></div>" + (b ? '<div class="an-bar"><i class="' + (ov ? "ov" : "") + '" style="width:' + pc + '%"></i></div>' : "") + "</div>";
-        });
-        if (btot) h += '<div class="an-row an-btot"><div class="an-n"><span>Budgeted total</span></div><div class="an-v">' + fmtK(stot) + " / " + fmtK(btot) + '</div><div class="an-bb">' + badge(stot, btot) + "</div></div>";
-        h += "</div></div>";
         host.innerHTML = h;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
         host.onclick = function(e){
           var sg = e.target.closest && e.target.closest(".an-seg button");
-          if (sg) { try { localStorage.setItem(AN_N_KEY, sg.dataset.n); } catch(_){} renderAnalysis(host, y, m, groups); return; }
-          var chip = e.target.closest && e.target.closest(".an-chip");
-          if (chip && !chip.querySelector("input")) {
-            var gname = chip.dataset.bg, cur0 = bg[gname] || 0;
-            chip.innerHTML = '<input type="text" inputmode="decimal" class="an-inp" value="' + (cur0 ? cur0 : "") + '" placeholder="5m">';
-            var inp = chip.querySelector("input"), done = false;
-            function commit(save){ if (done) return; done = true; if (save) { var o = anBudget(), v = parseAmt(inp.value); v ? (o[gname] = v) : delete o[gname]; anSaveBudget(o); } renderAnalysis(host, y, m, groups); }
-            inp.addEventListener("keydown", function(ev){ ev.key === "Enter" ? commit(true) : ev.key === "Escape" && commit(false); });
-            inp.addEventListener("blur", function(){ commit(true); });
-            inp.focus(); inp.select();
-          }
+          if (sg) { try { localStorage.setItem(AN_N_KEY, sg.dataset.n); } catch(_){} renderAnalysis(host, y, m, groups); }
         };
       }
 
@@ -955,7 +926,7 @@
 
         if (!container && chartWrapper) {container = chartWrapper;}
         const width = container.clientWidth || 320;
-        const height = 90;const paddingX = 0;const paddingTop = 0;const paddingBottom = 0;const maxVal = Math.max(...currentValues, ...baselineValues, 1);
+        const height = 90;const paddingX = 0;const paddingTop = 0;const paddingBottom = 0;const maxVal = Math.max(...currentValues, ...baselineValues.map(v => v == null ? 0 : v), 1);
         const rect = container.getBoundingClientRect();
 
         container.setAttribute('width', width);
@@ -974,7 +945,7 @@
         }
         function getX(i,total){return total<=1?width/2:paddingX+i/(total-1)*(width-2*paddingX)}
         function getY(val){const usableHeight=height-paddingTop-paddingBottom;return height-paddingBottom-val/maxVal*usableHeight}
-        function createSmoothPath(values){if(!values||0===values.length)return"";let d=`M ${getX(0,values.length)},${getY(values[0])}`;for(let i=0;i<values.length-1;i++){const x1=getX(i+1,values.length),y1=getY(values[i+1]);d+=` L ${x1},${y1}`}return d}
+        function createSmoothPath(values){if(!values||0===values.length)return"";let d="";for(let i=0;i<values.length;i++){if(null==values[i])continue;d+=(d?" L ":"M ")+`${getX(i,values.length)},${getY(values[i])}`}return d}
         
         const currentPathD=createSmoothPath(currentValues),baselinePathD=createSmoothPath(baselineValues),lastIdx=currentValues.length-1,lastX=getX(lastIdx,currentValues.length),lastY=getY(currentValues[lastIdx]),firstX=getX(0,currentValues.length),areaPathD=`${currentPathD} L ${lastX},${height-paddingBottom} L ${firstX},${height-paddingBottom} Z`,xCoords=currentValues.map((_,i)=>getX(i,currentValues.length));
 
@@ -997,6 +968,17 @@
         const highestBadgeX = highestIdx === 0 ? highestX + 8 : highestX - 25;
         const currentBadgeX = currentIdx === currentValues.length - 1 ? currentX - 58 : currentX - 25;
         const badgeW=54,badgeH=18,padSide=4,padTop=Math.max(4,paddingTop-22),padBottom=height-paddingBottom-18-4;function clampX(x){return Math.max(4,Math.min(width-54-4,x))}function clampY(y){return Math.max(padTop,Math.min(padBottom,y))}function isOverlap(ax,ay,bx,by,gapX=6,gapY=4){return!(ax+54+gapX<bx||bx+54+gapX<ax||ay+18+gapY<by||by+18+gapY<ay)}let finalHighestX=clampX(highestBadgeX??highestX-27),finalHighestY=clampY(highestY-18-8),finalCurrentX=clampX(currentBadgeX??currentX-27),finalCurrentY=clampY(currentY-18-8);if(isOverlap(finalHighestX,finalHighestY,finalCurrentX,finalCurrentY)){const belowY=clampY(currentY+10);if(isOverlap(finalHighestX,finalHighestY,finalCurrentX,belowY)){const shiftRightX=clampX(finalHighestX+54+6),shiftLeftX=clampX(finalHighestX-54-6);finalCurrentX=Math.abs(shiftRightX-(currentX-27))<=Math.abs(shiftLeftX-(currentX-27))?shiftRightX:shiftLeftX}else finalCurrentY=belowY}
+        let xTickHtml = "";
+        {
+          const nT = chartLabels.length, many = nT > 12, maxL = width < 420 ? 5 : 8, picks = [];
+          if (!many) for (let i = 0; i < nT; i++) picks.push(i);
+          else {
+            const step = Math.max(1, Math.ceil((nT - 1) / (maxL - 1)));
+            for (let i = 0; i < nT; i += step) picks.push(i);
+            if (picks[picks.length - 1] !== nT - 1) { if ((nT - 1) - picks[picks.length - 1] < step * 0.6) picks[picks.length - 1] = nT - 1; else picks.push(nT - 1); }
+          }
+          xTickHtml = picks.map(i => { const lx = nT <= 1 ? 50 : i / (nT - 1) * 100, tr = i === 0 ? "0" : i === nT - 1 ? "-100%" : "-50%", txt = many ? (rawLabels[i] || chartLabels[i]) : chartLabels[i]; return `<span style="position:absolute;left:${lx}%;transform:translateX(${tr});font-size:11px;color:#8e90a6;font-family:'DM Sans',sans-serif;white-space:nowrap">${txt}</span>`; }).join("");
+        }
         let trendHtml = "", lowHtml = "";
         {
           const nLast = currentValues.length - 1, nowD = new Date(), nowL = String(nowD.getMonth() + 1).padStart(2, "0") + "/" + String(nowD.getFullYear()).slice(-2);
@@ -1067,13 +1049,13 @@
                 <span style="width: 6px; height: 6px; border-radius: 50%; background: #ff528e; display: inline-block;"></span>
                 <span id="svgTooltipCurr"></span>
             </div>
-            <div id="svgTooltipBaseRow" style="display: flex; align-items: center; gap: 6px; font-size: 10px; color: #777; margin-top: 1px;">
+            <div id="svgTooltipBaseRow" style="display: none; align-items: center; gap: 6px; font-size: 10px; color: #777; margin-top: 1px;">
                 <span style="width: 6px; height: 6px; border-radius: 50%; background: #8e90a6; display: inline-block;"></span>
                 <span id="svgTooltipBase"></span>
             </div>
             </div>
-            <div style="display: flex; justify-content: space-between; position: absolute; bottom: 5px; left: ${paddingX}px; right: ${paddingX}px; pointer-events: none;">
-            ${chartLabels.map(lbl => `<span style="font-size: 11px; color: #8e90a6; font-family: 'DM Sans', sans-serif;">${lbl}</span>`).join('')}
+            <div style="position: absolute; bottom: 5px; left: ${paddingX}px; right: ${paddingX}px; height: 14px; pointer-events: none;">
+            ${xTickHtml}
             </div>
         </div>
         `;
@@ -1098,7 +1080,7 @@
         }
 
         const wrap=document.getElementById("svgChartWrap"),hoverLine=document.getElementById("svgHoverLine"),activeBaseCircle=document.getElementById("svgActiveBaseCircle"),tooltip=document.getElementById("svgTooltip"),tooltipTitle=document.getElementById("svgTooltipTitle"),tooltipCurr=document.getElementById("svgTooltipCurr"),tooltipBase=document.getElementById("svgTooltipBase"),highestBadge=document.getElementById("svgHighestBadge"),currentBadge=document.getElementById("svgCurrentBadge");
-        function handleMove(e){const rect=wrap.getBoundingClientRect(),mouseX=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;let nearestIdx=0,minDistance=Math.abs(mouseX-xCoords[0]);for(let i=1;i<xCoords.length;i++){const dist=Math.abs(mouseX-xCoords[i]);dist<minDistance&&(minDistance=dist,nearestIdx=i)}const targetX=xCoords[nearestIdx],targetYCurr=getY(currentValues[nearestIdx]),targetYBase=getY(baselineValues[nearestIdx]),currVal=currentValues[nearestIdx],baseVal=baselineValues[nearestIdx];hoverLine.setAttribute("x1",targetX),hoverLine.setAttribute("x2",targetX),hoverLine.style.display="block",activeBaseCircle.setAttribute("cx",targetX),activeBaseCircle.setAttribute("cy",targetYBase),activeBaseCircle.style.display="block",tooltipTitle.innerText=rawLabels[nearestIdx]||chartLabels[nearestIdx]||"",tooltipCurr.innerText=`Current: ${formatValue(currVal)}`,tooltipBase.innerText=`Baseline: ${formatValue(baseVal)}`,tooltip.style.display="block";let clampX=Math.max(45,Math.min(targetX,rect.width-45));const highestPointY=Math.min(targetYCurr,targetYBase);tooltip.style.left=clampX+"px",tooltip.style.top=Math.max(highestPointY-8,35)+"px",highestBadge&&(highestBadge.style.opacity=nearestIdx===highestIdx?"1":"0.2"),currentBadge&&(currentBadge.style.opacity=nearestIdx===currentIdx?"1":"0.2")}function handleLeave(){hoverLine&&(hoverLine.style.display="none"),activeBaseCircle&&(activeBaseCircle.style.display="none"),tooltip&&(tooltip.style.display="none"),highestBadge&&(highestBadge.style.opacity="1"),currentBadge&&(currentBadge.style.opacity="1")}
+        function handleMove(e){const rect=wrap.getBoundingClientRect(),mouseX=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;let nearestIdx=0,minDistance=Math.abs(mouseX-xCoords[0]);for(let i=1;i<xCoords.length;i++){const dist=Math.abs(mouseX-xCoords[i]);dist<minDistance&&(minDistance=dist,nearestIdx=i)}const targetX=xCoords[nearestIdx],targetYCurr=getY(currentValues[nearestIdx]),targetYBase=getY(baselineValues[nearestIdx]),currVal=currentValues[nearestIdx],baseVal=baselineValues[nearestIdx];hoverLine.setAttribute("x1",targetX),hoverLine.setAttribute("x2",targetX),hoverLine.style.display="block",activeBaseCircle.setAttribute("cx",targetX),activeBaseCircle.setAttribute("cy",targetYBase),activeBaseCircle.style.display="none",tooltipTitle.innerText=rawLabels[nearestIdx]||chartLabels[nearestIdx]||"",tooltipCurr.innerText=`Current: ${formatValue(currVal)}`,tooltipBase.innerText=`Baseline: ${formatValue(baseVal)}`,tooltip.style.display="block";let clampX=Math.max(45,Math.min(targetX,rect.width-45));const highestPointY=Math.min(targetYCurr,targetYBase);tooltip.style.left=clampX+"px",tooltip.style.top=Math.max(highestPointY-8,35)+"px",highestBadge&&(highestBadge.style.opacity=nearestIdx===highestIdx?"1":"0.2"),currentBadge&&(currentBadge.style.opacity=nearestIdx===currentIdx?"1":"0.2")}function handleLeave(){hoverLine&&(hoverLine.style.display="none"),activeBaseCircle&&(activeBaseCircle.style.display="none"),tooltip&&(tooltip.style.display="none"),highestBadge&&(highestBadge.style.opacity="1"),currentBadge&&(currentBadge.style.opacity="1")}
         
         wrap.addEventListener("mousemove",handleMove);
         wrap.addEventListener("mouseleave",handleLeave);
@@ -1115,22 +1097,22 @@
         var baselineFullYear = currentFullYear - 1;
         var baselineYearSuffix = String(baselineFullYear).slice(-2);
 
-        for(var baselineValues=[],j=0;j<rawLabels.length;j++){var label=rawLabels[j],valBaseline=0;if(label&&-1!==label.indexOf("/"))for(var monthStr=label.split("/")[0].trim(),targetBaselineLabel=monthStr+"/"+baselineYearSuffix,k=0;k<sheetData.length;k++){var rowLabel=sheetData[k][0]?String(sheetData[k][0]).trim():"";if(rowLabel===targetBaselineLabel){var rawBaselineVal=Number(sheetData[k][selectedColIdx]);valBaseline=isNaN(rawBaselineVal)?0:Math.abs(rawBaselineVal);break}}baselineValues.push(valBaseline)}
+        for(var baselineValues=[],j=0;j<rawLabels.length;j++){var label=rawLabels[j],valBaseline=null;if(label&&-1!==label.indexOf("/"))for(var lp=label.split("/"),monthStr=lp[0].trim(),yy=parseInt(lp[1],10),targetBaselineLabel=monthStr+"/"+String((isNaN(yy)?parseInt(baselineYearSuffix,10)+1:yy)-1).padStart(2,"0"),k=0;k<sheetData.length;k++){var rowLabel=sheetData[k][0]?String(sheetData[k][0]).trim():"";if(rowLabel===targetBaselineLabel){var rawBaselineVal=Number(sheetData[k][selectedColIdx]);valBaseline=isNaN(rawBaselineVal)?null:Math.abs(rawBaselineVal);break}}baselineValues.push(valBaseline)}
 
         for(var formattedChartLabels=[],l=0;l<rawLabels.length;l++){var lbl=rawLabels[l];if(-1!==lbl.indexOf("/")){var parts=lbl.split("/"),monthNum=parseInt(parts[0].trim(),10);if(1===monthNum||0===l)formattedChartLabels.push(lbl);else{var mStr=String(monthNum);formattedChartLabels.push(1===mStr.length?"0"+mStr:mStr)}}else formattedChartLabels.push(lbl)}
 
         var totalCurr = 0; for (var c = 0; c < currentValues.length; c++) totalCurr += currentValues[c];
         var avgCurr = currentValues.length > 0 ? totalCurr / currentValues.length : 0;
 
-        var totalBaseline = 0; for (var b = 0; b < baselineValues.length; b++) totalBaseline += baselineValues[b];
-        var avgBaseline = baselineValues.length > 0 ? totalBaseline / baselineValues.length : 0;
+        var totalBaseline = 0, nBaseline = 0; for (var b = 0; b < baselineValues.length; b++) if (baselineValues[b] != null) { totalBaseline += baselineValues[b]; nBaseline++; }
+        var avgBaseline = nBaseline > 0 ? totalBaseline / nBaseline : 0;
 
         var currEl = document.getElementById('currPeriodVal'); var prevEl = document.getElementById('prevPeriodVal');
-        if(currEl&&(currEl.innerHTML=formatCurrencyResponsive(avgCurr)),prevEl&&(prevEl.innerHTML=formatCurrencyResponsive(avgBaseline)),rawLabels.length>0){var currSub=document.getElementById("currPeriodSub"),prevSub=document.getElementById("prevPeriodSub");currSub&&(currSub.innerText=rawLabels[rawLabels.length-1]||"For Now"),prevSub&&(prevSub.innerText="Same Period "+baselineFullYear)}
+        if(currEl&&(currEl.innerHTML=formatCurrencyResponsive(avgCurr)),prevEl&&(prevEl.innerHTML=formatCurrencyResponsive(avgBaseline)),rawLabels.length>0){var currSub=document.getElementById("currPeriodSub"),prevSub=document.getElementById("prevPeriodSub");currSub&&(currSub.innerText=rawLabels[rawLabels.length-1]||"For Now"),prevSub&&(prevSub.innerText="Same months, year before")}
 
 
         var prevLabelEl = document.getElementById("prevPeriodLabel");
-        if (prevLabelEl) prevLabelEl.innerText = baselineFullYear + " Avg Baseline";
+        if (prevLabelEl) prevLabelEl.innerText = "Year-before Avg";
 
         requestAnimationFrame(function() {
         renderSVGLineChart(formattedChartLabels, rawLabels, currentValues, baselineValues);
