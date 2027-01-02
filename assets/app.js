@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.37";
+      const APP_VERSION = "v2.38";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -1181,6 +1181,7 @@
               } 
           }
 
+          try { if (typeof loadCatListForMonth === "function") loadCatListForMonth(); } catch (e1) {}
           document.getElementById("det-msg").style.display = "none";
           
           var row = rows[11];
