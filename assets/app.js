@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.32";
+      const APP_VERSION = "v2.33";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -156,7 +156,7 @@
       '<span style="font-size: 14px; font-weight: 600; color: rgb(var(--k-255-255-255)); line-height: 1;">' + dayNumber + '</span>' +
       '<span style="font-size: 10px; color: rgba(var(--k-255-255-255),0.6); line-height: 1; margin-top: 2px;">（' + weekday + '）</span>';
     function updateCountdown(){var el=document.getElementById("countdown-text");if(el){var targetDate=new Date("2028-12-31T00:00:00"),now=new Date;if(targetDate<=now)el.textContent="";else{var diff=diffYMD(now,targetDate),partsTC=[];diff.years>0&&partsTC.push(diff.years+(1===diff.years?" year":" years")),diff.months>0&&partsTC.push(diff.months+(1===diff.months?" month":" months")),window.innerWidth>400&&window.innerWidth<=1024&&partsTC.push(diff.days+(1===diff.days?" day":" days")),el.textContent=partsTC.join(" ")+" left"}}}
-    function loadBalanceHistoryTC(){Promise.all([fetch(TOP_CHART_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}),fetch(DEBT_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}),fetch(GOAL_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()})]).then(function(results){var balanceText=results[0],debtText=results[1],goalText=results[2],rows=balanceText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart),excluded={};rows.forEach(function(cols){var v=(cols[8]||"").trim();v&&(excluded[v.toLowerCase()]=!0)});var maxDate=new Date(2026,1,1);rows.forEach(function(cols){var dateStr=cols[10]||"";if(dateStr){var d=parseSheetDateTopChart(dateStr);d&&d>maxDate&&(maxDate=new Date(d))}var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);qd&&qd>maxDate&&(maxDate=new Date(qd))}});for(var investStartMonth=new Date(2026,2,1),endMonth=new Date(maxDate.getFullYear(),maxDate.getMonth(),1),investKeys=[],monthObjs={},curr=new Date(investStartMonth);curr<=endMonth;){var k=curr.getFullYear()+"-"+curr.getMonth();investKeys.push(k),monthObjs[k]=new Date(curr),curr.setMonth(curr.getMonth()+1)}var balanceStartMonth=new Date(2026,4,1),balanceKeys=investKeys.filter(function(k){return monthObjs[k]>=balanceStartMonth}),byMonth={};investKeys.forEach(function(k){byMonth[k]=0}),rows.forEach(function(cols){var dateStr=cols[10]||"",group=(cols[11]||"").trim(),amt=parseAmtTopChart(cols[12]||"");if(dateStr){var d=parseSheetDateTopChart(dateStr);if(d&&!(isNaN(amt)||group&&excluded[group.toLowerCase()])){var key=d.getFullYear()+"-"+d.getMonth();void 0!==byMonth[key]&&(byMonth[key]+=amt)}}}),rows.forEach(function(cols){var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);if(qd){var key=qd.getFullYear()+"-"+qd.getMonth(),rAmt=parseAmtTopChart(cols[17]||"");isNaN(rAmt)||void 0!==byMonth[key]&&(byMonth[key]+=rAmt)}}});var byMonthSaving={},byMonthStock={},byMonthForex={},byMonthCrypto={},byMonthGold={},byMonthComp={},byMonthExpense={},byMonthIncome={};rows.forEach(function(cols){var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);if(qd){var key=qd.getFullYear()+"-"+qd.getMonth(),savingAmt=parseAmtTopChart(cols[24]||""),stockAmt=parseAmtTopChart(cols[25]||""),forexAmt=parseAmtTopChart(cols[26]||""),cryptoAmt=parseAmtTopChart(cols[27]||""),goldAmt=parseAmtTopChart(cols[28]||""),compAmt=parseAmtTopChart(cols[21]||""),rAmt=parseAmtTopChart(cols[17]||""),sAmt=parseAmtTopChart(cols[18]||"");isNaN(savingAmt)||(byMonthSaving[key]=(byMonthSaving[key]||0)+savingAmt),isNaN(stockAmt)||(byMonthStock[key]=(byMonthStock[key]||0)+stockAmt),isNaN(forexAmt)||(byMonthForex[key]=(byMonthForex[key]||0)+forexAmt),isNaN(cryptoAmt)||(byMonthCrypto[key]=(byMonthCrypto[key]||0)+cryptoAmt),isNaN(goldAmt)||(byMonthGold[key]=(byMonthGold[key]||0)+goldAmt),isNaN(compAmt)||(byMonthComp[key]=(byMonthComp[key]||0)+compAmt),isNaN(rAmt)||(byMonthExpense[key]=(byMonthExpense[key]||0)+rAmt),isNaN(sAmt)||(byMonthIncome[key]=(byMonthIncome[key]||0)+sAmt)}}}),investSeries=investKeys&&investKeys.length?investKeys.map(function(k){var saving=byMonthSaving[k]||0,stock=byMonthStock[k]||0,forex=byMonthForex[k]||0,crypto=byMonthCrypto[k]||0,gold=byMonthGold[k]||0,comp=byMonthComp[k]||0;return{date:monthObjs[k],saving,stock,forex,crypto,gold,comp,total:saving+stock+forex+crypto+gold+comp}}):[];var running=0;fullSeries=balanceKeys.map(function(k){var mVal=byMonth[k]||0;return running+=mVal,{date:monthObjs[k],balance:running,delta:mVal}}),expenseSeries=balanceKeys.map(function(k){return{date:monthObjs[k],amount:Math.abs(byMonthExpense[k]||0)}}),lastExpenseIndex=-1;for(let i=expenseSeries.length-1;i>=0;i--)if(expenseSeries[i].amount>0){lastExpenseIndex=i;break}incomeSeries=balanceKeys.map(function(k){return{date:monthObjs[k],amount:Math.abs(byMonthIncome[k]||0)}});var debtRows=debtText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart);debtRows=debtRows.slice(1);var debtByMonth={};debtRows.forEach(function(cols){var m=cols[0].trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m){var month=parseInt(m[1],10),day=parseInt(m[2],10),year=parseInt(m[3],10),d=new Date(year,month-1,day);if(d){var key=d.getFullYear()+"-"+d.getMonth(),shinhan=parseAmtTopChart(cols[2]),sc=parseAmtTopChart(cols[1]);isNaN(shinhan)&&(shinhan=0),isNaN(sc)&&(sc=0),debtByMonth[key]={sc,shinhan}}}}),debtSeries=balanceKeys.map(function(k){var debt=debtByMonth[k]||{sc:0,shinhan:0};return{date:monthObjs[k],total:debt.shinhan+debt.sc,sc:debt.sc,shinhan:debt.shinhan}});var goalRows=goalText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart),b2raw=goalRows[1]?goalRows[1][1]:"",b3raw=goalRows[2]?goalRows[2][1]:"",b2val=parseAmtTopChart(b2raw||""),b3val=parseAmtTopChart(b3raw||"");isNaN(b2val)&&(b2val=0),isNaN(b3val)&&(b3val=0),monthlyExpenseGoal=b2val,goalTarget=12*monthlyExpenseGoal*15,document.getElementById("loading-msg-tc").style.display="none",document.getElementById("chart-wrap").style.display="block",renderChartTC("undefined"!=typeof currentRangeTC?currentRangeTC:"today")}).catch(function(err){document.getElementById("loading-msg-tc").textContent="Error: "+err.message})}
+    function loadBalanceHistoryTC(){Promise.all([fetch(TOP_CHART_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}),fetch(DEBT_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}),fetch(GOAL_CSV_URL+"&t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()})]).then(function(results){var balanceText=results[0],debtText=results[1],goalText=results[2],rows=balanceText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart),excluded={};rows.forEach(function(cols){var v=(cols[8]||"").trim();v&&(excluded[v.toLowerCase()]=!0)});var maxDate=new Date(2026,1,1);rows.forEach(function(cols){var dateStr=cols[10]||"";if(dateStr){var d=parseSheetDateTopChart(dateStr);d&&d>maxDate&&(maxDate=new Date(d))}var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);qd&&qd>maxDate&&(maxDate=new Date(qd))}});for(var investStartMonth=new Date(2026,2,1),endMonth=new Date(maxDate.getFullYear(),maxDate.getMonth(),1),investKeys=[],monthObjs={},curr=new Date(investStartMonth);curr<=endMonth;){var k=curr.getFullYear()+"-"+curr.getMonth();investKeys.push(k),monthObjs[k]=new Date(curr),curr.setMonth(curr.getMonth()+1)}var balanceStartMonth=new Date(2026,4,1),balanceKeys=investKeys.filter(function(k){return monthObjs[k]>=balanceStartMonth}),byMonth={};investKeys.forEach(function(k){byMonth[k]=0}),rows.forEach(function(cols){var dateStr=cols[10]||"",group=(cols[11]||"").trim(),amt=parseAmtTopChart(cols[12]||"");if(dateStr){var d=parseSheetDateTopChart(dateStr);if(d&&!(isNaN(amt)||group&&excluded[group.toLowerCase()])){var key=d.getFullYear()+"-"+d.getMonth();void 0!==byMonth[key]&&(byMonth[key]+=amt)}}}),rows.forEach(function(cols){var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);if(qd){var key=qd.getFullYear()+"-"+qd.getMonth(),rAmt=parseAmtTopChart(cols[17]||"");isNaN(rAmt)||void 0!==byMonth[key]&&(byMonth[key]+=rAmt)}}});var byMonthSaving={},byMonthStock={},byMonthForex={},byMonthCrypto={},byMonthGold={},byMonthComp={},byMonthExpense={},byMonthIncome={};rows.forEach(function(cols){var qStr=cols[16]||"";if(qStr){var qd=parseMonthYear(qStr);if(qd){var key=qd.getFullYear()+"-"+qd.getMonth(),savingAmt=parseAmtTopChart(cols[24]||""),stockAmt=parseAmtTopChart(cols[25]||""),forexAmt=parseAmtTopChart(cols[26]||""),cryptoAmt=parseAmtTopChart(cols[27]||""),goldAmt=parseAmtTopChart(cols[28]||""),compAmt=parseAmtTopChart(cols[21]||""),rAmt=parseAmtTopChart(cols[17]||""),sAmt=parseAmtTopChart(cols[18]||"");isNaN(savingAmt)||(byMonthSaving[key]=(byMonthSaving[key]||0)+savingAmt),isNaN(stockAmt)||(byMonthStock[key]=(byMonthStock[key]||0)+stockAmt),isNaN(forexAmt)||(byMonthForex[key]=(byMonthForex[key]||0)+forexAmt),isNaN(cryptoAmt)||(byMonthCrypto[key]=(byMonthCrypto[key]||0)+cryptoAmt),isNaN(goldAmt)||(byMonthGold[key]=(byMonthGold[key]||0)+goldAmt),isNaN(compAmt)||(byMonthComp[key]=(byMonthComp[key]||0)+compAmt),isNaN(rAmt)||(byMonthExpense[key]=(byMonthExpense[key]||0)+rAmt),isNaN(sAmt)||(byMonthIncome[key]=(byMonthIncome[key]||0)+sAmt)}}}),investSeries=investKeys&&investKeys.length?investKeys.map(function(k){var saving=byMonthSaving[k]||0,stock=byMonthStock[k]||0,forex=byMonthForex[k]||0,crypto=byMonthCrypto[k]||0,gold=byMonthGold[k]||0,comp=byMonthComp[k]||0;return{date:monthObjs[k],saving,stock,forex,crypto,gold,comp,total:saving+stock+forex+crypto+gold+comp}}):[];var running=0;fullSeries=balanceKeys.map(function(k){var mVal=byMonth[k]||0;return running+=mVal,{date:monthObjs[k],balance:running,delta:mVal}}),expenseSeries=balanceKeys.map(function(k){return{date:monthObjs[k],amount:Math.abs(byMonthExpense[k]||0)}}),lastExpenseIndex=-1;for(let i=expenseSeries.length-1;i>=0;i--)if(expenseSeries[i].amount>0){lastExpenseIndex=i;break}incomeSeries=balanceKeys.map(function(k){return{date:monthObjs[k],amount:Math.abs(byMonthIncome[k]||0)}});var debtRows=debtText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart);debtRows=debtRows.slice(1);var debtByMonth={};debtRows.forEach(function(cols){var m=cols[0].trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m){var month=parseInt(m[1],10),day=parseInt(m[2],10),year=parseInt(m[3],10),d=new Date(year,month-1,day);if(d){var key=d.getFullYear()+"-"+d.getMonth(),shinhan=parseAmtTopChart(cols[2]),sc=parseAmtTopChart(cols[1]);isNaN(shinhan)&&(shinhan=0),isNaN(sc)&&(sc=0),debtByMonth[key]={sc,shinhan}}}}),debtSeries=balanceKeys.map(function(k){var debt=debtByMonth[k]||{sc:0,shinhan:0};return{date:monthObjs[k],total:debt.shinhan+debt.sc,sc:debt.sc,shinhan:debt.shinhan}});var goalRows=goalText.split("\n").filter(function(l){return l.trim()}).map(csvRowTopChart),b2raw=goalRows[1]?goalRows[1][1]:"",b3raw=goalRows[2]?goalRows[2][1]:"",b2val=parseAmtTopChart(b2raw||""),b3val=parseAmtTopChart(b3raw||"");isNaN(b2val)&&(b2val=0),isNaN(b3val)&&(b3val=0),monthlyExpenseGoal=b2val,goalTarget=window.__goalCalc(),document.getElementById("loading-msg-tc").style.display="none",document.getElementById("chart-wrap").style.display="block",renderChartTC("undefined"!=typeof currentRangeTC?currentRangeTC:"today")}).catch(function(err){document.getElementById("loading-msg-tc").textContent="Error: "+err.message})}
     /* ══ RANGE FILTERING (by month-count, since points are now one-per-month) ══ */
     var RANGE_MONTHS = { "-2y": -24,"-1y": -12,"-6m": -6,"-3m": -3,"today": 0,"+3m":3, "+6m":6, "+1y":12, "+2y":24, "max":null };
     var RANGE_LABELS = { "-2y":"2 years","-1y":"1 year","-6m":"6 months","-3m":"3 months","+3m":"3 months", "+6m":"6 months", "+1y":"1 year", "+2y":"2 years", "max":"all time" };
@@ -640,7 +640,7 @@
 
       mains.forEach(function (m, i) {
         var mn = m.name.toLowerCase();
-        if (["food", "shop", "travel", "bill", "insurance"].some((k) => mn.includes(k))) {
+        if (["food"].some((k) => mn.includes(k))) {
           var gid = "cm" + i, mRow = document.querySelector(".main-row[data-id='" + gid + "']");
           if (mRow) {
             mRow.dataset.open = "1";
@@ -705,28 +705,41 @@
         for (var k = 5; k >= 0; k--) { var d = new Date(y, m - k, 1); cols.push({ y: d.getFullYear(), m: d.getMonth(), row: findSheetRowForMonth(d.getFullYear(), d.getMonth()) }); }
         var html = '<div class="dv-scroll"><table class="dv-table"><thead><tr><th class="dv-first">Category</th>' + cols.map(function(c){ return "<th>" + MONTH_ABBR[c.m] + "<small>'" + String(c.y).slice(-2) + "</small></th>"; }).join("") + "</tr></thead><tbody>";
         var totals = cols.map(function(){ return 0; });
+        var gmax = 0; groups.forEach(function(g){ cols.forEach(function(c){ var v = groupVal(c.row, g); v > gmax && (gmax = v); }); });
+        function heat(v, mx){ if(!v || !mx) return ""; var t = Math.pow(Math.min(1, v / mx), .75), a = [20,184,166], b = [255,105,180], r = Math.round(a[0] + (b[0]-a[0]) * t), gg = Math.round(a[1] + (b[1]-a[1]) * t), bl = Math.round(a[2] + (b[2]-a[2]) * t); return ' style="background:rgba(' + r + ',' + gg + ',' + bl + ',' + (.08 + .42 * t).toFixed(2) + ')"'; }
         groups.forEach(function(g, gi){
           var vals = cols.map(function(c){ return groupVal(c.row, g); });
           if (!vals.some(function(v){ return v; })) return;
           vals.forEach(function(v, i){ totals[i] += v; });
           var mx = Math.max.apply(null, vals);
-          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '" title="' + esc(g.name) + '">' + esc(shortName(g.name)) + "</span></td>" + vals.map(function(v, i){ return '<td class="' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+          html += '<tr class="dv-main" data-g="' + gi + '"><td class="dv-first"><span class="dv-chev bi bi-chevron-right"></span>' + ico(g) + '<span class="dv-name" data-gi="' + gi + '" title="' + esc(g.name) + '">' + esc(shortName(g.name)) + "</span></td>" + vals.map(function(v, i){ return '<td class="dv-h ' + (v && v === mx && vals.length > 1 ? "dv-max" : "") + (i === vals.length - 1 ? " dv-cur" : "") + '"' + heat(v, gmax) + '>' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
           g.subs.forEach(function(sb){
             var sv = cols.map(function(c){ return val(c.row, sb.idx); });
             if (!sv.some(function(v){ return v; })) return;
-            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name" title="' + esc(sb.name) + '">' + esc(shortName(sb.name)) + "</span></td>" + sv.map(function(v, i){ return '<td class="' + (i === sv.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
+            var smx = Math.max.apply(null, g.subs.map(function(x){ return Math.max.apply(null, cols.map(function(c){ return val(c.row, x.idx); })); }));
+            html += '<tr class="dv-sub" data-g="' + gi + '"><td class="dv-first">' + ico(sb) + '<span class="dv-name" title="' + esc(sb.name) + '">' + esc(shortName(sb.name)) + "</span></td>" + sv.map(function(v, i){ return '<td class="dv-h ' + (i === sv.length - 1 ? "dv-cur" : "") + '"' + heat(v, smx) + '>' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr>";
           });
         });
         html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '">' + (v ? fmtK(v) : "\u2014") + "</td>"; }).join("") + "</tr></tbody></table></div>";
+        html += '<div class="dv-legend"><span>Low</span><i></i><span>High</span></div>';
         host.innerHTML = html;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
         var sc = host.querySelector(".dv-scroll"); sc && (sc.scrollLeft = sc.scrollWidth);
       }
 
+      var openSet = null;
+      function setRow(host, tr, open){
+        tr.classList.toggle("open", open);
+        var chev = tr.querySelector(".dv-chev"); chev && (chev.className = "dv-chev bi " + (open ? "bi-chevron-down" : "bi-chevron-right"));
+        host.querySelectorAll('tr.dv-sub[data-g="' + tr.dataset.g + '"]').forEach(function(s){ s.classList.toggle("show", open); });
+      }
       function bindExpand(host){
+        var mains = host.querySelectorAll("tr.dv-main");
+        if (!openSet) { openSet = {}; mains.forEach(function(tr){ var nm = (tr.querySelector(".dv-name") || {}).title || ""; /food/i.test(nm) && (openSet[nm] = 1); }); }
+        mains.forEach(function(tr){ var nm = (tr.querySelector(".dv-name") || {}).title || ""; openSet[nm] && setRow(host, tr, true); });
         host.querySelectorAll("tr.dv-main").forEach(function(tr){
           tr.addEventListener("click", function(){
-            var open = tr.classList.toggle("open");
+            var nm0 = (tr.querySelector(".dv-name") || {}).title || ""; var open = tr.classList.toggle("open"); open ? (openSet[nm0] = 1) : delete openSet[nm0];
             var chev = tr.querySelector(".dv-chev");
             chev && (chev.className = "dv-chev bi " + (open ? "bi-chevron-down" : "bi-chevron-right"));
             host.querySelectorAll('tr.dv-sub[data-g="' + tr.dataset.g + '"]').forEach(function(s){ s.classList.toggle("show", open); });
@@ -1155,7 +1168,7 @@
           for (var dr = 0; dr < mains.length; dr++) { 
               var dmn = mains[dr].name.toLowerCase(); 
               // Added "family" to the condition below
-              if (dmn.indexOf("food") >= 0 || dmn.indexOf("shop") >= 0 || dmn.indexOf("travel") >= 0 || dmn.indexOf("family") >= 0) { 
+              if (dmn.indexOf("food") >= 0) { 
                   var dgid = "g" + dr; 
                   var dRow = document.querySelector(".main-row[data-id='" + dgid + "']"); 
                   if (dRow) { 
@@ -10660,4 +10673,47 @@ outgoingPane.style.transform = 'translateX(100%)';
         if (!force && Date.now() - lastLoad < 120000) return;
         load().then(function (d) { draw(d); }).catch(function () { draw(state, true); });
     };
+})();
+
+;(function(){
+  var fireT = 0;
+  function src(){ try { return localStorage.getItem("goal_src") === "fire" ? "fire" : "exp"; } catch(e){ return "exp"; } }
+  window.__goalCalc = function(){
+    var exp = 12 * (typeof monthlyExpenseGoal !== "undefined" ? monthlyExpenseGoal : 0) * 15;
+    return (src() === "fire" && fireT > 0) ? fireT : exp;
+  };
+  function fmt(v){ return v > 0 ? (v / 1e9).toFixed(2) + "B" : "..."; }
+  function paint(){
+    var sw = document.getElementById("goal-src-sw"); if (!sw) return;
+    var f = src() === "fire";
+    sw.classList.toggle("on", f);
+    var l = document.getElementById("goal-src-lbl");
+    if (l) l.textContent = f ? "Goal: FIRE " + fmt(fireT) : "Goal: Expenses x15 " + fmt(12 * monthlyExpenseGoal * 15);
+  }
+  function apply(){
+    goalTarget = window.__goalCalc();
+    paint();
+    try { updateGoalRing(totalBalanceVND); renderChartTC(currentRangeTC); } catch(e){}
+  }
+  window.toggleGoalSrc = function(ev){
+    ev && ev.stopPropagation();
+    try { localStorage.setItem("goal_src", src() === "fire" ? "exp" : "fire"); } catch(e){}
+    apply();
+  };
+  function loadFire(){
+    fetch(FIRE_CSV_URL + "&t=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
+      var rows = t.split("\n"), v = 0;
+      for (var i = 0; i < rows.length; i++) {
+        if (/Invested Amt/i.test(rows[i])) {
+          var c = parseCSVLine(rows[i + 1] || "");
+          var n = parseMAmt(c[2]);
+          if (n > 0) v = n * 1e6;
+          break;
+        }
+      }
+      fireT = v;
+      if (src() === "fire" && typeof monthlyExpenseGoal !== "undefined" && monthlyExpenseGoal > 0) apply(); else paint();
+    }).catch(function(){});
+  }
+  document.addEventListener("DOMContentLoaded", function(){ paint(); loadFire(); setInterval(paint, 4000); });
 })();
