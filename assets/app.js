@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.65";
+      const APP_VERSION = "v2.66";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -844,10 +844,11 @@
               mn.innerHTML = [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + ' months</button>'; }).join("");
               mn.onclick = function(e){ var b = e.target.closest && e.target.closest("button"); b && setN(+b.dataset.n); };
               hh.appendChild(mn);
-              setTimeout(function(){ document.addEventListener("pointerdown", function cl(e){ if (!mn.contains(e.target)) { mn.remove(); } document.removeEventListener("pointerdown", cl, true); }, true); }, 0);
+              setTimeout(function(){ document.addEventListener("pointerdown", function cl(e){ if (!mn.contains(e.target) && !(sb.contains(e.target))) { mn.remove(); } document.removeEventListener("pointerdown", cl, true); }, true); }, 0);
             }
-            sb.onpointerdown = function(){ lp = false; tm = setTimeout(function(){ lp = true; openMenu(); }, 420); };
-            sb.onpointerup = sb.onpointerleave = sb.onpointercancel = function(e){ if (tm) { clearTimeout(tm); tm = null; if (e.type === "pointerup" && !lp) { var o = [3, 6, 12]; setN(o[(o.indexOf(N) + 1) % 3]); } } };
+            sb.onpointerdown = function(){ lp = false; tm && clearTimeout(tm); tm = setTimeout(function(){ tm = null; lp = true; openMenu(); }, 420); };
+            sb.onpointerup = function(){ if (tm) { clearTimeout(tm); tm = null; var o = [3, 6, 12]; setN(o[(o.indexOf(N) + 1) % 3]); } };
+            sb.onpointerleave = function(e){ if (e.pointerType === "mouse" && tm) { clearTimeout(tm); tm = null; } };
             sb.oncontextmenu = function(e){ e.preventDefault(); };
           }
           sf && (sf.innerHTML = fmtFull(curTot) + "<small>" + (fc ? "so far" : "total") + "</small>"); }
@@ -869,7 +870,7 @@
             else its.push({ name: g.name, icon: g.icon, fn: function(r){ return groupVal(r, g); } });
           });
           its.forEach(function(it){ it.avg = ms.reduce(function(a, q){ return a + it.fn(q.row); }, 0) / ms.length; });
-          var hi = ms.filter(function(q){ return q.t > avgM * 1.03; }).sort(function(a, b){ return b.t - a.t; });
+          var hi = ms.filter(function(q){ return q.t > avgM * 1.03; });
           var cnt = {};
           hi.forEach(function(q){
             q.causes = its.map(function(it){ return { name: it.name, icon: it.icon, d: it.fn(q.row) - it.avg }; }).filter(function(c){ return c.d >= 100000; }).sort(function(a, b){ return b.d - a.d; }).slice(0, 3);
