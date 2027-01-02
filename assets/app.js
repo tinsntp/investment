@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.59";
+      const APP_VERSION = "v2.60";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -834,11 +834,12 @@
         if (anomalies.length) ins.push({ i: "bi-exclamation-triangle-fill", c: "warn", t: anomalies.length + " unusual " + (anomalies.length > 1 ? "items" : "item") + " (2x average or more): " + anomalies.slice(0, 3).map(function(a){ return esc(a.name); }).join(", ") + "." });
 
         var h = '<div class="an-wrap">';
-        h += '<div class="an-head"><div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div><span class="an-note">vs average of ' + (valid.length || 0) + " previous " + (valid.length === 1 ? "month" : "months") + "</span></div>";
+        var segH = '<div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div>';
         h += '<div class="an-card an-hero"><div class="an-hero-r">' +
           '<div><small>' + (fc ? "forecast " : "") + 'vs last month</small>' + badge(cmpTot, prevTot) + "</div><div><small>" + (fc ? "forecast " : "") + 'vs average</small>' + badge(cmpTot, avgTot) + "</div>" +
           (fc ? '<div><small>Forecast (day ' + fc.day + "/" + fc.dim + ')</small><b class="an-fc">' + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
-        var shd = host.closest && host.closest(".an-sheet"); if (shd) { var hh = shd.querySelector(".an-sh-h"), sf = hh && hh.querySelector(".an-sofar"); if (hh && !sf) { sf = document.createElement("em"); sf.className = "an-sofar"; hh.insertBefore(sf, hh.querySelector(".an-x")); } sf && (sf.innerHTML = fmtFull(curTot) + "<small>" + (fc ? "so far" : "total") + "</small>"); }
+        var shd = host.closest && host.closest(".an-sheet"); if (shd) { var hh = shd.querySelector(".an-sh-h"), sf = hh && hh.querySelector(".an-sofar"); if (hh && !sf) { sf = document.createElement("em"); sf.className = "an-sofar"; hh.insertBefore(sf, hh.querySelector(".an-x")); } if (hh) { var sg0 = hh.querySelector(".an-seg"); sg0 && sg0.remove(); hh.insertBefore((function(){ var t = document.createElement("div"); t.innerHTML = segH; return t.firstChild; })(), hh.querySelector(".an-x")); hh.onclick = function(e){ var sg = e.target.closest && e.target.closest(".an-seg button"); if (sg) { try { localStorage.setItem(AN_N_KEY, sg.dataset.n); } catch(_){} renderAnalysis(host, y, m, groups); } }; }
+          sf && (sf.innerHTML = fmtFull(curTot) + "<small>" + (fc ? "so far" : "total") + "</small>"); }
         if (fc) { var fp2 = Math.round(fc.fixed / fc.total * 100); h += '<div class="an-split"><span style="width:' + fp2 + '%" class="fx"></span><span style="width:' + (100 - fp2) + '%" class="fl"></span></div><div class="an-split-l"><span><i class="fx"></i>Fixed ' + fmtK(fc.fixed) + '</span><span><i class="fl"></i>Flexible ' + fmtK(fc.flex) + "</span></div>"; }
         if (ins.length) h += '<div class="an-card"><div class="an-t">Insights</div>' + ins.map(function(x){ return '<div class="an-ins ' + x.c + '"><i class="bi ' + x.i + '"></i><span>' + x.t + "</span></div>"; }).join("") + "</div>";
 
