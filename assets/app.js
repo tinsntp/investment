@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.40";
+      const APP_VERSION = "v2.41";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -735,7 +735,7 @@
       }
       function bindExpand(host){
         var mains = host.querySelectorAll("tr.dv-main");
-        if (!openSet) { openSet = {}; mains.forEach(function(tr){ var nm = (tr.querySelector(".dv-name") || {}).title || ""; /food/i.test(nm) && (openSet[nm] = 1); }); }
+        if (!openSet) { openSet = {}; mains.forEach(function(tr){ var nm = (tr.querySelector(".dv-name") || {}).title || ""; /food|travel/i.test(nm) && (openSet[nm] = 1); }); }
         mains.forEach(function(tr){ var nm = (tr.querySelector(".dv-name") || {}).title || ""; openSet[nm] && setRow(host, tr, true); });
         host.querySelectorAll("tr.dv-main").forEach(function(tr){
           tr.addEventListener("click", function(){
@@ -767,6 +767,7 @@
         if (mode === "card") return;
         var open = /Collapse/i.test(exb.textContent || "");
         document.querySelectorAll("#det-alt-view tr.dv-main").forEach(function(tr){
+          var nmx = (tr.querySelector(".dv-name") || {}).title || ""; if (!openSet) openSet = {}; open ? (openSet[nmx] = 1) : delete openSet[nmx];
           tr.classList.toggle("open", open);
           var chev = tr.querySelector(".dv-chev"); chev && (chev.className = "dv-chev bi " + (open ? "bi-chevron-down" : "bi-chevron-right"));
           document.querySelectorAll('#det-alt-view tr.dv-sub[data-g="' + tr.dataset.g + '"]').forEach(function(sr){ sr.classList.toggle("show", open); });
