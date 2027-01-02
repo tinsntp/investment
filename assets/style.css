@@ -2559,3 +2559,7 @@ body.ptr-top #chart-wrap{touch-action:pan-x pinch-zoom}
 /* v2.43 keep the whole top area free for the pull gesture while the page is at the top */
 body.ptr-top #chart-wrap,body.ptr-top .app-header,body.ptr-top #hero-wrap{touch-action:pan-x pinch-zoom}
 html,body{overscroll-behavior-y:none}
+/* v2.47 selection bar: see-through + visible spinner */
+#actSelBar{background:rgba(30,41,59,.68)!important;-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+#actSelBar.busy::before{box-sizing:border-box!important;border-style:solid!important;border-width:2.5px!important;border-color:rgba(255,255,255,.28)!important;border-top-color:#14b8a6!important;animation:asspin .8s linear infinite!important}
+@keyframes asspin{to{transform:rotate(360deg)}}
