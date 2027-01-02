@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.58";
+      const APP_VERSION = "v2.59";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -835,19 +835,57 @@
 
         var h = '<div class="an-wrap">';
         h += '<div class="an-head"><div class="an-seg">' + [3, 6, 12].map(function(n){ return '<button type="button" data-n="' + n + '" class="' + (n === N ? "on" : "") + '">' + n + "M</button>"; }).join("") + '</div><span class="an-note">vs average of ' + (valid.length || 0) + " previous " + (valid.length === 1 ? "month" : "months") + "</span></div>";
-        h += '<div class="an-card an-hero"><div class="an-hero-l"><small>' + MONTH_ABBR[m] + " '" + String(y).slice(-2) + (fc ? " spending so far" : " spending") + '</small><b>' + fmtFull(curTot) + '</b></div><div class="an-hero-r">' +
+        h += '<div class="an-card an-hero"><div class="an-hero-r">' +
           '<div><small>' + (fc ? "forecast " : "") + 'vs last month</small>' + badge(cmpTot, prevTot) + "</div><div><small>" + (fc ? "forecast " : "") + 'vs average</small>' + badge(cmpTot, avgTot) + "</div>" +
           (fc ? '<div><small>Forecast (day ' + fc.day + "/" + fc.dim + ')</small><b class="an-fc">' + fmtK(fc.total) + "</b></div>" : "") + "</div></div>";
+        var shd = host.closest && host.closest(".an-sheet"); if (shd) { var hh = shd.querySelector(".an-sh-h"), sf = hh && hh.querySelector(".an-sofar"); if (hh && !sf) { sf = document.createElement("em"); sf.className = "an-sofar"; hh.insertBefore(sf, hh.querySelector(".an-x")); } sf && (sf.innerHTML = fmtFull(curTot) + "<small>" + (fc ? "so far" : "total") + "</small>"); }
         if (fc) { var fp2 = Math.round(fc.fixed / fc.total * 100); h += '<div class="an-split"><span style="width:' + fp2 + '%" class="fx"></span><span style="width:' + (100 - fp2) + '%" class="fl"></span></div><div class="an-split-l"><span><i class="fx"></i>Fixed ' + fmtK(fc.fixed) + '</span><span><i class="fl"></i>Flexible ' + fmtK(fc.flex) + "</span></div>"; }
         if (ins.length) h += '<div class="an-card"><div class="an-t">Insights</div>' + ins.map(function(x){ return '<div class="an-ins ' + x.c + '"><i class="bi ' + x.i + '"></i><span>' + x.t + "</span></div>"; }).join("") + "</div>";
 
         function row(x, cls, badgeHtml){
-          var sub = esc(shortName(x.parent)) + " \u00b7 " + (fc ? "so far " + fmtK(x.cur) + " \u2192 proj " + fmtK(x.cmp) : "now " + fmtK(x.cur)) + " \u00b7 avg " + fmtK(x.avg) + (x.peak ? " \u00b7 peak " + fmtK(x.peak) : "");
-          return '<div class="an-row2"><div class="an-n">' + ico(x) + '<div class="an-nn"><b title="' + esc(x.name) + '">' + esc(x.name) + "</b><small>" + sub + '</small></div></div><div class="an-r"><div class="an-v an-' + cls + '">' + (x.diff > 0 ? "+" : "\u2212") + fmtK(Math.abs(x.diff)) + "</div>" + badgeHtml + "</div></div>";
+          var chips = '<span class="an-c par">' + esc(shortName(x.parent)) + '</span><span class="an-c pj">' + (fc ? "proj " : "now ") + fmtK(fc ? x.cmp : x.cur) + '</span><span class="an-c av">avg ' + fmtK(x.avg) + '</span>' + (x.peak ? '<span class="an-c pk">peak ' + fmtK(x.peak) + '</span>' : "");
+          return '<div class="an-row2"><div class="an-n">' + ico(x) + '<div class="an-nn"><b title="' + esc(x.name) + '">' + esc(x.name) + '</b><div class="an-chips">' + chips + '</div></div></div><div class="an-r"><div class="an-v an-' + cls + '">' + (x.diff > 0 ? "+" : "\u2212") + fmtK(Math.abs(x.diff)) + "</div>" + badgeHtml + "</div></div>";
         }
         function list(arr, cls){ return arr.length ? arr.map(function(x){ return row(x, cls, badge(x.cmp, x.avg)); }).join("") : '<div class="an-none">None</div>'; }
         h += '<div class="an-card"><div class="an-t">Top changes<span class="an-note">' + (fc ? "projected month-end" : "this month") + " vs " + N + "M average</span></div><div class=\"an-sub\">Rising</div>" + list(ups, "up") + '<div class="an-sub">Falling</div>' + list(downs, "down") + "</div>";
         h += '<div class="an-card"><div class="an-t">Unusual spending<span class="an-note">2x average or more, and at least +300K</span></div>' + (anomalies.length ? anomalies.map(function(x){ return row(x, "up", '<span class="an-b up">' + (x.avg ? "x" + (x.cmp / x.avg).toFixed(1) : "new") + "</span>"); }).join("") : '<div class="an-none">Nothing unusual this month</div>') + "</div>";
+        var mAbove = (function(){
+          var ms = [], base = new Date(y, m, 1);
+          for (var k = 0; k < 12; k++) {
+            var d = new Date(base.getFullYear(), base.getMonth() - k, 1), r = findSheetRowForMonth(d.getFullYear(), d.getMonth());
+            if (k === 0 && isNow) continue;
+            if (r && tot(r) > 0) ms.push({ y: d.getFullYear(), m: d.getMonth(), row: r, t: tot(r) });
+          }
+          if (ms.length < 3) return null;
+          var avgM = ms.reduce(function(a, b){ return a + b.t; }, 0) / ms.length;
+          var its = [];
+          groups.forEach(function(g){
+            var subs = g.subs.filter(function(sb){ return ms.some(function(q){ return val(q.row, sb.idx); }); });
+            if (subs.length) subs.forEach(function(sb){ its.push({ name: sb.name, icon: sb.icon, fn: function(r){ return val(r, sb.idx); } }); });
+            else its.push({ name: g.name, icon: g.icon, fn: function(r){ return groupVal(r, g); } });
+          });
+          its.forEach(function(it){ it.avg = ms.reduce(function(a, q){ return a + it.fn(q.row); }, 0) / ms.length; });
+          var hi = ms.filter(function(q){ return q.t > avgM * 1.03; }).sort(function(a, b){ return b.t - a.t; });
+          var cnt = {};
+          hi.forEach(function(q){
+            q.causes = its.map(function(it){ return { name: it.name, d: it.fn(q.row) - it.avg }; }).filter(function(c){ return c.d >= 100000; }).sort(function(a, b){ return b.d - a.d; }).slice(0, 3);
+            q.causes.forEach(function(c){ cnt[c.name] = (cnt[c.name] || 0) + 1; });
+          });
+          var top = Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; })[0];
+          return { ms: ms, avg: avgM, hi: hi, top: top, topN: top ? cnt[top] : 0 };
+        })();
+        if (mAbove) {
+          h += '<div class="an-card"><div class="an-t">Months above average<span class="an-note">last ' + mAbove.ms.length + ' months \u00b7 avg ' + fmtK(mAbove.avg) + '</span></div>';
+          if (mAbove.hi.length) {
+            h += '<div class="an-sum">' + mAbove.hi.length + ' of ' + mAbove.ms.length + ' months were above average' + (mAbove.top && mAbove.topN > 1 ? '. Most frequent driver: <b>' + esc(mAbove.top) + '</b> (' + mAbove.topN + ' months)' : '') + '.</div>';
+            h += mAbove.hi.map(function(q){
+              var dd2 = q.t - mAbove.avg;
+              return '<div class="an-mrow"><div class="an-mh"><b>' + MONTH_ABBR[q.m] + " '" + String(q.y).slice(-2) + '</b><span class="an-mv">' + fmtK(q.t) + '</span><span class="an-b up">+' + fmtK(dd2) + ' \u00b7 ' + Math.round(dd2 / mAbove.avg * 100) + '%</span></div>' +
+                '<div class="an-chips">' + (q.causes.length ? q.causes.map(function(c){ return '<span class="an-c cz">' + esc(c.name) + ' +' + fmtK(c.d) + '</span>'; }).join("") : '<span class="an-c av">spread across many categories</span>') + '</div></div>';
+            }).join("");
+          } else h += '<div class="an-none">No month is above average</div>';
+          h += "</div>";
+        }
         h += "</div>";
         host.innerHTML = h;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
@@ -857,6 +895,22 @@
         };
       }
 
+      var stickyOff = null;
+      function stickyHead(host){
+        stickyOff && stickyOff();
+        var tbl = host.querySelector(".dv-table"); if (!tbl) return;
+        var ths = tbl.querySelectorAll("thead th"), sc = null, el = host.parentElement;
+        while (el && el !== document.body) { var oy = getComputedStyle(el).overflowY; if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 2) { sc = el; break; } el = el.parentElement; }
+        var tgt = sc || window;
+        function upd(){
+          var top = sc ? sc.getBoundingClientRect().top : 0, tr = tbl.getBoundingClientRect(), hh = ths[0] ? ths[0].offsetHeight : 0;
+          var off = Math.max(0, Math.min(top - tr.top, tr.height - hh - 40));
+          for (var i = 0; i < ths.length; i++) ths[i].style.transform = off ? "translateY(" + off + "px)" : "";
+        }
+        tgt.addEventListener("scroll", upd, { passive: true }); window.addEventListener("resize", upd);
+        stickyOff = function(){ tgt.removeEventListener("scroll", upd); window.removeEventListener("resize", upd); };
+        upd();
+      }
       function apply(){
         var tg = document.getElementById("det-view-toggle"), host = document.getElementById("det-alt-view");
         if (!tg || !host) return;
@@ -873,6 +927,7 @@
         host.onclick = null;
         renderTable(host, y, m, groups);
         bindExpand(host);
+        stickyHead(host);
       }
       window.__detAltRender = function(){ apply(); };
       document.body.classList.add("det-alt");
@@ -1049,7 +1104,7 @@
                 <span style="width: 6px; height: 6px; border-radius: 50%; background: #ff528e; display: inline-block;"></span>
                 <span id="svgTooltipCurr"></span>
             </div>
-            <div id="svgTooltipBaseRow" style="display: none; align-items: center; gap: 6px; font-size: 10px; color: #777; margin-top: 1px;">
+            <div id="svgTooltipBaseRow" style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #555; margin-top: 2px;">
                 <span style="width: 6px; height: 6px; border-radius: 50%; background: #8e90a6; display: inline-block;"></span>
                 <span id="svgTooltipBase"></span>
             </div>
@@ -1080,7 +1135,7 @@
         }
 
         const wrap=document.getElementById("svgChartWrap"),hoverLine=document.getElementById("svgHoverLine"),activeBaseCircle=document.getElementById("svgActiveBaseCircle"),tooltip=document.getElementById("svgTooltip"),tooltipTitle=document.getElementById("svgTooltipTitle"),tooltipCurr=document.getElementById("svgTooltipCurr"),tooltipBase=document.getElementById("svgTooltipBase"),highestBadge=document.getElementById("svgHighestBadge"),currentBadge=document.getElementById("svgCurrentBadge");
-        function handleMove(e){const rect=wrap.getBoundingClientRect(),mouseX=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;let nearestIdx=0,minDistance=Math.abs(mouseX-xCoords[0]);for(let i=1;i<xCoords.length;i++){const dist=Math.abs(mouseX-xCoords[i]);dist<minDistance&&(minDistance=dist,nearestIdx=i)}const targetX=xCoords[nearestIdx],targetYCurr=getY(currentValues[nearestIdx]),targetYBase=getY(baselineValues[nearestIdx]),currVal=currentValues[nearestIdx],baseVal=baselineValues[nearestIdx];hoverLine.setAttribute("x1",targetX),hoverLine.setAttribute("x2",targetX),hoverLine.style.display="block",activeBaseCircle.setAttribute("cx",targetX),activeBaseCircle.setAttribute("cy",targetYBase),activeBaseCircle.style.display="none",tooltipTitle.innerText=rawLabels[nearestIdx]||chartLabels[nearestIdx]||"",tooltipCurr.innerText=`Current: ${formatValue(currVal)}`,tooltipBase.innerText=`Baseline: ${formatValue(baseVal)}`,tooltip.style.display="block";let clampX=Math.max(45,Math.min(targetX,rect.width-45));const highestPointY=Math.min(targetYCurr,targetYBase);tooltip.style.left=clampX+"px",tooltip.style.top=Math.max(highestPointY-8,35)+"px",highestBadge&&(highestBadge.style.opacity=nearestIdx===highestIdx?"1":"0.2"),currentBadge&&(currentBadge.style.opacity=nearestIdx===currentIdx?"1":"0.2")}function handleLeave(){hoverLine&&(hoverLine.style.display="none"),activeBaseCircle&&(activeBaseCircle.style.display="none"),tooltip&&(tooltip.style.display="none"),highestBadge&&(highestBadge.style.opacity="1"),currentBadge&&(currentBadge.style.opacity="1")}
+        function handleMove(e){const rect=wrap.getBoundingClientRect(),mouseX=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;let nearestIdx=0,minDistance=Math.abs(mouseX-xCoords[0]);for(let i=1;i<xCoords.length;i++){const dist=Math.abs(mouseX-xCoords[i]);dist<minDistance&&(minDistance=dist,nearestIdx=i)}const targetX=xCoords[nearestIdx],targetYCurr=getY(currentValues[nearestIdx]),targetYBase=getY(baselineValues[nearestIdx]),currVal=currentValues[nearestIdx],baseVal=baselineValues[nearestIdx];hoverLine.setAttribute("x1",targetX),hoverLine.setAttribute("x2",targetX),hoverLine.style.display="block",activeBaseCircle.setAttribute("cx",targetX),activeBaseCircle.setAttribute("cy",targetYBase),activeBaseCircle.style.display=(baseVal==null||isNaN(baseVal))?"none":"block",tooltipTitle.innerText=rawLabels[nearestIdx]||chartLabels[nearestIdx]||"",tooltipCurr.innerText=`Current: ${formatValue(currVal)}`,tooltipBase.innerText=`Year before: ${baseVal==null||isNaN(baseVal)?"-":formatValue(baseVal)}`,tooltip.style.display="block";let clampX=Math.max(45,Math.min(targetX,rect.width-45));const highestPointY=Math.min(targetYCurr,targetYBase);tooltip.style.left=clampX+"px",tooltip.style.top=Math.max(highestPointY-8,35)+"px",highestBadge&&(highestBadge.style.opacity=nearestIdx===highestIdx?"1":"0.2"),currentBadge&&(currentBadge.style.opacity=nearestIdx===currentIdx?"1":"0.2")}function handleLeave(){hoverLine&&(hoverLine.style.display="none"),activeBaseCircle&&(activeBaseCircle.style.display="none"),tooltip&&(tooltip.style.display="none"),highestBadge&&(highestBadge.style.opacity="1"),currentBadge&&(currentBadge.style.opacity="1")}
         
         wrap.addEventListener("mousemove",handleMove);
         wrap.addEventListener("mouseleave",handleLeave);
