@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.45";
+      const APP_VERSION = "v2.46";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -9013,10 +9013,10 @@ outgoingPane.style.transform = 'translateX(100%)';
           for(const pr of pairs){
             busyShow('Deleting '+(done+1)+' / '+pairs.length,done/pairs.length);
             const chk=await resolveTravelRow(pr.tgt,null);
-            if(chk.err||!chk.list.includes(pr.row)){fail='Sheet changed while deleting - stopped after '+done+'/'+pairs.length;break;}
-            const before=chk.total;let ok=await postTravel({action:'delete-travel',rowIndex:pr.row});
+            if(chk.err){fail='Cannot verify the sheet row - stopped after '+done+'/'+pairs.length;break;}
+            const before=chk.total;const rowNow=chk.row;let ok=await postTravel({action:'delete-travel',rowIndex:rowNow});
             let after=await countNow();
-            if(after>=0&&after===before){ok=await postTravel({action:'delete-travel',rowIndex:pr.row});after=await countNow();}
+            if(after>=0&&after===before){ok=await postTravel({action:'delete-travel',rowIndex:rowNow});after=await countNow();}
             if(after>=0&&after!==before-1){fail='Unexpected sheet size after delete ('+before+' -> '+after+') - stopped after '+done+'/'+pairs.length;break;}
             if(!ok&&after<0){fail='No response from the sheet - stopped after '+done+'/'+pairs.length;break;}
             done++;
