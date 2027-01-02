@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.44";
+      const APP_VERSION = "v2.45";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -8950,7 +8950,7 @@ outgoingPane.style.transform = 'translateX(100%)';
       if(!hits.length)return {err:'gone'};
       if(taken){for(let k=hits.length-1;k>=0;k--)if(taken.has(hits[k]))hits.splice(k,1);if(!hits.length)return {err:'gone'};}
       hits.sort((a,b)=>Math.abs(a-(tgt.rowIndex||0))-Math.abs(b-(tgt.rowIndex||0)));
-      return {row:hits[0],dupes:hits.length};
+      return {row:hits[0],dupes:hits.length,list:hits.slice(),total:all.length};
     }
     async function deleteActivity(itemId,tripId){
       if(window.__travelBusy)return false;
@@ -8984,16 +8984,16 @@ outgoingPane.style.transform = 'translateX(100%)';
         '#actSelConfirm .box b{display:block;font-size:16px;margin-bottom:6px}#actSelConfirm .box p{margin:0 0 16px;font-size:13px;color:rgba(255,255,255,.7)}'+
         '#actSelConfirm .row{display:flex;gap:10px}#actSelConfirm button{flex:1;border:0;border-radius:12px;padding:12px;font:700 13px system-ui,sans-serif;color:#fff;cursor:pointer}'+
         '#actSelBusy{position:fixed;inset:0;z-index:2147483650;background:rgba(15,23,42,.6);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center}#actSelBusy .bx{min-width:220px;border-radius:20px;padding:22px 26px;background:rgba(30,41,59,.96);box-shadow:0 25px 60px rgba(0,0,0,.5);color:#fff;text-align:center;font-family:inherit}#actSelBusy b{display:block;font-size:14px;margin:12px 0}#actSelBusy .sp{width:30px;height:30px;margin:0 auto;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#14b8a6;animation:asspin .8s linear infinite}#actSelBusy .pb{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}#actSelBusy .pb i{display:block;height:100%;width:0;background:#14b8a6;border-radius:3px;transition:width .25s}@keyframes asspin{to{transform:rotate(360deg)}}'+
-        '#actSelBar.busy{pointer-events:none;overflow:hidden;background-image:linear-gradient(90deg,rgba(20,184,166,.45) var(--p,0%),transparent var(--p,0%))}#actSelBar.busy button{display:none}#actSelBar.busy::before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#14b8a6;animation:asspin .8s linear infinite}#actSelBar.busy .as-n{padding:0 6px}@keyframes asspin{to{transform:rotate(360deg)}}'+
+        '#actSelBar.busy{pointer-events:none;overflow:hidden}#actSelBar.busy::after{content:"";position:absolute;left:18px;bottom:0;height:3px;width:calc((100% - 36px)*var(--pn,0));border-radius:3px;background:#14b8a6;transition:width .3s ease}#actSelBar.err .as-n{color:#fda4af;max-width:260px;white-space:normal;line-height:1.3}#actSelBar.err::after{background:#f43f5e}#actSelBar.confirm .as-n{color:#fda4af}#actSelBar.confirm .as-del{background:#f43f5e}#actSelBar.busy button{display:none}#actSelBar.busy::before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#14b8a6;animation:asspin .8s linear infinite}#actSelBar.busy .as-n{padding:0 6px}@keyframes asspin{to{transform:rotate(360deg)}}'+
         '#actSelConfirm .n{background:rgba(255,255,255,.14)}#actSelConfirm .y{background:#f43f5e}';
         document.head.appendChild(st);}
-      let sel=new Set(),mode=false,tripRef=null,bar=null,busyOn=false;
+      let sel=new Set(),mode=false,tripRef=null,bar=null,busyOn=false,confirming=false;
       function barEl(){if(bar&&document.body.contains(bar))return bar;bar=document.createElement('div');bar.id='actSelBar';bar.innerHTML='<span class="as-n">0</span><button type="button" class="as-del">Delete</button><button type="button" class="as-x">Cancel</button>';document.body.appendChild(bar);
-        bar.querySelector('.as-x').onclick=()=>exit();bar.querySelector('.as-del').onclick=()=>confirmDel();return bar;}
+        bar.querySelector('.as-x').onclick=()=>{if(confirming){confirming=false;paint();}else exit();};bar.querySelector('.as-del').onclick=()=>{if(!sel.size||window.__travelBusy)return;if(!confirming){confirming=true;paint();}else{confirming=false;runDel();}};return bar;}
       function paint(root){(root||document).querySelectorAll('.act-card').forEach(c=>c.classList.toggle('act-sel',sel.has(c.dataset.itemId)));
-        if(busyOn)return;const b=barEl();b.querySelector('.as-n').textContent=sel.size+' selected';b.querySelector('.as-del').disabled=!sel.size;b.classList.toggle('on',mode);document.body.classList.toggle('act-sel-on',mode);}
-      function exit(){sel.clear();mode=false;paint();}
-      function toggle(id){if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size)mode=false;paint();}
+        if(busyOn)return;const b=barEl();b.classList.toggle('confirm',confirming&&sel.size>0);b.querySelector('.as-n').textContent=(confirming&&sel.size)?('Delete '+sel.size+' '+(sel.size>1?'items':'item')+'?'):(sel.size+' selected');b.querySelector('.as-del').textContent=(confirming&&sel.size)?'Confirm':'Delete';b.querySelector('.as-x').textContent=(confirming&&sel.size)?'Back':'Cancel';b.querySelector('.as-del').disabled=!sel.size;b.classList.toggle('on',mode);document.body.classList.toggle('act-sel-on',mode);}
+      function exit(){sel.clear();mode=false;confirming=false;paint();}
+      function toggle(id){confirming=false;if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size)mode=false;paint();}
       function confirmDel(){
         if(!sel.size||window.__travelBusy)return;
         const ov=document.createElement('div');ov.id='actSelConfirm';ov.innerHTML='<div class="box"><b>Delete '+sel.size+' activities?</b><p>They will be removed from the sheet and cannot be restored here.</p><div class="row"><button type="button" class="n">Cancel</button><button type="button" class="y">Delete</button></div></div>';
@@ -9006,16 +9006,30 @@ outgoingPane.style.transform = 'translateX(100%)';
         try{
           const all=trips.flatMap(t=>t.activities),tg=[...sel].map(id=>all.find(a=>a.id===id)).filter(Boolean),taken=new Set(),rows=[];
           busyShow('Checking '+tg.length+' rows...',0);
-          for(const a of tg){const r=await resolveTravelRow(a,taken);if(r.err){setStatus('err',r.err==='gone'?'One activity no longer exists in the sheet - nothing deleted':'Cannot verify the sheet rows - nothing deleted');if(r.err==='gone'){window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;}return;}taken.add(r.row);rows.push(r.row);}
-          rows.sort((a,b)=>b-a);let done=0;
-          for(const rw of rows){busyShow('Deleting '+(done+1)+' / '+rows.length,done/rows.length);const ok=await postTravel({action:'delete-travel',rowIndex:rw});if(!ok){setStatus('err','Stopped after '+done+'/'+rows.length+' - reload to check');break;}done++;}
+          const pairs=[];let total0=0;
+          for(const a of tg){const r=await resolveTravelRow(a,taken);if(r.err){setStatus('err',r.err==='gone'?'One activity no longer exists in the sheet - nothing deleted':'Cannot verify the sheet rows - nothing deleted');if(r.err==='gone'){window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;}return;}taken.add(r.row);pairs.push({row:r.row,tgt:a});total0=r.total;}
+          pairs.sort((x,y)=>y.row-x.row);let done=0,fail='';
+          const countNow=async()=>{try{const r=await fetch(TRAVEL_CSV_URL+'&fresh=1&t='+Date.now(),{cache:'no-store'});const t=await r.text();if(t.trim().startsWith('<'))return -1;return parseCSV(t).length}catch(e){return -1}};
+          for(const pr of pairs){
+            busyShow('Deleting '+(done+1)+' / '+pairs.length,done/pairs.length);
+            const chk=await resolveTravelRow(pr.tgt,null);
+            if(chk.err||!chk.list.includes(pr.row)){fail='Sheet changed while deleting - stopped after '+done+'/'+pairs.length;break;}
+            const before=chk.total;let ok=await postTravel({action:'delete-travel',rowIndex:pr.row});
+            let after=await countNow();
+            if(after>=0&&after===before){ok=await postTravel({action:'delete-travel',rowIndex:pr.row});after=await countNow();}
+            if(after>=0&&after!==before-1){fail='Unexpected sheet size after delete ('+before+' -> '+after+') - stopped after '+done+'/'+pairs.length;break;}
+            if(!ok&&after<0){fail='No response from the sheet - stopped after '+done+'/'+pairs.length;break;}
+            done++;
+          }
+          if(fail)setStatus('err',fail);
           busyShow('Refreshing...',1);exit();window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;
-          window.__fwMute=false;if(done===rows.length){triggerPaperFirework(null);}
+          window.__fwMute=false;if(!fail&&done===pairs.length){triggerPaperFirework(null);}
+          if(fail){busyShow(fail,1);barEl().classList.add('err');await new Promise(r=>setTimeout(r,4000));barEl().classList.remove('err');}
           if(tid&&trips.some(x=>x.id===tid))openTrip(tid);else{const bb=$id('backBtn');bb&&bb.click();}
         }finally{window.__travelBusy=false;window.__fwMute=false;busyHide();}
       }
-      function busyShow(msg,pct){busyOn=true;const b=barEl();b.classList.add('busy','on');document.body.classList.add('act-sel-on');b.querySelector('.as-n').textContent=msg;b.style.setProperty('--p',Math.round(pct*100)+'%');}
-      function busyHide(){busyOn=false;const b=barEl();b.classList.remove('busy');b.style.removeProperty('--p');paint();}
+      function busyShow(msg,pct){busyOn=true;const b=barEl();b.classList.add('busy','on');document.body.classList.add('act-sel-on');b.querySelector('.as-n').textContent=msg;b.style.setProperty('--pn',String(Math.max(0.03,pct)));}
+      function busyHide(){busyOn=false;const b=barEl();b.classList.remove('busy');b.style.removeProperty('--pn');paint();}
       window.__actSelExit=exit;
       window.__setupActSelect=function(root,t,openFn){
         sel=new Set();mode=false;tripRef=t;paint(root);
