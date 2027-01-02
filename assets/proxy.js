@@ -55,12 +55,12 @@
               chip.style.background = "#7f1d1d";
           }
 
-          async function callProxy(gid, retried) {
+          async function callProxy(gid, retried, fresh) {
               const token = readToken() || await askToken(retried ? "Wrong passcode, try again" : "");
               const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), TIMEOUT);
               try {
-                  const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token) + (Date.now() < freshUntil ? "&fresh=1" : ""), { signal: ctl.signal })).text();
-                  if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(gid, true); throw new Error("wrong passcode"); }
+                  const text = await (await nativeFetch(SHEET_PROXY_URL + "?gid=" + gid + "&token=" + encodeURIComponent(token) + ((fresh || Date.now() < freshUntil) ? "&fresh=1" : ""), { signal: ctl.signal })).text();
+                  if (text === "forbidden") { saveToken(""); if (!retried) return callProxy(gid, true, fresh); throw new Error("wrong passcode"); }
                   if (text === "not allowed" || text === "tab not found") throw new Error(text + " (gid " + gid + ")");
                   return text;
               } catch (e) {
@@ -69,12 +69,12 @@
           }
 
           const OPTIONAL_GIDS = new Set(["135405255"]);   // TravelConfig: app falls back to the old Travel columns while the proxy does not allow it yet
-          function loadSheet(gid) {
-              const hit = cache.get(gid);
+          function loadSheet(gid, fresh) {
+              const hit = fresh ? null : cache.get(gid);
               if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.text);
-              if (inflight.has(gid)) return inflight.get(gid);
+              if (!fresh && inflight.has(gid)) return inflight.get(gid);
               pending++; showStatus();
-              const p = callProxy(gid).then(text => { cache.set(gid, { t: Date.now(), text }); return text; })
+              const p = callProxy(gid, false, fresh).then(text => { cache.set(gid, { t: Date.now(), text }); return text; })
                   .catch(e => { if (!OPTIONAL_GIDS.has(String(gid))) failed.push(e.message); throw e; })
                   .finally(() => { pending--; inflight.delete(gid); showStatus(); });
               inflight.set(gid, p);
@@ -148,7 +148,8 @@
               if (!url || !url.startsWith("sheet://")) return nativeFetch(input, init);
               const gid = (url.match(/[?&]gid=(\d+)/) || [])[1];
               if (!gid) return Promise.reject(new Error("sheet url without gid"));
-              if (/[?&]fresh=1/.test(url)) cache.delete(gid);
-              return loadSheet(gid).then(csvResponse);
+              const wantFresh = /[?&]fresh=1/.test(url);
+              if (wantFresh) cache.delete(gid);
+              return loadSheet(gid, wantFresh).then(csvResponse);
           };
       })();

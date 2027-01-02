@@ -71,7 +71,7 @@
 
 
   /* ---------- projection: sheet plan until Dec 2028, then payroll net - expenses - debt payments until the goal is reached ---------- */
-  var PROJ = null, projBusy = false, MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var PROJ = null, projBusy = false, projAgain = false, MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fmtD(d) { return d ? MON[d.getMonth()] + " " + d.getFullYear() : ""; }
   function num(v) { v = String(v || "").replace(/[^\d.\-]/g, ""); var n = parseFloat(v); return isNaN(n) ? 0 : n; }
   function buildProj() {
@@ -79,7 +79,7 @@
     if (!G || typeof fullSeries === "undefined" || !fullSeries || !fullSeries.length || typeof rawPayrollRows === "undefined" || !rawPayrollRows.length) return Promise.resolve(PROJ);
     var key = fullSeries.length + ":" + fullSeries[fullSeries.length - 1].balance + ":" + G + ":" + rawPayrollRows.length + ":" + (typeof monthlyExpenseGoal !== "undefined" ? monthlyExpenseGoal : 0);
     if (PROJ && PROJ.key === key) return Promise.resolve(PROJ);
-    if (projBusy) return Promise.resolve(PROJ);
+    if (projBusy) { projAgain = true; return Promise.resolve(PROJ); }
     projBusy = true;
     return fetch(DEBT_CSV_URL + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }).then(function (txt) {
       var pay = {}, lastDebt = null;
@@ -92,7 +92,7 @@
       var E = (typeof monthlyExpenseGoal !== "undefined" && monthlyExpenseGoal > 0) ? monthlyExpenseGoal : 0;
       var cut = new Date(2029, 0, 1), dates = [], bal = [], i, last = null;
       for (i = 0; i < fullSeries.length; i++) { if (fullSeries[i].date >= cut) break; dates.push(fullSeries[i].date); bal.push(fullSeries[i].balance); }
-      if (!dates.length) { projBusy = false; return PROJ; }
+      if (!dates.length) { projBusy = false; projAgain = false; return PROJ; }
       var now = new Date(), todayIdx = 0; for (i = 0; i < dates.length; i++) if (dates[i].getFullYear() === now.getFullYear() && dates[i].getMonth() === now.getMonth()) todayIdx = i;
       var offs = [], j; for (j = 0; j < dates.length; j++) { var yy = dates[j].getFullYear(); if (yy < 2027 || yy > 2028 || j === 0) continue; var kk2 = yy + "-" + dates[j].getMonth(); offs.push((bal[j] - bal[j - 1]) - ((kk2 in net ? net[kk2] : lastNet) - E - (pay[kk2] || 0))); }
       offs.sort(function (a, b2) { return a - b2; }); var OFF = offs.length ? offs[Math.floor(offs.length / 2)] : 0;
@@ -105,11 +105,14 @@
       window.__projSeries = null;
       PROJ = { key: key, dates: dates, bal: bal, todayIdx: todayIdx, firstProj: firstProj, etaIdx: eta, eta: eta != null ? dates[eta] : null, G: G, E: E, OFF: OFF };
       projBusy = false;
+      if (projAgain) { projAgain = false; setTimeout(buildProj, 50); }
       window.__projSeries = dates.map(function (dd, q) { return { date: dd, balance: bal[q] }; });
       try { if (typeof currentRangeTC !== "undefined" && typeof renderChartTC === "function") renderChartTC(currentRangeTC); } catch (e) { }
       return PROJ;
     }).catch(function () { projBusy = false; return PROJ; });
   }
+  window.__buildProj = buildProj;
+  setInterval(function () { try { buildProj(); } catch (e) { } }, 2500);
   function mkTerrain(P) {
     var N = P.bal.length, G = P.G, x0 = .04;
     function f(x) { return Math.max(0, Math.min(N - 1, (x - x0) / (PEAK - x0) * (N - 1))); }
