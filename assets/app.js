@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.42";
+      const APP_VERSION = "v2.43";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -7629,7 +7629,7 @@ function renderAccordion(portfolioGroups) {
     const THRESHOLD = 70;        // indicator travel (px) needed to arm
     const RESISTANCE = 0.4;      // finger distance -> indicator distance
     const MAX_PULL = THRESHOLD + 20;
-    const COOLDOWN_MS = 5000;
+    const COOLDOWN_MS = 2000;
     let startX = 0, startY = 0, pullDist = 0, tracking = false, pulling = false, refreshing = false, armed = false;
 
     const inScrollable = el => {
@@ -7660,14 +7660,14 @@ function renderAccordion(portfolioGroups) {
       if (!tracking || refreshing) return;
       const dy = e.touches[0].clientY - startY, dx = e.touches[0].clientX - startX;
       if (!pulling) {
-        if (Math.abs(dy) < 12 && Math.abs(dx) < 12) return;           // dead zone
+        if (Math.abs(dy) < 5 && Math.abs(dx) < 5) return;           // dead zone (small so preventDefault lands before the browser starts scrolling)
         if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || window.scrollY > 2) { tracking = false; return; } // upward / horizontal / scrolled
         pulling = true; ptrIndicator.style.transition = 'none';
       }
       if (window.scrollY > 2) { tracking = pulling = false; reset(true); return; }
       if (dy <= 0) { pullDist = 0; reset(false); return; }
       e.cancelable && e.preventDefault();
-      pullDist = Math.min((dy - 12) * RESISTANCE, MAX_PULL);
+      pullDist = Math.min(Math.max(dy - 5, 0) * RESISTANCE, MAX_PULL);
       const wasArmed = armed; armed = pullDist >= THRESHOLD;
       ptrIndicator.classList.toggle('ptr-armed', armed);
       if (armed && !wasArmed && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
@@ -10726,13 +10726,16 @@ outgoingPane.style.transform = 'translateX(100%)';
 })();
 
 ;(function(){
+  var scrolled=new Set();
   function sync(){
-    var bw=document.querySelector(".big-wrap"), top=(window.scrollY||0)<=2&&(!bw||bw.scrollTop<=2);
-    document.body.classList.toggle("ptr-top",top);
+    document.body.classList.toggle("ptr-top",(window.scrollY||0)<=2&&scrolled.size===0);
   }
   document.addEventListener("DOMContentLoaded",function(){
     sync();
-    var bw=document.querySelector(".big-wrap"); bw&&bw.addEventListener("scroll",sync,{passive:true});
-    window.addEventListener("scroll",sync,{passive:true});
+    document.addEventListener("scroll",function(e){
+      var t=e.target;
+      if(t&&t.nodeType===1){ t.scrollTop>2?scrolled.add(t):scrolled.delete(t); }
+      sync();
+    },{passive:true,capture:true});
   });
 })();
