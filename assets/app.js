@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.33";
+      const APP_VERSION = "v2.34";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -8905,7 +8905,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         window[cb]=res=>{clean();res?.status==='error'?(showTravelError(res.message),resolve(false)):resolve(res);};
         sc.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({callback:cb,payload:JSON.stringify(payload),token:window.sheetToken?window.sheetToken():""});
         sc.onerror=()=>{clean();resolve(false);};
-        triggerPaperFirework(null);document.body.appendChild(sc);
+        window.__fwMute||triggerPaperFirework(null);document.body.appendChild(sc);
       });
     }
 
@@ -8981,6 +8981,7 @@ outgoingPane.style.transform = 'translateX(100%)';
         '#actSelConfirm .box{width:100%;max-width:330px;border-radius:20px;padding:22px;background:rgba(30,41,59,.96);box-shadow:0 25px 50px rgba(0,0,0,.7);color:#f8fafc;text-align:center;font-family:system-ui,sans-serif}'+
         '#actSelConfirm .box b{display:block;font-size:16px;margin-bottom:6px}#actSelConfirm .box p{margin:0 0 16px;font-size:13px;color:rgba(255,255,255,.7)}'+
         '#actSelConfirm .row{display:flex;gap:10px}#actSelConfirm button{flex:1;border:0;border-radius:12px;padding:12px;font:700 13px system-ui,sans-serif;color:#fff;cursor:pointer}'+
+        '#actSelBusy{position:fixed;inset:0;z-index:2147483650;background:rgba(15,23,42,.6);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center}#actSelBusy .bx{min-width:220px;border-radius:20px;padding:22px 26px;background:rgba(30,41,59,.96);box-shadow:0 25px 60px rgba(0,0,0,.5);color:#fff;text-align:center;font-family:inherit}#actSelBusy b{display:block;font-size:14px;margin:12px 0}#actSelBusy .sp{width:30px;height:30px;margin:0 auto;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#14b8a6;animation:asspin .8s linear infinite}#actSelBusy .pb{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}#actSelBusy .pb i{display:block;height:100%;width:0;background:#14b8a6;border-radius:3px;transition:width .25s}@keyframes asspin{to{transform:rotate(360deg)}}'+
         '#actSelConfirm .n{background:rgba(255,255,255,.14)}#actSelConfirm .y{background:#f43f5e}';
         document.head.appendChild(st);}
       let sel=new Set(),mode=false,tripRef=null,bar=null;
@@ -8997,18 +8998,21 @@ outgoingPane.style.transform = 'translateX(100%)';
         ov.querySelector('.y').onclick=()=>{ov.remove();runDel();};
       }
       async function runDel(){
-        if(window.__travelBusy)return;window.__travelBusy=true;const tid=tripRef&&tripRef.id;
+        if(window.__travelBusy)return;window.__travelBusy=true;window.__fwMute=true;const tid=tripRef&&tripRef.id;
+        busyShow('Checking rows...',0);
         try{
           const all=trips.flatMap(t=>t.activities),tg=[...sel].map(id=>all.find(a=>a.id===id)).filter(Boolean),taken=new Set(),rows=[];
-          setStatus('loading','Checking '+tg.length+' rows…');
+          busyShow('Checking '+tg.length+' rows...',0);
           for(const a of tg){const r=await resolveTravelRow(a,taken);if(r.err){setStatus('err',r.err==='gone'?'One activity no longer exists in the sheet - nothing deleted':'Cannot verify the sheet rows - nothing deleted');if(r.err==='gone'){window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;}return;}taken.add(r.row);rows.push(r.row);}
           rows.sort((a,b)=>b-a);let done=0;
-          for(const rw of rows){setStatus('loading','Deleting '+(done+1)+'/'+rows.length+'…');const ok=await postTravel({action:'delete-travel',rowIndex:rw});if(!ok){setStatus('err','Stopped after '+done+'/'+rows.length+' - reload to check');break;}done++;}
-          exit();window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;
-          if(done===rows.length){triggerPaperFirework(null);}
+          for(const rw of rows){busyShow('Deleting '+(done+1)+' / '+rows.length,done/rows.length);const ok=await postTravel({action:'delete-travel',rowIndex:rw});if(!ok){setStatus('err','Stopped after '+done+'/'+rows.length+' - reload to check');break;}done++;}
+          busyShow('Refreshing...',1);exit();window.__travelBusy=false;await loadTravelData();window.__travelBusy=true;
+          window.__fwMute=false;if(done===rows.length){triggerPaperFirework(null);}
           if(tid&&trips.some(x=>x.id===tid))openTrip(tid);else{const bb=$id('backBtn');bb&&bb.click();}
-        }finally{window.__travelBusy=false;}
+        }finally{window.__travelBusy=false;window.__fwMute=false;busyHide();}
       }
+      function busyShow(msg,pct){let o=document.getElementById('actSelBusy');if(!o){o=document.createElement('div');o.id='actSelBusy';o.innerHTML='<div class="bx"><div class="sp"></div><b></b><div class="pb"><i></i></div></div>';document.body.appendChild(o);}o.querySelector('b').textContent=msg;o.querySelector('.pb i').style.width=Math.round(pct*100)+'%';}
+      function busyHide(){const o=document.getElementById('actSelBusy');o&&o.remove();}
       window.__actSelExit=exit;
       window.__setupActSelect=function(root,t,openFn){
         sel=new Set();mode=false;tripRef=t;paint(root);
