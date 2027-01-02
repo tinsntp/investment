@@ -1,5 +1,5 @@
       // ===== Shared constants & helpers =====
-      const APP_VERSION = "v2.64";
+      const APP_VERSION = "v2.65";
       // Forex-account symbols traded in lots with a single market quote; everything else is treated like a share.
       const FOREX_LOT_SYMBOLS = ["XAUUSD", "BTCUSD"];
       
@@ -729,7 +729,6 @@
           });
         });
         html += '<tr class="dv-total"><td class="dv-first">Total</td>' + totals.map(function(v, i){ return '<td class="' + (i === totals.length - 1 ? "dv-cur" : "") + '"' + tipAttr(totals, i) + '>' + (v ? fmtT(v) : "\u2014") + "</td>"; }).join("") + '<td class="dv-avg">' + (avgOfVals(totals) ? fmtT(avgOfVals(totals)) : "\u2014") + "</td></tr></tbody></table></div>";
-        html += '<div class="dv-legend"><span>Low</span><i></i><span>High</span></div>';
         host.innerHTML = html;
         host.querySelectorAll(".dv-ico").forEach(function(el){ var o = icons[+el.dataset.k]; o && el.appendChild(makeIcon(o.icon, o.name ? o.name.charAt(0) : "\u2022")); });
         var sc = host.querySelector(".dv-scroll"); sc && (sc.scrollLeft = sc.scrollWidth);
